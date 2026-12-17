@@ -14,8 +14,8 @@ Live status of the constructor project. Updated at every wave boundary by the or
 ## Compile status
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
-APK and compiles the native code for arm64-v8a, armeabi-v7a, x86 and x86_64. The unit tests of the
-whole repository run green.
+APK (54 975 773 bytes after wave 3) and compiles the native code for arm64-v8a, armeabi-v7a, x86 and
+x86_64. The unit tests of the whole repository run green: **149 tests, 0 failures** in 9 suites.
 
 The tracked sources are now **pristine**: the temporary stubs of `EmojiAction.kt` and
 `xlm/ModelPaths.kt` were replaced by local placeholder resources (`java/res/raw/emoji_i18n.bin` and
@@ -51,6 +51,7 @@ blob SHA. This is an environment deviation, not a fork change: the fork still pi
 
 | ID | Task | Branch | State |
 |---|---|---|---|
+| T19 | offline-guard | `agent/T19` | **merged** - `7ca1d9e`, 5 unit tests. One place decides whether a request may leave the device; with the offline mode on the request is refused before the connection is opened |
 | T24 | integration-modelpaths | `agent/T24` | **merged** - `dc1af44`, 16 unit tests. The installed packages are linked to the `lmModelsByLanguage` setting, the format `<lang>:<modelName>` does not change |
 
 The priority scenario (**a model package installs and the keyboard gives suggestions with it**) is
@@ -79,6 +80,9 @@ a retry. The work of the wave was therefore finished by the orchestrator in the 
 the same rules (one branch per task, one commit per task, no commit of the local stubs). The reviews of
 the tasks that were written by the orchestrator are still missing and have to be run once the plan
 allows the subagents to work again.
+
+Review debt: **T14, T16, T17, T19 and T24 were written without an independent reviewer.** T10, T11,
+T12 and T15 were reviewed by a verifier agent and every finding of those reviews is closed.
 
 ## Priority scenario
 
