@@ -18,7 +18,7 @@ Reference point for the constructor project. Every wave is compared against this
 |---|---|
 | JDK | Eclipse Adoptium 21.0.11.10 (HotSpot) |
 | Android SDK | `C:\Users\Nachfin\AndroidSDK` |
-| NDK | 27.0.12077973, 27.1.12297006 |
+| NDK | 28.2.13676358 (required by `build.gradle`, `ndkVersion`); 27.0.12077973 and 27.1.12297006 are also installed but are not the pinned version |
 | CMake | 3.22.1 |
 | Gradle (wrapper) | 8.14.3 |
 | Android Gradle Plugin | 8.10.1 |
@@ -61,6 +61,21 @@ exercised by the constructor tasks.
 
 Action: replace this file with the upstream build as soon as the upstream host is reachable, then
 re-record the SHA-256 above. Until then, swipe behaviour in this tree is not comparable to upstream.
+
+## Environment requirements
+
+Two things break a build on this machine and both are environment, not code:
+
+1. **NDK.** `build.gradle` pins `ndkVersion '28.2.13676358'`. Without that exact version present in
+   `$ANDROID_HOME/ndk/`, Gradle fails during configuration with `Install NDK (Side by side)
+   28.2.13676358 failed`. AGP tries to install it on demand; that download can be interrupted, and a
+   half-installed directory then looks present but is unusable. Check
+   `$ANDROID_HOME/ndk/28.2.13676358/source.properties` for `Pkg.Revision = 28.2.13676358` before building.
+2. **Python encoding.** The `:updateLocales` task runs `tools/make-keyboard-text-py/src/generate.py`,
+   which reads its JSON input with the platform default encoding. On Windows with a non-UTF-8 system
+   locale that is cp1251 and the task dies with `UnicodeDecodeError: 'charmap' codec can't decode
+   byte 0x98`. Set `PYTHONUTF8=1` (and `PYTHONIOENCODING=utf-8`) for the build; no source change is
+   needed. A one-line upstream-friendly fix would be to open those files with `encoding='utf-8'`.
 
 ## Build status
 
