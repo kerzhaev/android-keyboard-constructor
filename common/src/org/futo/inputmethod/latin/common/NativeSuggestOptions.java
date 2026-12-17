@@ -18,19 +18,23 @@ package org.futo.inputmethod.latin.common;
 
 public class NativeSuggestOptions {
     // Need to update suggest_options.h when you add, remove or reorder options.
-    private static final int IS_GESTURE = 0;
-    private static final int USE_FULL_EDIT_DISTANCE = 1;
-    private static final int BLOCK_OFFENSIVE_WORDS = 2;
-    private static final int SPACE_AWARE_GESTURE_ENABLED = 3;
-    private static final int WEIGHT_FOR_LOCALE_IN_THOUSANDS = 4;
-    // The policy options continue the vector at ADDITIONAL_FEATURES_OPTIONS. suggest_options.h
-    // addresses them relatively to it, so the absolute indices are the ones written here.
-    private static final int POLICY_AUTOCORRECT_THRESHOLD_MILLI = 5;
-    private static final int POLICY_RELATIVE_RATIO_MILLI = 6;
-    private static final int POLICY_MIN_CONTEXT_LEN = 7;
-    private static final int POLICY_PERSONAL_WEIGHT_MILLI = 8;
-    private static final int POLICY_ENABLE_LOCAL_LM = 9;
-    private static final int OPTIONS_SIZE = 10;
+    // The indices are public: the test of the contract with the native code reads them and
+    // compares them with the ones of suggest_options.h.
+    public static final int IS_GESTURE = 0;
+    public static final int USE_FULL_EDIT_DISTANCE = 1;
+    public static final int BLOCK_OFFENSIVE_WORDS = 2;
+    public static final int SPACE_AWARE_GESTURE_ENABLED = 3;
+    public static final int WEIGHT_FOR_LOCALE_IN_THOUSANDS = 4;
+    // The policy options live in their own region of the vector, after the options above.
+    // suggest_options.h addresses them relatively to POLICY_OPTIONS, so the absolute indices
+    // are the ones written here.
+    public static final int POLICY_OPTIONS = 5;
+    public static final int POLICY_AUTOCORRECT_THRESHOLD_MILLI = 5;
+    public static final int POLICY_RELATIVE_RATIO_MILLI = 6;
+    public static final int POLICY_MIN_CONTEXT_LEN = 7;
+    public static final int POLICY_PERSONAL_WEIGHT_MILLI = 8;
+    public static final int POLICY_ENABLE_LOCAL_LM = 9;
+    public static final int OPTIONS_SIZE = 10;
 
     private final int[] mOptions;
 

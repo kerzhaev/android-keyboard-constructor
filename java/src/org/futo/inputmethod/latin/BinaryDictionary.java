@@ -27,6 +27,10 @@ import org.futo.inputmethod.latin.common.Constants;
 import org.futo.inputmethod.latin.common.FileUtils;
 import org.futo.inputmethod.latin.common.InputPointers;
 import org.futo.inputmethod.latin.common.StringUtils;
+import org.futo.inputmethod.latin.engine.policy.DataStorePolicySettingsReader;
+import org.futo.inputmethod.latin.engine.policy.PolicyParams;
+import org.futo.inputmethod.latin.engine.policy.PolicySettingsSource;
+import org.futo.inputmethod.latin.engine.policy.SettingsKeyPolicySettingsSource;
 import org.futo.inputmethod.latin.makedict.DictionaryHeader;
 import org.futo.inputmethod.latin.makedict.FormatSpec;
 import org.futo.inputmethod.latin.makedict.FormatSpec.DictionaryOptions;
@@ -101,6 +105,11 @@ public final class BinaryDictionary extends Dictionary {
     private boolean mHasUpdated;
 
     private final SparseArray<DicTraverseSession> mDicTraverseSessions = new SparseArray<>();
+
+    // The source of the settings of the correction policy. The settings are read through an
+    // injected source, so that the logic of the policy stays testable on a plain JVM.
+    private static final PolicySettingsSource sPolicySettingsSource =
+            new SettingsKeyPolicySettingsSource(new DataStorePolicySettingsReader());
 
     // TODO: There should be a way to remove used DicTraverseSession objects from
     // {@code mDicTraverseSessions}.
@@ -326,6 +335,11 @@ public final class BinaryDictionary extends Dictionary {
         session.mNativeSuggestOptions.setBlockOffensiveWords(
                 settingsValuesForSuggestion.mBlockPotentiallyOffensive);
         session.mNativeSuggestOptions.setWeightForLocale(weightForLocale);
+        // The parameters of the correction policy travel to the native code in the same vector.
+        // They are read from the frozen settings, so that the native code reads the values of
+        // the settings and not zeros. The defaults of the settings are the ones of the keyboard.
+        PolicyParams.applyPolicyTo(session.mNativeSuggestOptions, sPolicySettingsSource,
+                policyLanguage());
         if (inOutWeightOfLangModelVsSpatialModel != null) {
             session.mInputOutputWeightOfLangModelVsSpatialModel[0] =
                     inOutWeightOfLangModelVsSpatialModel[0];
@@ -370,6 +384,11 @@ public final class BinaryDictionary extends Dictionary {
             }
         }
         return suggestions;
+    }
+
+    /** The language of the dictionary, the one the per language settings apply to. */
+    private String policyLanguage() {
+        return mLocale != null ? mLocale.toLanguageTag() : "";
     }
 
     public boolean isValidDictionary() {

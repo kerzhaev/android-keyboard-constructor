@@ -16,6 +16,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * Tests of the policy parameters and of the bridge to the native option vector.
@@ -24,15 +25,6 @@ import org.junit.Test
  * settings are read through an injected source.
  */
 class PolicyParamsTest {
-
-    private companion object {
-        const val INDEX_AUTOCORRECT_THRESHOLD = 5
-        const val INDEX_RELATIVE_RATIO = 6
-        const val INDEX_MIN_CONTEXT_LEN = 7
-        const val INDEX_PERSONAL_WEIGHT = 8
-        const val INDEX_ENABLE_LOCAL_LM = 9
-        const val OPTIONS_SIZE = 10
-    }
 
     /**
      * A settings store that answers by the name of the key.
@@ -64,18 +56,30 @@ class PolicyParamsTest {
         "policy_enable_local_lm" to true,
     )
 
+    /** The root of the repository, the one the sources of the product live in. */
+    private fun repoRoot(): File {
+        var dir: File? = File("").absoluteFile
+        while (dir != null) {
+            if (File(dir, "native/jni/src/suggest/core/suggest_options.h").isFile) {
+                return dir
+            }
+            dir = dir.parentFile
+        }
+        throw AssertionError("the root of the repository was not found")
+    }
+
     @Test
     fun writesTheDefaultsIntoTheOptionVector() {
         val options = NativeSuggestOptions()
         PolicyParams().applyTo(options)
 
         val vector = options.options
-        assertEquals(OPTIONS_SIZE, vector.size)
-        assertEquals(4000, vector[INDEX_AUTOCORRECT_THRESHOLD])
-        assertEquals(2500, vector[INDEX_RELATIVE_RATIO])
-        assertEquals(1, vector[INDEX_MIN_CONTEXT_LEN])
-        assertEquals(1000, vector[INDEX_PERSONAL_WEIGHT])
-        assertEquals(1, vector[INDEX_ENABLE_LOCAL_LM])
+        assertEquals(NativeSuggestOptions.OPTIONS_SIZE, vector.size)
+        assertEquals(4000, vector[NativeSuggestOptions.POLICY_AUTOCORRECT_THRESHOLD_MILLI])
+        assertEquals(2500, vector[NativeSuggestOptions.POLICY_RELATIVE_RATIO_MILLI])
+        assertEquals(1, vector[NativeSuggestOptions.POLICY_MIN_CONTEXT_LEN])
+        assertEquals(1000, vector[NativeSuggestOptions.POLICY_PERSONAL_WEIGHT_MILLI])
+        assertEquals(1, vector[NativeSuggestOptions.POLICY_ENABLE_LOCAL_LM])
     }
 
     @Test
@@ -90,12 +94,12 @@ class PolicyParamsTest {
         ).applyTo(options)
 
         val vector = options.options
-        assertEquals(OPTIONS_SIZE, vector.size)
-        assertEquals(4500, vector[INDEX_AUTOCORRECT_THRESHOLD])
-        assertEquals(3000, vector[INDEX_RELATIVE_RATIO])
-        assertEquals(3, vector[INDEX_MIN_CONTEXT_LEN])
-        assertEquals(1500, vector[INDEX_PERSONAL_WEIGHT])
-        assertEquals(0, vector[INDEX_ENABLE_LOCAL_LM])
+        assertEquals(NativeSuggestOptions.OPTIONS_SIZE, vector.size)
+        assertEquals(4500, vector[NativeSuggestOptions.POLICY_AUTOCORRECT_THRESHOLD_MILLI])
+        assertEquals(3000, vector[NativeSuggestOptions.POLICY_RELATIVE_RATIO_MILLI])
+        assertEquals(3, vector[NativeSuggestOptions.POLICY_MIN_CONTEXT_LEN])
+        assertEquals(1500, vector[NativeSuggestOptions.POLICY_PERSONAL_WEIGHT_MILLI])
+        assertEquals(0, vector[NativeSuggestOptions.POLICY_ENABLE_LOCAL_LM])
     }
 
     @Test
@@ -106,9 +110,9 @@ class PolicyParamsTest {
         PolicyParams().applyTo(options)
 
         val vector = options.options
-        assertEquals(1, vector[0])
-        assertEquals(800, vector[4])
-        assertEquals(4000, vector[INDEX_AUTOCORRECT_THRESHOLD])
+        assertEquals(1, vector[NativeSuggestOptions.IS_GESTURE])
+        assertEquals(800, vector[NativeSuggestOptions.WEIGHT_FOR_LOCALE_IN_THOUSANDS])
+        assertEquals(4000, vector[NativeSuggestOptions.POLICY_AUTOCORRECT_THRESHOLD_MILLI])
     }
 
     @Test
@@ -127,6 +131,15 @@ class PolicyParamsTest {
             ProviderSettings.MinContextLen.default,
             PolicyParams.DEFAULT_MIN_CONTEXT_LEN,
         )
+        assertEquals(
+            ProviderSettings.PersonalWeight.default,
+            PolicyParams.DEFAULT_PERSONAL_WEIGHT,
+            0f,
+        )
+        assertEquals(
+            ProviderSettings.EnableLocalLm.default,
+            PolicyParams.DEFAULT_ENABLE_LOCAL_LM,
+        )
     }
 
     @Test
@@ -138,6 +151,39 @@ class PolicyParamsTest {
         assertEquals(1, source.minContextLen())
         assertEquals(1.0f, source.personalWeight(), 0f)
         assertTrue(source.enableLocalLm())
+    }
+
+    @Test
+    fun theProductionCallWritesTheDefaultsIntoTheOptionVector() {
+        val options = NativeSuggestOptions()
+
+        // The call the product makes: the binary dictionary applies the parameters of the
+        // settings to the option vector it sends to the native code.
+        PolicyParams.applyPolicyTo(
+            options,
+            SettingsKeyPolicySettingsSource(defaultReader()),
+            "en",
+        )
+
+        val vector = options.options
+        assertEquals(NativeSuggestOptions.OPTIONS_SIZE, vector.size)
+        assertEquals(4000, vector[NativeSuggestOptions.POLICY_AUTOCORRECT_THRESHOLD_MILLI])
+        assertEquals(2500, vector[NativeSuggestOptions.POLICY_RELATIVE_RATIO_MILLI])
+        assertEquals(1, vector[NativeSuggestOptions.POLICY_MIN_CONTEXT_LEN])
+        assertEquals(1000, vector[NativeSuggestOptions.POLICY_PERSONAL_WEIGHT_MILLI])
+        assertEquals(1, vector[NativeSuggestOptions.POLICY_ENABLE_LOCAL_LM])
+    }
+
+    @Test
+    fun theProductionCallUsesThePerLanguageThresholdOverride() {
+        val options = NativeSuggestOptions()
+        PolicyParams.applyPolicyTo(
+            options,
+            SettingsKeyPolicySettingsSource(defaultReader(overrides = "{\"de\": 3.8}")),
+            "de",
+        )
+
+        assertEquals(3800, options.options[NativeSuggestOptions.POLICY_AUTOCORRECT_THRESHOLD_MILLI])
     }
 
     @Test
@@ -192,12 +238,12 @@ class PolicyParamsTest {
         PolicyParams.from(source, "de").applyTo(options)
 
         val vector = options.options
-        assertEquals(OPTIONS_SIZE, vector.size)
-        assertEquals(3800, vector[INDEX_AUTOCORRECT_THRESHOLD])
-        assertEquals(2500, vector[INDEX_RELATIVE_RATIO])
-        assertEquals(1, vector[INDEX_MIN_CONTEXT_LEN])
-        assertEquals(1000, vector[INDEX_PERSONAL_WEIGHT])
-        assertEquals(1, vector[INDEX_ENABLE_LOCAL_LM])
+        assertEquals(NativeSuggestOptions.OPTIONS_SIZE, vector.size)
+        assertEquals(3800, vector[NativeSuggestOptions.POLICY_AUTOCORRECT_THRESHOLD_MILLI])
+        assertEquals(2500, vector[NativeSuggestOptions.POLICY_RELATIVE_RATIO_MILLI])
+        assertEquals(1, vector[NativeSuggestOptions.POLICY_MIN_CONTEXT_LEN])
+        assertEquals(1000, vector[NativeSuggestOptions.POLICY_PERSONAL_WEIGHT_MILLI])
+        assertEquals(1, vector[NativeSuggestOptions.POLICY_ENABLE_LOCAL_LM])
     }
 
     @Test
@@ -209,12 +255,34 @@ class PolicyParamsTest {
         val options = NativeSuggestOptions()
         PolicyParams.from(source, "en").applyTo(options)
 
-        assertEquals(4500, options.options[INDEX_AUTOCORRECT_THRESHOLD])
+        assertEquals(4500, options.options[NativeSuggestOptions.POLICY_AUTOCORRECT_THRESHOLD_MILLI])
     }
 
     @Test
-    fun theNewKeysUseThePolicyPrefix() {
-        assertEquals("policy_personal_weight", PolicySettings.PersonalWeight.key.name)
-        assertEquals("policy_enable_local_lm", PolicySettings.EnableLocalLm.key.name)
+    fun theNewKeysAreDeclaredInTheFrozenContract() {
+        assertEquals("policy_personal_weight", ProviderSettings.PersonalWeight.key.name)
+        assertEquals("policy_enable_local_lm", ProviderSettings.EnableLocalLm.key.name)
+    }
+
+    @Test
+    fun theKeysAreDeclaredOnlyInTheFrozenContract() {
+        val root = repoRoot()
+        val sources = listOf("java/src", "common/src")
+            .flatMap { dir ->
+                File(root, dir).walkTopDown()
+                    .filter { it.isFile && (it.extension == "kt" || it.extension == "java") }
+                    .toList()
+            }
+
+        for (key in listOf("policy_personal_weight", "policy_enable_local_lm")) {
+            val declaring = sources
+                .filter { it.readText().contains("\"$key\"") }
+                .map { it.relativeTo(root).path.replace('\\', '/') }
+
+            assertEquals(
+                listOf("java/src/org/futo/inputmethod/latin/engine/ProviderSettings.kt"),
+                declaring,
+            )
+        }
     }
 }

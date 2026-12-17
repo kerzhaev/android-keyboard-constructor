@@ -86,7 +86,9 @@ static float getLanguageCostWeight(const DicTraverseSession *const traverseSessi
     if (!suggestOptions) {
         return 1.0f;
     }
-    if (!suggestOptions->policyEnableLocalLm()) {
+    // A vector without the policy options comes from a keyboard that does not know them: the
+    // statistics of the user are then used as they are.
+    if (suggestOptions->hasPolicyOptions() && !suggestOptions->policyEnableLocalLm()) {
         return 0.0f;
     }
     const float personalWeight = suggestOptions->policyPersonalWeight();

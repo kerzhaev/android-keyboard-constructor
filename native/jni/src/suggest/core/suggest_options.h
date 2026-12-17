@@ -48,17 +48,13 @@ class SuggestOptions{
         return static_cast<float>(getIntOption(WEIGHT_FOR_LOCALE_IN_THOUSANDS)) / 1000.0f;
     }
 
-    AK_FORCE_INLINE bool getAdditionalFeaturesBoolOption(const int key) const {
-        return getBoolOption(key + ADDITIONAL_FEATURES_OPTIONS);
-    }
-
     // The policy options. The values of the floating point ones are in thousandths, the Java
     // side multiplies them by 1000 before it puts them into the option vector.
     AK_FORCE_INLINE float policyAutocorrectThreshold() const {
         // The threshold is in thousands and we want the real value, so we divide by 1000.
         // NativeSuggestOptions#setPolicyAutocorrectThreshold does the opposite in Java.
         return static_cast<float>(
-                getIntOption(POLICY_AUTOCORRECT_THRESHOLD_MILLI + ADDITIONAL_FEATURES_OPTIONS))
+                getIntOption(POLICY_AUTOCORRECT_THRESHOLD_MILLI + POLICY_OPTIONS))
                 / 1000.0f;
     }
 
@@ -66,24 +62,32 @@ class SuggestOptions{
         // The ratio is in thousands and we want the real value, so we divide by 1000.
         // NativeSuggestOptions#setPolicyRelativeRatio does the opposite in Java.
         return static_cast<float>(
-                getIntOption(POLICY_RELATIVE_RATIO_MILLI + ADDITIONAL_FEATURES_OPTIONS))
+                getIntOption(POLICY_RELATIVE_RATIO_MILLI + POLICY_OPTIONS))
                 / 1000.0f;
     }
 
     AK_FORCE_INLINE int policyMinContextLen() const {
-        return getIntOption(POLICY_MIN_CONTEXT_LEN + ADDITIONAL_FEATURES_OPTIONS);
+        return getIntOption(POLICY_MIN_CONTEXT_LEN + POLICY_OPTIONS);
     }
 
     AK_FORCE_INLINE float policyPersonalWeight() const {
         // The weight is in thousands and we want the real value, so we divide by 1000.
         // NativeSuggestOptions#setPolicyPersonalWeight does the opposite in Java.
         return static_cast<float>(
-                getIntOption(POLICY_PERSONAL_WEIGHT_MILLI + ADDITIONAL_FEATURES_OPTIONS))
+                getIntOption(POLICY_PERSONAL_WEIGHT_MILLI + POLICY_OPTIONS))
                 / 1000.0f;
     }
 
     AK_FORCE_INLINE bool policyEnableLocalLm() const {
-        return getBoolOption(POLICY_ENABLE_LOCAL_LM + ADDITIONAL_FEATURES_OPTIONS);
+        return getBoolOption(POLICY_ENABLE_LOCAL_LM + POLICY_OPTIONS);
+    }
+
+    // Whether the option vector carries the policy options at all.
+    //
+    // A vector without them comes from a keyboard that does not know them: the statistics of
+    // the user are then used as they are.
+    AK_FORCE_INLINE bool hasPolicyOptions() const {
+        return mLength >= POLICY_OPTIONS + POLICY_OPTIONS_COUNT;
     }
 
  private:
@@ -96,17 +100,17 @@ class SuggestOptions{
     static const int BLOCK_OFFENSIVE_WORDS = 2;
     static const int SPACE_AWARE_GESTURE_ENABLED = 3;
     static const int WEIGHT_FOR_LOCALE_IN_THOUSANDS = 4;
-    // Additional features options are stored after the other options and used as setting values of
-    // experimental features.
-    static const int ADDITIONAL_FEATURES_OPTIONS = 5;
-    // The policy options live in the additional features region, so they are relative to
-    // ADDITIONAL_FEATURES_OPTIONS. getAdditionalFeaturesBoolOption() reads the same region and
-    // must not be used with the keys of the policy options.
+    // The policy options live in their own region of the option vector, after the options
+    // above. They are relative to POLICY_OPTIONS, the Java side writes them at
+    // POLICY_OPTIONS + the relative index.
+    static const int POLICY_OPTIONS = 5;
     static const int POLICY_AUTOCORRECT_THRESHOLD_MILLI = 0;
     static const int POLICY_RELATIVE_RATIO_MILLI = 1;
     static const int POLICY_MIN_CONTEXT_LEN = 2;
     static const int POLICY_PERSONAL_WEIGHT_MILLI = 3;
     static const int POLICY_ENABLE_LOCAL_LM = 4;
+    // The number of the policy options, the vector must hold all of them.
+    static const int POLICY_OPTIONS_COUNT = 5;
 
     const int *const mOptions;
     const int mLength;
