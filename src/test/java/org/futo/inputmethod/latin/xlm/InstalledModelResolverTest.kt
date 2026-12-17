@@ -12,6 +12,7 @@ package org.futo.inputmethod.latin.xlm
 import org.futo.inputmethod.latin.engine.ModelPackageManifest
 import org.futo.inputmethod.latin.engine.models.ModelPackage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -21,7 +22,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 
 /**
- * Tests of the link between installed model packages and the model option setting.
+ * Tests of the link between the installed model packages and the model option setting.
  *
  * The tests run on a plain JVM: the packages are built in memory and the payload files
  * live in a temporary directory.
@@ -31,15 +32,18 @@ class InstalledModelResolverTest {
     @get:Rule
     val temporaryFolder = TemporaryFolder()
 
+    private lateinit var storageRoot: File
     private lateinit var payload: File
 
     @Before
     fun setUp() {
-        payload = temporaryFolder.newFile("ml4_q6_k-en.gguf")
+        storageRoot = temporaryFolder.newFolder("model-packages")
+        payload = File(storageRoot, "ml4_q6_k-en.gguf")
+        payload.writeBytes(byteArrayOf(1, 2, 3))
     }
 
     private fun packageOf(
-        name: String,
+        name: String = "ml4_q6_k-en",
         version: Int = 1,
         languages: List<String> = listOf("en"),
         installed: Boolean = true,
@@ -61,11 +65,21 @@ class InstalledModelResolverTest {
         installed = installed,
     )
 
+    private fun resolverOf(vararg packages: ModelPackage) =
+        InstalledModelResolver(storageRoot, packages.toList())
+
+    // ------------------------------------------------------- the setting value
+
     @Test
     fun parsesAValidModelOption() {
         val option = InstalledModelResolver.parse("en:ml4_q6_k-en")
         assertEquals("en", option.language)
         assertEquals("ml4_q6_k-en", option.modelName)
+    }
+
+    @Test
+    fun formatsAModelOption() {
+        assertEquals("en:ml4_q6_k-en", InstalledModelResolver.format("en", "ml4_q6_k-en"))
     }
 
     @Test
@@ -75,6 +89,7 @@ class InstalledModelResolverTest {
             fail("an option without a separator must be rejected")
         } catch (e: ModelOptionFormatException) {
             assertTrue(e.message!!.contains("ml4_q6_k-en"))
+            assertTrue(e.message!!.contains("<language>:<modelName>"))
         }
     }
 
@@ -99,11 +114,6 @@ class InstalledModelResolverTest {
     }
 
     @Test
-    fun formatsAModelOption() {
-        assertEquals("en:ml4_q6_k-en", InstalledModelResolver.format("en", "ml4_q6_k-en"))
-    }
-
-    @Test
     fun rejectsAnEmptyLanguageWhenFormatting() {
         try {
             InstalledModelResolver.format("  ", "ml4_q6_k-en")
@@ -114,94 +124,136 @@ class InstalledModelResolverTest {
     }
 
     @Test
+    fun rejectsAnEmptyModelNameWhenFormatting() {
+        try {
+            InstalledModelResolver.format("en", "  ")
+            fail("an empty model name must be rejected")
+        } catch (e: ModelOptionFormatException) {
+            assertTrue(e.message!!.contains("model name"))
+        }
+    }
+
+    @Test
+    fun aFormattedValueIsParsedBackWithoutLoss() {
+        val value = InstalledModelResolver.format("en", "ml4_q6_k-en")
+        val option = InstalledModelResolver.parse(value)
+        assertEquals("en", option.language)
+        assertEquals("ml4_q6_k-en", option.modelName)
+        assertEquals(value, option.toSettingValue())
+    }
+
+    @Test
     fun buildsTheActivationValueFromTheManifestName() {
-        val resolver = InstalledModelResolver(listOf(packageOf("ml4_q6_k-en", version = 3)))
-        val value = resolver.activationValue(packageOf("ml4_q6_k-en", version = 3), "en")
+        val pkg = packageOf("ml4_q6_k-en", version = 3)
+        val resolver = resolverOf(pkg)
+
+        val value = resolver.activationValue(pkg, "en")
+
         assertEquals("en:ml4_q6_k-en", value)
+        assertEquals("en:ml4_q6_k-en", resolver.optionValue("en", pkg.manifest.name))
         val parsed = InstalledModelResolver.parse(value)
         assertEquals("en", parsed.language)
         assertEquals("ml4_q6_k-en", parsed.modelName)
     }
 
+    // -------------------------------------------------------- the model lookup
+
     @Test
     fun resolvesTheInstalledPayloadFile() {
-        val resolver = InstalledModelResolver(listOf(packageOf("ml4_q6_k-en")))
+        val resolver = resolverOf(packageOf("ml4_q6_k-en"))
+
         val file = resolver.resolve("en", "ml4_q6_k-en")
+
         assertEquals(payload.absolutePath, file.absolutePath)
     }
 
     @Test
     fun resolvesFromASettingValue() {
-        val resolver = InstalledModelResolver(listOf(packageOf("ml4_q6_k-en")))
+        val resolver = resolverOf(packageOf("ml4_q6_k-en"))
+
         val file = resolver.resolve("en:ml4_q6_k-en")
+
         assertEquals(payload.absolutePath, file.absolutePath)
     }
 
     @Test
     fun failsOnAnUnknownModel() {
-        val resolver = InstalledModelResolver(listOf(packageOf("ml4_q6_k-en")))
+        val resolver = resolverOf(packageOf("ml4_q6_k-en"))
         try {
             resolver.resolve("en", "unknown-model")
             fail("an unknown model must be reported")
-        } catch (e: ModelResolutionException) {
+        } catch (e: ModelNotInstalledException) {
             assertTrue(e.message!!.contains("unknown-model"))
+            assertTrue(e.message!!.contains("not installed"))
         }
     }
 
     @Test
     fun failsWhenThePayloadFileIsMissing() {
-        val missing = File(temporaryFolder.root, "missing.gguf")
-        val resolver = InstalledModelResolver(
-            listOf(packageOf("ml4_q6_k-en", payloadPath = missing.absolutePath)))
+        val missing = File(storageRoot, "missing.gguf")
+        val resolver = resolverOf(packageOf("ml4_q6_k-en", payloadPath = missing.absolutePath))
         try {
             resolver.resolve("en", "ml4_q6_k-en")
             fail("a missing payload must be reported")
-        } catch (e: ModelResolutionException) {
-            assertTrue(e.message!!.contains("missing"))
-        }
-    }
-
-    @Test
-    fun failsWhenTheModelDoesNotSupportTheLanguage() {
-        val resolver = InstalledModelResolver(
-            listOf(packageOf("ml4_q6_k-en", languages = listOf("de"))))
-        try {
-            resolver.resolve("en", "ml4_q6_k-en")
-            fail("a model of another language must be reported")
-        } catch (e: ModelResolutionException) {
-            assertTrue(e.message!!.contains("en"))
+        } catch (e: ModelPayloadMissingException) {
+            assertTrue(e.message!!.contains("missing.gguf"))
         }
     }
 
     @Test
     fun failsOnAPackageThatIsNotInstalled() {
-        val resolver = InstalledModelResolver(
-            listOf(packageOf("ml4_q6_k-en", installed = false)))
+        val resolver = resolverOf(packageOf("ml4_q6_k-en", installed = false))
         try {
             resolver.resolve("en", "ml4_q6_k-en")
             fail("a package that is not installed must be reported")
-        } catch (e: ModelResolutionException) {
+        } catch (e: ModelNotInstalledException) {
             assertTrue(e.message!!.contains("ml4_q6_k-en"))
         }
     }
 
     @Test
+    fun failsWhenTheModelDoesNotSupportTheLanguage() {
+        val resolver = resolverOf(packageOf("ml4_q6_k-en", languages = listOf("de")))
+        try {
+            resolver.resolve("en", "ml4_q6_k-en")
+            fail("a model of another language must be reported")
+        } catch (e: ModelNotInstalledException) {
+            assertTrue(e.message!!.contains("en"))
+        }
+    }
+
+    @Test
+    fun theMissingPayloadIsADifferentErrorThanTheMissingModel() {
+        val missing = File(storageRoot, "missing.gguf")
+        val resolver = resolverOf(packageOf("ml4_q6_k-en", payloadPath = missing.absolutePath))
+        try {
+            resolver.resolve("en", "ml4_q6_k-en")
+            fail("a missing payload must be reported")
+        } catch (e: ModelResolutionException) {
+            assertTrue(e is ModelPayloadMissingException)
+            assertTrue(e !is ModelNotInstalledException)
+        }
+    }
+
+    @Test
     fun picksTheNewestVersionWhenSeveralAreInstalled() {
-        val older = temporaryFolder.newFile("older.gguf")
-        val newer = temporaryFolder.newFile("newer.gguf")
-        val resolver = InstalledModelResolver(listOf(
+        val older = File(storageRoot, "older.gguf").apply { writeBytes(byteArrayOf(1)) }
+        val newer = File(storageRoot, "newer.gguf").apply { writeBytes(byteArrayOf(2)) }
+        val resolver = resolverOf(
             packageOf("ml4_q6_k-en", version = 2, payloadPath = older.absolutePath),
             packageOf("ml4_q6_k-en", version = 7, payloadPath = newer.absolutePath),
-        ))
+        )
+
         assertEquals(newer.absolutePath, resolver.resolve("en", "ml4_q6_k-en").absolutePath)
     }
 
     @Test
     fun listsOnlyTheCandidatesOfTheLanguage() {
-        val resolver = InstalledModelResolver(listOf(
+        val resolver = resolverOf(
             packageOf("ml4_q6_k-en", languages = listOf("en")),
             packageOf("ml4_q6_k-de", languages = listOf("de")),
-        ))
+        )
+
         val candidates = resolver.candidates("de")
         assertEquals(1, candidates.size)
         assertEquals("ml4_q6_k-de", candidates[0].manifest.name)
@@ -209,8 +261,47 @@ class InstalledModelResolverTest {
 
     @Test
     fun matchesTheLanguageRegardlessOfTheRegion() {
-        val resolver = InstalledModelResolver(
-            listOf(packageOf("ml4_q6_k-en", languages = listOf("en"))))
+        val resolver = resolverOf(packageOf("ml4_q6_k-en", languages = listOf("en")))
         assertEquals(payload.absolutePath, resolver.resolve("en-US", "ml4_q6_k-en").absolutePath)
+    }
+
+    // --------------------------------------------------------- the probe of the caller
+
+    @Test
+    fun findsNoInstalledModelForAnUnknownName() {
+        val resolver = resolverOf(packageOf("ml4_q6_k-en"))
+
+        assertNull(resolver.findInstalledModel("en", "unknown-model"))
+    }
+
+    @Test
+    fun findsTheInstalledModelOfALanguage() {
+        val resolver = resolverOf(packageOf("ml4_q6_k-en"))
+
+        val file = resolver.findInstalledModel("en", "ml4_q6_k-en")
+
+        assertEquals(payload.absolutePath, file!!.absolutePath)
+    }
+
+    @Test
+    fun reportsAMissingPayloadOfAnInstalledModel() {
+        val missing = File(storageRoot, "missing.gguf")
+        val resolver = resolverOf(packageOf("ml4_q6_k-en", payloadPath = missing.absolutePath))
+        try {
+            resolver.findInstalledModel("en", "ml4_q6_k-en")
+            fail("a missing payload must be reported")
+        } catch (e: ModelPayloadMissingException) {
+            assertTrue(e.message!!.contains("missing.gguf"))
+        }
+    }
+
+    @Test
+    fun knowsTheDirectoryOfAPackageInTheStorageRoot() {
+        val resolver = resolverOf(packageOf("ml4_q6_k-en", version = 3))
+
+        assertEquals(
+            File(storageRoot, "ml4_q6_k-en@3").absolutePath,
+            resolver.packageDirectory(packageOf("ml4_q6_k-en", version = 3)).absolutePath,
+        )
     }
 }
