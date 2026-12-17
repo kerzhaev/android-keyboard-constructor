@@ -194,17 +194,35 @@ object ModelPaths {
         ensureDefaultModelExists(context)
         val modelDirectory = getModelDirectory(context)
         val options = context.getSetting(MODEL_OPTION_KEY)
-        val installed = installedModelResolver(context)
+        val resolver = installedModelResolver(context)
 
         val modelOptionsByLanguage = hashMapOf<String, ModelInfoLoader>()
         options.forEach {
-            val splits = it.split(":", limit = 2)
-            val language = splits[0]
-            var modelName = splits[1]
+            val option = try {
+                InstalledModelResolver.parse(it)
+            } catch (e: ModelOptionFormatException) {
+                Log.e("ModelPaths", "Ignoring the malformed model option $it: ${e.message}")
+                return@forEach
+            }
+            val language = option.language
+            var modelName = option.modelName
 
             if(modelName == DEPRECATED_MODEL_NAME) {
                 modelName = BASE_MODEL_NAME
                 updateModelOption(context, language, File(modelDirectory, BASE_MODEL_NAME))
+            }
+
+            // A model that was installed as a package lives in the package storage and
+            // takes precedence over a file of the built-in model directory.
+            val installedFile = try {
+                resolver.findInstalledModel(language, modelName)
+            } catch (e: ModelPayloadMissingException) {
+                Log.e("ModelPaths", "The model $modelName of the language $language is installed but unusable: ${e.message}")
+                return@forEach
+            }
+            if(installedFile != null) {
+                modelOptionsByLanguage[language] = ModelInfoLoader(installedFile, modelName)
+                return@forEach
             }
 
             // TODO: This assumes the extension is .gguf
@@ -212,13 +230,7 @@ object ModelPaths {
             if(modelFile.exists()) {
                 modelOptionsByLanguage[language] = ModelInfoLoader(modelFile, modelName)
             } else {
-                // A model the user installed as a package lives outside the built-in directory.
-                val installedFile = installedModelFile(installed, language, modelName)
-                if(installedFile != null) {
-                    modelOptionsByLanguage[language] = ModelInfoLoader(installedFile, modelName)
-                } else {
-                    Log.e("ModelPaths", "Option for language $language set to $modelName, but could not find ${modelFile.absolutePath} nor an installed package with that name")
-                }
+                Log.e("ModelPaths", "Option for language $language set to $modelName, but could not find ${modelFile.absolutePath}")
             }
         }
 
@@ -226,29 +238,15 @@ object ModelPaths {
     }
 
     /**
-     * The model packages the user installed in the private storage of the application.
+     * The resolver for the model packages the user installed in the private storage of
+     * the application.
      */
     private fun installedModelResolver(context: Context): InstalledModelResolver {
         val downloader = ModelPackageDownloader(
             File(context.filesDir, MODEL_PACKAGE_DIRECTORY),
             logger = ModelPackageLogger.NONE,
         )
-        return InstalledModelResolver(downloader.installedPackages())
-    }
-
-    /**
-     * The payload of the installed package that serves the language, or null when there is none.
-     */
-    private fun installedModelFile(
-        resolver: InstalledModelResolver,
-        language: String,
-        modelName: String,
-    ): File? {
-        return try {
-            resolver.resolve(language, modelName)
-        } catch (e: ModelResolutionException) {
-            null
-        }
+        return InstalledModelResolver(downloader)
     }
 
     fun getModelDirectory(context: Context): File {
