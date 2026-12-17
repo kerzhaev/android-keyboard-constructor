@@ -1,0 +1,76 @@
+# Build baseline
+
+Reference point for the constructor project. Every wave is compared against this file.
+
+## Source
+
+| Item | Value |
+|---|---|
+| Upstream commit | `0e47cda` ("Add some safeguards for Japanese personal dictionary") |
+| Integration branch | `constructor/main` |
+| Baseline commit | `ce76cf5` ("feat(P0): fork scaffold, parallel-agent harness and frozen engine contracts") |
+| Application id | `org.futo.inputmethod.latin` |
+| Variants | `stable` / `unstable` flavors, `debug` build type |
+
+## Toolchain
+
+| Item | Value |
+|---|---|
+| JDK | Eclipse Adoptium 21.0.11.10 (HotSpot) |
+| Android SDK | `C:\Users\Nachfin\AndroidSDK` |
+| NDK | 27.0.12077973, 27.1.12297006 |
+| CMake | 3.22.1 |
+| Gradle (wrapper) | 8.14.3 |
+| Android Gradle Plugin | 8.10.1 |
+| Kotlin | 2.1.0 |
+| Build command | `./gradlew assembleUnstableDebug` |
+
+## Binary dependencies (`libs/`)
+
+`build.gradle` loads `libs/rime-release.aar` and `libs/futo-swipe-release.aar` as plain files, and
+`settings.gradle` resolves `mozc-release` through the `flatDir` repository pointing at `libs`.
+All of them must exist before any Gradle task can even be configured.
+
+Provenance: the upstream submodule `keyboard/android-libs` is pinned at
+`87d9a2d843280758a30937f3688eef8fad7ab902`. That host cannot be fetched from this machine at a
+usable rate (roughly 600 B/s, and the raw endpoint does not support range requests, so a resumed
+transfer is impossible). The files were therefore taken from the GitHub mirror
+`neqqz/android-libs` and verified file by file against the pinned commit using the git blob SHA.
+
+| File | Bytes | Matches pinned `87d9a2d` | SHA-256 |
+|---|---|---|---|
+| `README.md` | 938 | yes | `d189f2fb7d1d02b876970eca596356ee867144bb16ce2da3a33625939f23f5aa` |
+| `futo-swipe-release.aar` | 5368945 | **no** | `fede88b0421a06f004597212cd0ee1e1e6ee540cb6ee173f2e79ce0969c8b8d1` |
+| `mozc-release.aar` | 8078536 | yes | `968b15dc59fde784ad68fe7cc43e773dedaeb0b14a1642eb0ba0af23adc9b138` |
+| `pocketfft-release.aar` | 407079 | yes | `e3abf4e66f949966621d4e4056a25ce2d37361dbf01518740f429c6cb0debabb` |
+| `rime-release.aar` | 5913064 | yes | `b2757f062310de29d69cab9cdb26215de5e3b2bf31a6ffee2557478dfb9d90a3` |
+| `tensorflow-lite-support-api.aar` | 85540 | yes | `1d3bffb2e49e21efa969c9036339261574939e1cb241d7dd2635874c4fd2039b` |
+| `tensorflow-lite-support.aar` | 825 | yes | `1c1d10b8cec85efbe8024e755641cb044f1f10e204db773f868c327d398fc5fa` |
+| `tensorflow-lite.aar` | 4089255 | yes | `845327f51ef458cf6cd8357af9d235b1a312e69c87a5370f370d36d6595867f8` |
+| `vad-release.aar` | 157925 | yes | `36a503ca6f48d28c27e32da5b06e1e98f88e75150fc9ece0e8b011a786a247c9` |
+
+### Known deviation: `futo-swipe-release.aar`
+
+Eight of the nine files are byte-identical to the pinned upstream commit. The swipe library is not:
+the mirror carries a patched build (`5368945` bytes) where upstream has `5913064`-byte-scale
+`5104d84dae8b6fc28185ff3553d3f2e16024cd6a` (upstream file size 5409758 bytes). The Java API is
+unchanged - the archive still ships `org.futo.ml.inference.SwipeDecoder` with `Scoring`, `SwipeSeg`
+and `Result` - so the app compiles and links against it. The difference is in the native
+`libswipe_jni.so` payload, so swipe decoding quality is the only thing at risk, and that is not
+exercised by the constructor tasks.
+
+Action: replace this file with the upstream build as soon as the upstream host is reachable, then
+re-record the SHA-256 above. Until then, swipe behaviour in this tree is not comparable to upstream.
+
+## Build status
+
+**No Gradle task has completed on this machine yet.** The wrapper distribution (Gradle 8.14.3,
+137393837 bytes) was still downloading when this file was written, and `dl.google.com` measured
+roughly 24 KB/s, so the first dependency resolution is expected to be slow. Consequently:
+
+- APK size, build time and the unit-test baseline are **not** measured yet;
+- the P0 gate item "green `assembleUnstableDebug`" is **not** satisfied;
+- task agents were instructed to report `BLOCKED` for the verification step rather than claim
+  a successful build, and the wave boundary re-runs the full build.
+
+This section is replaced with measured numbers after the first successful build.

@@ -19,3 +19,6 @@ atl/
 
 # Kotlin build metadata (Kotlin 2.x)
 .kotlin/
+
+# keep the build documentation, the generic build/ pattern also matches docs/build/
+!docs/build/
