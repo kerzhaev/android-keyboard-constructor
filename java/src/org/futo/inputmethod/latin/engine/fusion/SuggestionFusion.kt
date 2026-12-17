@@ -21,10 +21,15 @@ import org.futo.inputmethod.latin.engine.SuggestionCandidate
  * source before it compares them: inside one source the scores are mapped to 0..1 and the
  * best candidate of that source gets 1. The order inside a source is preserved.
  *
+ * The normalization is idempotent: a source that already reports 0..1 values has a maximum
+ * of 1, so dividing by the maximum of the source changes nothing.
+ *
  * A word that several engines propose becomes one candidate: its score is the sum of the
- * normalized scores of its contributors, weighted by [FusionPolicy.sourceWeights]. The
- * source of the result is the source of the best contributor, ties are decided by the
- * priority of the source: `REMOTE` before `LOCAL_LM` before `LOCAL_DICTIONARY`.
+ * normalized scores of its contributors, weighted by [FusionPolicy.sourceWeights]. Every
+ * contributor contributes at most 1.0, so the merged score can be greater than 1.0: the
+ * merged score is a ranking signal, not a probability. The source of the result is the
+ * source of the best contributor, ties are decided by the priority of the source: `REMOTE`
+ * before `LOCAL_LM` before `LOCAL_DICTIONARY`.
  *
  * The class is a pure function: no Android dependency, no state, and the same input always
  * gives the same output.
