@@ -162,6 +162,19 @@ the API key is never sent in cleartext.
     the scan of the registry and the check of the file, the built-in file is used instead of dropping
     the language.
 
+### The threshold of the autocorrection comes from the frozen key
+
+The LM path of the product (`xlm/LanguageModelFacilitator.kt`) and the local LM engine of the
+constructor (`engine/impl/LocalLmEngine.kt`) read the threshold from the frozen key
+`policy_autocorrect_threshold` (with the per-language override `policy_autocorrect_overrides`), and
+NOT from the upstream key `lm_autocorrect_threshold`. The default is 4.0f in both keys, so the
+behaviour of the keyboard is unchanged for a user who never touched the setting.
+
+The advanced slider of the fork (`uix/settings/pages/AdvancedParameters.kt`) writes the frozen key
+`policy_autocorrect_threshold`, so the control the user sees keeps driving the threshold that the
+keyboard really uses. The upstream key `lm_autocorrect_threshold` is not read any more; the upstream
+declaration `AutocorrectThresholdSetting` stays in the upstream file, but no product path reads it.
+
 ### The geometry of the gesture (owner decision of 18.12.2026: expand `SuggestRequest` now)
 
 `SuggestRequest` carries the optional field `pointerCoordinates`. The decision of the owner
