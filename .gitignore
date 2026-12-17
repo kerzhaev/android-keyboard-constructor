@@ -13,3 +13,9 @@ java/res/raw/mozc.data
 java/src/org/futo/inputmethod/keyboard/internal/KeyboardTextsTable.java
 
 atl/
+
+# Parallel agent worktrees (safety net when wt.ps1 is pointed inside the repository)
+/wt/
+
+# Kotlin build metadata (Kotlin 2.x)
+.kotlin/

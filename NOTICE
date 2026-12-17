@@ -1,3 +1,52 @@
+Modification notice
+===================
+
+This repository is a modified version of FUTO Keyboard. It is not an official FUTO release and it is
+not endorsed by FUTO Holdings, Inc. It has been modified to add a pluggable suggestion-engine layer,
+installable model packages with integrity checks, an optional external LLM provider that the user
+configures (disabled by default), and an "offline only" switch that blocks outbound network requests.
+
+License split
+-------------
+
+* Everything inherited from FUTO Keyboard is licensed under the FUTO Source First License 1.1
+  (see LICENSE.md). That license allows modification and distribution only for non-commercial purposes,
+  and requires that modified copies carry a prominent notice of the modification. This notice, together
+  with the "This is a modified version" section in README.md, satisfies that requirement.
+* The original AOSP LatinIME code, up to commit d847619a2b48945465f840b8d81644fa455cc115, is licensed
+  under the Apache License, Version 2.0. The full Apache-2.0 text follows below.
+* The modules added by this fork are licensed under the Apache License, Version 2.0 and carry the
+  SPDX-License-Identifier: Apache-2.0 header:
+
+    java/src/org/futo/inputmethod/latin/engine/**   suggestion-engine contract and implementations
+    tools/agent/**                                 worktree harness for parallel task agents
+    docs/**                                        architecture, licensing and user documentation
+
+  The Apache-2.0 text below applies to those files as well.
+
+Third-party components vendored in native/jni/src/third_party (license text bundled next to each):
+
+    absl            Apache License 2.0   native/jni/src/third_party/absl/LICENSE
+    darts_clone     BSD 3-Clause        native/jni/src/third_party/darts_clone/LICENSE
+    esaxx           MIT                 native/jni/src/third_party/esaxx/LICENSE
+    protobuf-lite   BSD 3-Clause        native/jni/src/third_party/protobuf-lite/LICENSE
+
+Vendored under native/jni/src/ggml: llama.cpp and ggml, MIT upstream and modified by FUTO to carry
+model metadata; the upstream project does not ship a separate LICENSE file inside this tree.
+
+Prebuilt binary libraries loaded from libs/ (binary artifacts, not source in this repository):
+
+    rime-release.aar        RimeJni           gitlab.futo.org/keyboard/RimeJni
+    mozc-release.aar        mozc-lib          gitlab.futo.org/keyboard/mozc-lib
+    futo-swipe-release.aar  swipe-library     gitlab.futo.org/keyboard/swipe-library
+    pocketfft-release.aar   pocketfft-jni     gitlab.futo.org/alex/pocketfft-jni
+    vad-release.aar         android-vad       github.com/abb128/android-vad
+    tensorflow-lite*.aar    TensorFlow Lite   github.com/tensorflow/tensorflow
+
+The Apache License, Version 2.0 that follows covers the AOSP-derived code and the modules added by
+this fork. It does not cover the components under the FUTO Source First License 1.1, whose terms are
+in LICENSE.md and take precedence for those files.
+
 The license below applies only to the original AOSP keyboard code, which is
 up to commit d847619a2b48945465f840b8d81644fa455cc115.
 

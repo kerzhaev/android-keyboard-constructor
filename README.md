@@ -6,6 +6,31 @@ Check out the [FUTO Keyboard website](https://keyboard.futo.tech/) for downloads
 
 The code is licensed under the [FUTO Source First License 1.1](LICENSE.md).
 
+## This is a modified version
+
+This repository is a **modified version of FUTO Keyboard**. It is not an official FUTO release and it is
+not endorsed by FUTO Holdings, Inc.
+
+What this fork changes:
+
+- a pluggable suggestion-engine layer (`org.futo.inputmethod.latin.engine`) with a frozen public contract,
+  so that the suggestion backends can be replaced or added without touching the input pipeline;
+- installable model packages: a manifest plus a payload, installed only after an integrity check passes;
+- an optional external LLM provider that the user points at their own endpoint and key
+  (OpenAI-compatible), **disabled by default**;
+- an "offline only" switch that blocks every outbound network request the app would otherwise make.
+
+Licensing of this fork:
+
+- everything inherited from FUTO Keyboard stays under the [FUTO Source First License 1.1](LICENSE.md),
+  which permits modification and distribution for **non-commercial purposes only**;
+- the original AOSP LatinIME code, up to commit `d847619a2b48945465f840b8d81644fa455cc115`, stays under
+  Apache-2.0, as recorded in [NOTICE](NOTICE);
+- the modules added by this fork (`java/src/org/futo/inputmethod/latin/engine/**`, `tools/agent/**`,
+  `docs/**`) are released under Apache-2.0 and carry SPDX headers.
+
+See [NOTICE](NOTICE) for the component-by-component breakdown.
+
 ## Nightly builds
 
 Usually, a build close to the current master is available at [https://dl.keyboard.futo.org/nightly.apk](https://dl.keyboard.futo.org/nightly.apk). Read more about it here: https://docs.keyboard.futo.tech/improvements/nightly
