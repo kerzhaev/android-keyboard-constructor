@@ -55,6 +55,8 @@ object EngineRegistry {
 | `policy_autocorrect_overrides` | string (JSON) | `{}` |
 | `policy_relative_ratio` | float | 2.5 |
 | `policy_min_context_len` | int | 1 |
+| `policy_personal_weight` | float | 1.0 |
+| `policy_enable_local_lm` | boolean | true |
 
 ## Model package manifest (JSON)
 

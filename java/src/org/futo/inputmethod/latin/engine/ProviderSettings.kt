@@ -53,6 +53,12 @@ object ProviderSettings {
 
     val MinContextLen = SettingsKey(intPreferencesKey("policy_min_context_len"), 1)
 
+    /** The weight of the personal statistics of the language model; 1.0 keeps them as they are. */
+    val PersonalWeight = SettingsKey(floatPreferencesKey("policy_personal_weight"), 1.0f)
+
+    /** Whether the local language model contributes to the suggestions. */
+    val EnableLocalLm = SettingsKey(booleanPreferencesKey("policy_enable_local_lm"), true)
+
     /** Per-language threshold overrides, stored as a JSON object: {"en": 4.5, "de": 3.8}. */
     val AutocorrectThresholdOverrides = SettingsKey(stringPreferencesKey("policy_autocorrect_overrides"), "{}")
 }
