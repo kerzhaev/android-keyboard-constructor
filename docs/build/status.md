@@ -404,3 +404,47 @@ and without `/v1`, the masking, the reading and the writing).
 **Known debt of T13:** the strings of the screen are hardcoded in English, because
 `java/res/values/strings.xml` and the translations belong to another task. The screen is not
 reachable from the interface until T23 registers it in the navigation.
+
+### T17F merged (b32f254): the policy parameters reach the native code, the keyboard behaves as before
+
+The blocker of the review of T17 is closed. `BinaryDictionary.java` writes the policy parameters into
+the session of the native call NEXT to the existing option writes and BEFORE `getOptions()`, so the
+vector that crosses into the native code now carries the defaults `[..., 4000, 2500, 1, 1000, 1]`
+(threshold 4.0, ratio 2.5, min context len 1, personal weight 1000 = 1.0, local LM on) instead of the
+vector of zeros that switched the local language model off in the native code. The private
+`PolicySettings` object is gone: the keys live only in the frozen `ProviderSettings`.
+
+The threshold of the LM path comes from `policy_autocorrect_threshold` with the per-language
+override `policy_autocorrect_overrides`, and the relative ratio from `policy_relative_ratio` instead
+of the hardcoded 2.5. The comparison of the ratio was NOT changed - only the constant became the
+configured value.
+
+**How the unchanged behaviour was proved.** There is no host compiler in this environment (the NDK
+builds only for Android), so a native unit test of `getLanguageCostWeight()` was impossible. Instead
+a JVM test reads the REAL native header `native/jni/src/suggest/core/suggest_options.h`, takes the
+constants from it and decodes the vector exactly as `weighting.cpp#getLanguageCostWeight` does (out
+of range = 0, the weight in thousandths, `weight > 0 ? weight : 1.0f`): with the defaults the result
+is **1.0f, not 0.0f**. A second test shows that a vector without the policy options (a keyboard that
+does not know them) also keeps the weight of 1. The native code itself builds: `BUILD SUCCESSFUL in
+8m 26s`, `libjni_latinime.so` for arm64-v8a, armeabi-v7a, x86 and x86_64.
+
+**Where each of the five options is applied:** `POLICY_PERSONAL_WEIGHT_MILLI` and
+`POLICY_ENABLE_LOCAL_LM` in the native code (`weighting.cpp:91-97`); `POLICY_AUTOCORRECT_THRESHOLD_MILLI`
+and `POLICY_RELATIVE_RATIO_MILLI` on the Java side of the LM path (`LanguageModelFacilitator.kt:220`
+and `LanguageModel.kt:315`); `POLICY_MIN_CONTEXT_LEN` is only carried into the vector - the native
+accessors are kept, but the agent did not invent a use for them.
+
+The contract of the indices is now checked by a test that PARSES the native header: the absolute Java
+indices 5..9 are the relative native ones 0..4 plus `POLICY_OPTIONS = 5`, and `OPTIONS_SIZE` is
+`POLICY_OPTIONS + POLICY_OPTIONS_COUNT`. The copy of the constants inside the test is gone.
+`getAdditionalFeaturesBoolOption()` was removed (it had no call site) and `ADDITIONAL_FEATURES_OPTIONS`
+was renamed to `POLICY_OPTIONS`, so the two regions of the vector cannot overlap any more.
+
+168 tests, 0 failures in the worktree of the task (three new suites: `PolicyOptionsContractTest` 7,
+`PolicyParamsTest` 17, `LanguageModelPolicyTest` 7).
+
+**Known debt of T17F, closed by the task T17G:** the LM engine of the constructor
+(`LocalLmEngine.kt:348`) and the slider of the advanced parameters (`AdvancedParameters.kt:64`)
+still used the upstream key `lm_autocorrect_threshold`, so two paths of the same application used two
+different thresholds and the visible slider did not drive the LM path any more. The rule is now in the
+frozen contract; the fix task T17G moves the last two readers to the frozen key.
