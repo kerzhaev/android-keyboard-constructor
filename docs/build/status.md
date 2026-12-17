@@ -130,3 +130,26 @@ gives suggestions with it**. The critical path is `T15 -> T16 -> T24`.
 `build.gradle`. It was left alone for now: the root `kotlinx-coroutines-core` module is not in the local
 Gradle cache, so declaring it would need a network fetch on a throttled link. The item is picked up the next
 time the orchestrator owns a build file change (T22 or T27).
+
+## Wave 4
+
+| ID | Task | Branch | State |
+|---|---|---|---|
+| T22 | integration-facilitator | `agent/T22` | in progress - the engines are registered and their candidates are merged into the strip; the local path must not change; the network engine is consulted only when it is allowed and only with a bounded wait |
+| T14, T16 | review | - | independent review running |
+| T17, T19 | review | - | independent review running |
+| T24 | review | - | independent review running; the rework `ca0ca87` (a live resolver, an installed package takes precedence over the built-in directory) is preserved on `agent/T24` and waits for the verdict |
+
+The Token Plan limit no longer blocks the subagents: the resumed tasks T14 and T17 produced real commits
+(`bd47247`, `f7c4a33`), the follow-up of T14 is merged (`96aca46`), and the four reviews of this wave run in
+parallel. The usage view of the app shows the consumption per day and no balance, so the refill is visible
+only by the fact that the agents run.
+
+### Known debt
+
+- T17 does not apply the policy parameters in the product yet: the threshold still comes from
+  `AutocorrectThresholdSetting` and the relative ratio is still the hardcoded 2.5 in `xlm/LanguageModel.kt`.
+- The two new settings keys of T17 (`policy_personal_weight`, `policy_enable_local_lm`) live in
+  `PolicyParams.kt` and are not in the frozen `ProviderSettings`.
+- The review of T14/T16/T17/T19/T24 was still running when this section was written; the findings go into
+  the follow-up commits.

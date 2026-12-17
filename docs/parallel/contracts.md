@@ -130,4 +130,32 @@ the API key is never sent in cleartext.
 - The value stored in `lmModelsByLanguage` keeps the existing format `<lang>:<modelName>`, where
   `modelName` is `manifest.name` (not the storage key).
 - The sha256 check must pass before the payload gets its final name and before the package counts as
-  installed.
+  installed.### Asynchronous delivery of the remote candidates (T22)
+
+The network engine is a `suspend` function, while `DictionaryFacilitatorImpl.getSuggestionResults` is
+synchronous. The decision: the network engine is consulted only when it is allowed (`ai_provider_enabled`
+is true, `ai_provider_type` is not `off`, `offline_only` is false), it runs on the existing background
+suggestion path, and the caller waits for it with a BOUNDED wait.
+
+- The bound is `SuggestRequest.deadlineMs`. When that value is 0 or less, the bound is the provider timeout
+  `ai_provider_timeout_ms` (default 1500 ms).
+- The wait never blocks the UI thread: the whole suggestion computation runs on the background dispatcher of
+  the product (`GeneralIME.dictionaryScope`), the same place where the local language model already runs.
+- The result of the network engine either arrives inside the bound or is dropped. The local suggestions are
+  never lost and never delayed by more than the bound.
+- When the provider is disabled, or the offline mode is on, no network call is made at all: the refusal
+  happens before the connection is opened (`OfflineGuard` / `NetworkPolicy`).
+
+The product already has this shape for the local language model: the LM candidates are computed in a
+coroutine, the caller waits for them with a bounded wait and merges the result with the dictionary result
+(`LanguageModelFacilitator`, `GeneralIME`). The network engine follows the same pattern, it does not
+introduce a new one.
+
+### The local candidates are not counted twice
+
+The native dictionary call and the native language-model path already produce the local candidates. The
+fusion layer therefore merges the candidates of the engines with the local candidates of the facilitator
+without adding the local candidates a second time: a word that both sides report appears once, with the
+sum of the normalized scores of its contributors. The relative order of the local candidates is preserved,
+and the `SuggestedWordInfo` of a local candidate is reused unchanged (the same `mScore` and the same
+`mKindAndFlags`): the merged score is a ranking signal, it does not replace the original scores.
