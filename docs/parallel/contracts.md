@@ -91,3 +91,43 @@ object EngineRegistry {
 | 9 | `POLICY_ENABLE_LOCAL_LM` | bool |
 
 These two files are owned by exactly one task for the whole project (T17).
+
+## Semantics that the shapes alone do not carry
+
+### Score scale
+
+`SuggestionCandidate.score` is a **source-specific** score. The scales are not comparable across
+sources: the local dictionary reports `SuggestedWordInfo.mScore` (order 1e2), the local language model
+reports `p * 500000 + 100000` (order 1e5-6e5), and the remote provider reports its own ranked values.
+
+The comparison is therefore made in the fusion layer, not in the engines: before merging, the scores of
+each source are normalized against the maximum score of that source in the current request, giving a
+0..1 value per candidate. The normalization is idempotent, so an engine that already reports 0..1 values
+is not affected. The merged score of a duplicated word is the sum of the normalized scores of its
+contributors, so it may exceed 1.0: it is a ranking signal, not a probability.
+
+Source priority at equal score: `REMOTE` > `LOCAL_LM` > `LOCAL_DICTIONARY`.
+
+### Deadline
+
+`SuggestRequest.deadlineMs` is a **relative** budget in milliseconds. A value of `0` or less means
+"no deadline given": the engine applies its own internal limit and does not fail immediately. A positive
+value is the maximum time the engine may spend; exceeding it degrades to an empty result, never to an
+exception thrown at the caller.
+
+### Provider base URL
+
+`ai_provider_base_url` may be given with or without the `/v1` segment. The engine appends
+`/v1/chat/completions` only when the base does not already end with `/v1`. Plain `http://` is accepted
+only for loopback hosts (`localhost`, `127.0.0.1`, `::1`); for any other host the request is refused and
+the API key is never sent in cleartext.
+
+### Model packages
+
+- Private storage root: `<context.filesDir>/model-packages`.
+- Layout: `<root>/<name@version>/manifest.json` plus the payload file. The storage key is
+  `manifest.name + "@" + manifest.version`.
+- The value stored in `lmModelsByLanguage` keeps the existing format `<lang>:<modelName>`, where
+  `modelName` is `manifest.name` (not the storage key).
+- The sha256 check must pass before the payload gets its final name and before the package counts as
+  installed.
