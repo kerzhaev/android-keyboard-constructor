@@ -153,3 +153,39 @@ only by the fact that the agents run.
   `PolicyParams.kt` and are not in the frozen `ProviderSettings`.
 - The review of T14/T16/T17/T19/T24 was still running when this section was written; the findings go into
   the follow-up commits.
+
+### Review of T17 and T19: REJECT (two blockers, both fixed by follow-up tasks)
+
+**T17 [blocker] - the local language model was silently switched off in the merged code.**
+`PolicyParams.applyTo()` had no production call site (only the test file called it), so the option
+vector that crosses into the native code was all zeros. The native side read
+`policyEnableLocalLm() = false` and multiplied the language cost by zero
+(`native/jni/src/suggest/core/policy/weighting.cpp:89-91`, applied at `:179`, `:189`, `:196`), so the
+statistics of the user stopped influencing the ranking. The intended defaults (personal weight 1.0,
+local LM on) never reached the native code. Proven at runtime with jshell on the compiled class: a
+product-path vector is `[0,0,0,0,0,0,0,0,0,0]`, the intended one is `[0,0,0,0,0,4000,2500,1,1000,1]`.
+Fix: task T17F.
+
+**T17 [major] - the two new settings keys were outside the frozen contract.** `policy_personal_weight`
+and `policy_enable_local_lm` were declared in a private object inside `PolicyParams.kt`. Fixed by the
+orchestrator: commit `9130f24` adds them to the frozen `ProviderSettings.kt` and to the settings table of
+`docs/parallel/contracts.md`.
+
+**T17 [major] - the parameters did not reach the product.** The autocorrect threshold still came from
+`lm_autocorrect_threshold` (a different key) and the relative ratio was still the hardcoded 2.5 at
+`xlm/LanguageModel.kt:286`. Fix: task T17F.
+
+**T19 [blocker] - the offline guard was a dead class.** `OfflineGuard`, `NetworkPolicy` and
+`OfflineOnlyNetworkPolicy` had no production call site; the connection was opened in
+`engine/provider/ProviderHttpClient.kt:87` without any policy check. The card rule "one single place
+decides whether a request may leave the device" was not met. Fix: task T19F - the refusal moves into the
+transport, before the connection is opened.
+
+**T19 [major] - the tests could not detect the defect.** The acceptance test counted the calls of a
+lambda inside the guard itself, so it passed even if `OfflineGuard` were deleted; the second test
+asserted a string literal against itself. Fix: task T19F rewrites both against the real transport.
+
+**Recognised as correct by the reviewer:** the Java/native index arithmetic (5..9 <-> 0..4 + 5), the
+fixed-point conversion (no sign or overflow problem), the guard against a non-positive personal weight,
+the degradation of a failing provider to an empty list, and the defaults (`offline_only` false,
+`ai_provider_enabled` false, `ai_provider_type` "off").
