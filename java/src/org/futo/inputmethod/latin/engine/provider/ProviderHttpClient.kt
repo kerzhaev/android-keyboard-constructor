@@ -14,6 +14,9 @@ import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URI
+import org.futo.inputmethod.latin.network.NetworkPolicy
+import org.futo.inputmethod.latin.network.NetworkSwitch
+import org.futo.inputmethod.latin.network.OfflineGuard
 
 /**
  * Performs the HTTP call towards the provider.
@@ -48,6 +51,14 @@ object ProviderHttpClient {
      */
     const val MAX_RESPONSE_BYTES: Int = 1024 * 1024
 
+    /**
+     * The status code of a request that the policy refused.
+     *
+     * The request never reached a server, so this is not an HTTP status: it only tells the
+     * caller that nothing was sent. The engine turns it into the usual empty result.
+     */
+    const val REFUSED_STATUS_CODE: Int = 0
+
     /** Transport used in production. */
     val defaultTransport: ProviderHttpTransport = UrlConnectionProviderTransport()
 
@@ -81,10 +92,35 @@ object ProviderHttpClient {
  *
  * This must never be called from the main thread; the engine calls it from Dispatchers.IO.
  */
-class UrlConnectionProviderTransport : ProviderHttpTransport {
+class UrlConnectionProviderTransport(
+    /**
+     * The policy that decides whether a request may leave the device.
+     *
+     * It follows the master switch of the application by default.
+     */
+    private val policy: NetworkPolicy = NetworkSwitch.policy(),
+    /**
+     * Opens the connection of the request.
+     *
+     * The seam exists for the unit tests: a test can count how many connections were
+     * opened without touching the network.
+     */
+    private val connectionFactory: (ProviderHttpRequest) -> HttpURLConnection = { request ->
+        URI(request.url).toURL().openConnection() as HttpURLConnection
+    },
+) : ProviderHttpTransport {
 
     override fun execute(request: ProviderHttpRequest): ProviderHttpResponse {
-        val connection = URI(request.url).toURL().openConnection() as HttpURLConnection
+        if (!OfflineGuard.isAllowed(policy)) {
+            // The request is refused before the connection is opened: no name resolution,
+            // no socket and no DNS query happen at all. The caller gets the same empty
+            // result as for any other failure of the provider.
+            return ProviderHttpResponse(
+                statusCode = ProviderHttpClient.REFUSED_STATUS_CODE,
+                body = "",
+            )
+        }
+        val connection = connectionFactory(request)
         try {
             configure(connection, request)
             val body = request.body

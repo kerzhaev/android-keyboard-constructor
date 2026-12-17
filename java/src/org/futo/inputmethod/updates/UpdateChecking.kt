@@ -14,6 +14,7 @@ import kotlinx.serialization.json.Json
 //import okhttp3.OkHttpClient
 //import okhttp3.Request
 //import okhttp3.internal.closeQuietly
+import org.futo.inputmethod.latin.engine.ProviderSettings
 import org.futo.inputmethod.latin.uix.dataStore
 import org.futo.inputmethod.latin.uix.getSetting
 import org.futo.inputmethod.latin.BuildConfig
@@ -21,8 +22,11 @@ import java.lang.Exception
 
 const val UPDATE_URL = "https://keyboard.futo.tech/keyboard_version"
 
-suspend fun checkForUpdate(): UpdateResult? {
+suspend fun checkForUpdate(offlineOnly: Boolean = false): UpdateResult? {
     if(!BuildConfig.UPDATE_CHECKING || !BuildConfig.UPDATE_CHECKING_NETWORK) return null
+    // The master switch of the application: the update check performs no network I/O at
+    // all when the keyboard works offline.
+    if(offlineOnly) return null
     else return null
 
     // TODO: Move this code to a different source directory so we can enable or disable
@@ -72,7 +76,7 @@ suspend fun checkForUpdate(): UpdateResult? {
 }
 
 suspend fun checkForUpdateAndSaveToPreferences(context: Context): Boolean {
-    val updateResult = checkForUpdate()
+    val updateResult = checkForUpdate(context.getSetting(ProviderSettings.OfflineOnly))
     if(updateResult != null) {
         withContext(Dispatchers.IO) {
             context.dataStore.edit {
