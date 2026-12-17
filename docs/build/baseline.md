@@ -95,13 +95,26 @@ Until then the fork compiles with the stubs, and the swipe decoder runs against 
 
 ## Build status
 
-**No Gradle task has completed on this machine yet.** The wrapper distribution (Gradle 8.14.3,
-137393837 bytes) was still downloading when this file was written, and `dl.google.com` measured
-roughly 24 KB/s, so the first dependency resolution is expected to be slow. Consequently:
+**First successful full build, measured 2026-12-17.**
 
-- APK size, build time and the unit-test baseline are **not** measured yet;
-- the P0 gate item "green `assembleUnstableDebug`" is **not** satisfied;
-- task agents were instructed to report `BLOCKED` for the verification step rather than claim
-  a successful build, and the wave boundary re-runs the full build.
+| Metric | Value |
+|---|---|
+| Command | `./gradlew assembleUnstableDebug` |
+| Result | `BUILD SUCCESSFUL in 8m 16s` (497 s wall clock, native for 4 ABIs, cold native cache) |
+| APK | `build/outputs/apk/unstable/debug/android-keyboard-unstable-debug.apk` |
+| APK size | 51 249 931 bytes |
+| Kotlin compile | `BUILD SUCCESSFUL in 41 s` |
+| Unit tests | `:testUnstableDebugUnitTest` green |
 
-This section is replaced with measured numbers after the first successful build.
+Caveats, so this number is not over-read:
+
+- the build used the three temporary upstream stubs listed above, so the APK carries the wrong raw
+  resources;
+- it used the community build of `futo-swipe-release.aar` (no `scoringPath`), so swipe scoring runs
+  against the older native library;
+- the `translations`, `java/res-large`, `java/assets/layouts` and `voiceinput-shared/src/main/ml`
+  submodules are not fetched, so the APK carries English-only resources and no layouts;
+- the APK is therefore a build test, not a shippable artifact.
+
+This is the baseline every wave is compared against: APK size and build time must not regress by more
+than 5%.

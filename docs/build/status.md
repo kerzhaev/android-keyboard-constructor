@@ -7,7 +7,7 @@ Live status of the constructor project. Updated at every wave boundary by the or
 | ID | Task | State |
 |---|---|---|
 | T00 | fork-scaffold (README modification notice, NOTICE license split, .gitignore) | done, committed in `ce76cf5` |
-| T01 | build-baseline (submodules, first green build, measured numbers) | **partial** - `libs/` populated and verified by blob SHA, no successful build yet |
+| T01 | build-baseline (submodules, first green build, measured numbers) | **done** - `libs/` populated and verified by blob SHA; `assembleUnstableDebug` green in 8m 16s, APK 51 249 931 bytes (see `docs/build/baseline.md`) |
 | T02 | worktree-harness (`tools/agent/**`) | done, committed in `ce76cf5` |
 | T03 | contracts-freeze (`latin/engine/**`, `docs/parallel/contracts.md`) | done, committed in `ce76cf5` |
 
@@ -22,9 +22,10 @@ The exact upstream swipe AAR is downloading in the background.
 
 | ID | Task | Branch | Worktree | State |
 |---|---|---|---|---|
-| T10 | local-dict-engine | `agent/T10` | `fork/wt/T10` | **done** - commit `d6db549`, 2 files, 8 unit tests passed |
-| T11 | local-lm-engine | `agent/T11` | `fork/wt/T11` | **done** - commit `394bde7`, 2 files, 7 unit tests passed |
-| T15 | package-manifest | `agent/T15` | `fork/wt/T15` | committed `22d9994`, 3 files, report pending |
+| T10 | local-dict-engine | `agent/T10` | `fork/wt/T10` | **done** - commit `d6db549`, 8 unit tests; review ACCEPT WITH NOTES, follow-up fix pending (zero-handle guard, CancellationException) |
+| T11 | local-lm-engine | `agent/T11` | `fork/wt/T11` | **done** - commit `394bde7`, 7 unit tests; follow-up fix pending (zero-handle guard) |
+| T12 | provider-http | `agent/T12` | `fork/wt/T12` | running |
+| T15 | package-manifest | `agent/T15` | `fork/wt/T15` | **done** - commit `22d9994`, 3 files, 18 unit tests passed |
 | T12 | provider-http | `agent/T12` | `fork/wt/T12` | running |
 
 Merged into `constructor/main`: none yet.
