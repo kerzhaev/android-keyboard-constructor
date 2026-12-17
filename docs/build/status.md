@@ -20,6 +20,27 @@ Live status of the constructor project. Updated at every wave boundary by the or
 | T12 | provider-http | `agent/T12` | `fork/wt/T12` | running |
 
 Merged into `constructor/main`: none yet.
+
+## Priority scenario
+
+First working scenario (owner decision, 2026-12-17): **a model package installs and the keyboard
+gives suggestions with it**. The critical path is `T15 -> T16 -> T24`.
+
+| ID | Task | Branch | Worktree | State |
+|---|---|---|---|---|
+| T15 | package-manifest | `agent/T15` | `fork/wt/T15` | running |
+
+## Wave order (revised)
+
+| Wave | Tasks |
+|---|---|
+| 0 | T00, T01, T02, T03 (sequential gate) |
+| 1 | T10, T11, T12 + T15 |
+| 2 | T16, T14, T17 |
+| 3 | T24, T22, T19 |
+| 4 | T13, T18, T20 |
+| 5 | T21, T23, T25 |
+| 6 | T26, T27 (sequential) |
 ## Decisions
 
 | Date | Decision |
