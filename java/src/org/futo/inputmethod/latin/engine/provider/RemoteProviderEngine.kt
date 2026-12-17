@@ -63,31 +63,48 @@ class RemoteProviderEngine(
     override val requiresNetwork: Boolean = true
 
     override suspend fun suggest(request: SuggestRequest): List<SuggestionCandidate> {
+        // The state of this request: it is turned into exactly one entry of the journal of the
+        // provider requests when the request ends, whatever its outcome.
+        val state = ProviderRequestState()
+        state.timestampMs = System.currentTimeMillis()
         return try {
             withContext(Dispatchers.IO) {
-                requestSuggestions(request)
+                requestSuggestions(request, state)
             }
         } catch (e: ProviderTimeoutException) {
             logger.log("remote provider: the request timed out (${e.timeoutMs}ms)")
+            state.reasonIfUnknown(ProviderRequestLog.REASON_TIMEOUT)
             emptyList()
         } catch (e: TimeoutCancellationException) {
             logger.log("remote provider: the request timed out")
+            state.reasonIfUnknown(ProviderRequestLog.REASON_TIMEOUT)
             emptyList()
         } catch (e: CancellationException) {
             // The caller went away: this is not a provider failure, keep the cancellation.
+            state.reasonIfUnknown(ProviderRequestLog.REASON_CANCELLED)
             throw e
         } catch (e: ProviderResponseTooLargeException) {
             logger.log("remote provider: the answer was too large")
+            state.reasonIfUnknown(ProviderRequestLog.REASON_ERROR)
             emptyList()
         } catch (e: Exception) {
             // Errors (OutOfMemory, StackOverflow) are not swallowed on purpose.
             logger.log("remote provider: the request failed (${e.javaClass.simpleName})")
+            state.reasonIfUnknown(ProviderRequestLog.REASON_ERROR)
             emptyList()
+        } finally {
+            // One entry per request: the refusals, the failures and the answers alike.
+            ProviderRequestLog.record(state.toEntry())
         }
     }
 
-    private suspend fun requestSuggestions(request: SuggestRequest): List<SuggestionCandidate> {
+    private suspend fun requestSuggestions(
+        request: SuggestRequest,
+        state: ProviderRequestState,
+    ): List<SuggestionCandidate> {
         val config = settingsSource.read()
+        state.provider = config.type
+        state.model = config.model
         // The state of the master switch is published for the whole process: the other
         // network paths of the application (the model package download, the upstream
         // network stack) have no settings source and refuse their requests on this state.
@@ -96,20 +113,24 @@ class RemoteProviderEngine(
         // provider whatever the "enabled" flag says, so that no context leaves the device.
         if (ProviderType.from(config.type) !in SUPPORTED_PROVIDER_TYPES) {
             logger.log("remote provider: the provider type is off or unknown, no request is sent")
+            state.reason = ProviderRequestLog.REASON_OFF
             return emptyList()
         }
         if (!config.enabled) {
             // Disabled provider: no network access at all.
+            state.reason = ProviderRequestLog.REASON_DISABLED
             return emptyList()
         }
         if (!OfflineGuard.isAllowed(policyFor(config))) {
             // The master switch is on: the request is refused before the transport is
             // called, so nothing leaves the device.
             logger.log("remote provider: the keyboard works offline, no request is sent")
+            state.reason = ProviderRequestLog.REASON_OFFLINE
             return emptyList()
         }
         if (config.baseUrl.isBlank() || config.model.isBlank()) {
             logger.log("remote provider: the configuration is incomplete")
+            state.reason = ProviderRequestLog.REASON_CONFIG
             return emptyList()
         }
         val url = buildUrl(config.baseUrl)
@@ -117,19 +138,31 @@ class RemoteProviderEngine(
             // Plain HTTP is only allowed towards a local server: the API key would travel in
             // clear text. The message carries neither the key nor the URL.
             logger.log("remote provider: plain HTTP is only allowed for a local server, no request is sent")
+            state.reason = ProviderRequestLog.REASON_INSECURE
             return emptyList()
         }
         val timeoutMs = effectiveTimeoutMs(request.deadlineMs, config.timeoutMs)
         val words = contextWords(request.ngramContext, config.maxContextTokens)
         if (words.isEmpty()) {
             logger.log("remote provider: no context to send")
+            state.reason = ProviderRequestLog.REASON_NO_CONTEXT
             return emptyList()
+        }
+        val requestText = words.joinToString(" ")
+        state.requestWords = words.size
+        state.requestChars = requestText.length
+        // The content is only prepared when the option of the journal is on, and the API key is
+        // removed from it: the key never reaches the journal.
+        state.requestContent = if (ProviderRequestLog.writeContent) {
+            ProviderRequestLog.redact(requestText, config.apiKey)
+        } else {
+            null
         }
         val httpRequest = ProviderHttpRequest(
             url = url,
             method = "POST",
             headers = buildHeaders(config.apiKey),
-            body = ProviderJson.buildChatCompletionBody(config.model, words.joinToString(" ")),
+            body = ProviderJson.buildChatCompletionBody(config.model, requestText),
             timeoutMs = timeoutMs,
         )
         val startedAt = System.nanoTime()
@@ -158,11 +191,25 @@ class RemoteProviderEngine(
             // Second line of defence: the transport ignored the deadline.
             throw ProviderTimeoutException(timeoutMs)
         }
+        state.httpStatus = response.statusCode
+        state.responseContent = if (ProviderRequestLog.writeContent) {
+            ProviderRequestLog.redact(response.body, config.apiKey)
+        } else {
+            null
+        }
         if (!response.isSuccessful) {
+            state.reason = ProviderRequestLog.REASON_HTTP
             throw ProviderHttpException(response.statusCode)
         }
         val content = ProviderJson.parseChatCompletionContent(response.body)
             ?: throw ProviderResponseException()
+        // The answer of the model is kept instead of the raw body when it could be read.
+        state.responseContent = if (ProviderRequestLog.writeContent) {
+            ProviderRequestLog.redact(content, config.apiKey)
+        } else {
+            null
+        }
+        state.reason = ProviderRequestLog.REASON_OK
         return toCandidates(content, request.limit)
     }
 
@@ -360,4 +407,66 @@ class RemoteProviderEngine(
         private const val CONFIDENCE_STEP = 0.05f
         private const val TRIM_CHARS = ".,;:!?\"'()[]{}*`…"
     }
+}
+
+/**
+ * The state of one request, collected while the request runs.
+ *
+ * The private request method of the engine fills it and the entry of the journal is built from
+ * it when the request ends, so that exactly one entry is written per request, whatever its
+ * outcome: a refusal, a failure or an answer.
+ */
+private class ProviderRequestState {
+
+    /** The wall clock time of the request, in milliseconds since the epoch. */
+    var timestampMs: Long = 0L
+
+    /** The id of the provider type. */
+    var provider: String = ""
+
+    /** The model that was asked for. */
+    var model: String = ""
+
+    /** The number of words that were sent. */
+    var requestWords: Int = 0
+
+    /** The number of characters that were sent. */
+    var requestChars: Int = 0
+
+    /** The HTTP status code of the answer, or null when no answer came. */
+    var httpStatus: Int? = null
+
+    /** The reason of the outcome; empty while the outcome is unknown. */
+    var reason: String = ""
+
+    /** The content of the request; only there when the option of the journal is on. */
+    var requestContent: String? = null
+
+    /** The content of the answer; only there when the option of the journal is on. */
+    var responseContent: String? = null
+
+    /**
+     * Sets the reason of the outcome, unless a more precise one is already known.
+     *
+     * The failure of a request that already has a reason keeps it: a refusal of the server is
+     * not reported as a plain error.
+     */
+    fun reasonIfUnknown(reason: String) {
+        if (this.reason.isEmpty()) {
+            this.reason = reason
+        }
+    }
+
+    /** The entry of the journal that describes this request. */
+    fun toEntry(): ProviderRequestLogEntry = ProviderRequestLogEntry(
+        timestampMs = timestampMs,
+        provider = provider,
+        model = model,
+        requestWords = requestWords,
+        requestChars = requestChars,
+        httpStatus = httpStatus,
+        reason = reason.ifEmpty { ProviderRequestLog.REASON_ERROR },
+        requestContent = requestContent,
+        responseContent = responseContent,
+    )
 }
