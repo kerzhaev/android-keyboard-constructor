@@ -118,6 +118,18 @@ contributors, so it may exceed 1.0: it is a ranking signal, not a probability.
 
 Source priority at equal score: `REMOTE` > `LOCAL_LM` > `LOCAL_DICTIONARY`.
 
+`FusionPolicy.minScore` is compared with the MERGED score of a word (the sum of the weighted
+contributions of its contributors), not with the score of a single candidate. The default of 0 keeps
+every candidate.
+
+The normalization is computed over the candidates that are actually kept: the best KEPT candidate of a
+source gets 1. A candidate with an empty word is dropped before the normalization, it must not lower the
+score of the candidates that stay.
+
+The source of the merged candidate is the source of the contributor with the greatest WEIGHTED
+contribution (with the source priority as the tie-break), so that the source and the merged score agree
+when the weights are not the default ones.
+
 ### Deadline
 
 `SuggestRequest.deadlineMs` is a **relative** budget in milliseconds. A value of `0` or less means

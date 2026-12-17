@@ -191,3 +191,62 @@ asserted a string literal against itself. Fix: task T19F rewrites both against t
 fixed-point conversion (no sign or overflow problem), the guard against a non-positive personal weight,
 the degradation of a failing provider to an empty list, and the defaults (`offline_only` false,
 `ai_provider_enabled` false, `ai_provider_type` "off").
+
+### Review of T14 and T16: ACCEPT WITH NOTES (one major in T16, fixed by T16F)
+
+**T14 fusion-policy - ACCEPT WITH NOTES.** The deduplication by word with the sum of the normalized
+scores, the priority REMOTE > LOCAL_LM > LOCAL_DICTIONARY at an equal score, the limit, the threshold
+and the kept `source` match the card and the contracts. The suite runs on a plain JVM, without the
+Android jar.
+
+**T16 package-downloader - ACCEPT WITH NOTES.** All three acceptance criteria are met. One **major**
+finding has to be closed before the catalog screen (T18) connects the downloader to the interface.
+
+**T16 [major] - two downloads of the same package destroy each other.** There is no mutual exclusion
+per package key: two concurrent `download()` calls for the same manifest write into the same `.part`,
+both fail (`STORAGE` + `CHECKSUM_MISMATCH`), the installed count is 0 and the downloaded bytes are
+deleted. A double tap reports an error although the package was really installed. Fix: task T16F (a
+lock per package key; the second call waits and returns the installed package).
+
+**T14 [minor] - the normalization counts the dropped candidates.** The normalized values are computed
+over all the candidates of a source, including the ones with an empty word that are dropped right
+after, so the best KEPT candidate gets 0.5 instead of 1 and is dropped again when
+`minScore > 0.5`. The contract says the best kept candidate gets 1. Fix: task T14F.
+
+**T14 [minor] - the source of the merged candidate and its merged score can disagree.** The source is
+picked by the normalized score while the merged score is computed with the weights; with the
+non-default weights they diverge. The contract now states that the source is the contributor with the
+greatest WEIGHTED contribution (the source priority is the tie-break). Fix: task T14F.
+
+**T14 [minor] - `minScore` was not in the frozen contract.** It is compared with the MERGED score of a
+word, not with the score of one candidate. The orchestrator has written this into
+`docs/parallel/contracts.md`.
+
+**T16 [minor] - a 206 without `Content-Range` was glued blindly.** The file is corrupted, the sha256
+does not match, the partial file is deleted and the progress is lost. A 206 without the header must
+restart the download from zero. Fix: task T16F.
+
+**T16 [minor] - the temporary file lay inside the package directory.** The card of T16 requires that
+the file does not appear in the directory before the check passed. Fix: task T16F.
+
+**T16 [minor] - the name `..` passed the validation.** It produced `Failed(STORAGE)` and a junk
+partial file. There is no escape from the storage, but the failure must be clean. Fix: task T16F.
+
+**T16 [minor] - a transport that returns 0 bytes hung the download** in a loop at 100% CPU. Fix: task
+T16F.
+
+**T16 [minor, not reproduced] - the install is not atomic.** The payload was renamed before the
+manifest, so a directory without a manifest could be read as an installed package. The manifest must
+be written last. Fix: task T16F.
+
+**Recognised as correct by the reviewer:** the sha256 check cannot be bypassed (the hash comes from the
+manifest only, it is checked before the final name, the partial file is deleted on a mismatch and an
+installed payload is not overwritten), the storage layout `<filesDir>/model-packages/<name@version>/`
+and the key `name@version`, the value of `lmModelsByLanguage` (`<lang>:<manifest.name>`, not the
+storage key), and the fact that `dictionarypack/MD5Calculator` was read and not copied.
+
+**Environment note.** The Gradle test task hung in the reviewer's worktree: `:testUnstableDebugUnitTest`
+started and produced no output and no XML (the daemon waited in the worker lease while other builds
+ran in parallel). The reviewer ran the suites directly over the compiled classes with JUnitCore
+instead: FusionPolicyTest 14, ModelPackageValidatorTest 18, ModelPackageDownloaderTest 17 - all green.
+The same recipe is given to the agents of the follow-up tasks.
