@@ -52,6 +52,40 @@ class SuggestOptions{
         return getBoolOption(key + ADDITIONAL_FEATURES_OPTIONS);
     }
 
+    // The policy options. The values of the floating point ones are in thousandths, the Java
+    // side multiplies them by 1000 before it puts them into the option vector.
+    AK_FORCE_INLINE float policyAutocorrectThreshold() const {
+        // The threshold is in thousands and we want the real value, so we divide by 1000.
+        // NativeSuggestOptions#setPolicyAutocorrectThreshold does the opposite in Java.
+        return static_cast<float>(
+                getIntOption(POLICY_AUTOCORRECT_THRESHOLD_MILLI + ADDITIONAL_FEATURES_OPTIONS))
+                / 1000.0f;
+    }
+
+    AK_FORCE_INLINE float policyRelativeRatio() const {
+        // The ratio is in thousands and we want the real value, so we divide by 1000.
+        // NativeSuggestOptions#setPolicyRelativeRatio does the opposite in Java.
+        return static_cast<float>(
+                getIntOption(POLICY_RELATIVE_RATIO_MILLI + ADDITIONAL_FEATURES_OPTIONS))
+                / 1000.0f;
+    }
+
+    AK_FORCE_INLINE int policyMinContextLen() const {
+        return getIntOption(POLICY_MIN_CONTEXT_LEN + ADDITIONAL_FEATURES_OPTIONS);
+    }
+
+    AK_FORCE_INLINE float policyPersonalWeight() const {
+        // The weight is in thousands and we want the real value, so we divide by 1000.
+        // NativeSuggestOptions#setPolicyPersonalWeight does the opposite in Java.
+        return static_cast<float>(
+                getIntOption(POLICY_PERSONAL_WEIGHT_MILLI + ADDITIONAL_FEATURES_OPTIONS))
+                / 1000.0f;
+    }
+
+    AK_FORCE_INLINE bool policyEnableLocalLm() const {
+        return getBoolOption(POLICY_ENABLE_LOCAL_LM + ADDITIONAL_FEATURES_OPTIONS);
+    }
+
  private:
     DISALLOW_IMPLICIT_CONSTRUCTORS(SuggestOptions);
 
@@ -65,6 +99,14 @@ class SuggestOptions{
     // Additional features options are stored after the other options and used as setting values of
     // experimental features.
     static const int ADDITIONAL_FEATURES_OPTIONS = 5;
+    // The policy options live in the additional features region, so they are relative to
+    // ADDITIONAL_FEATURES_OPTIONS. getAdditionalFeaturesBoolOption() reads the same region and
+    // must not be used with the keys of the policy options.
+    static const int POLICY_AUTOCORRECT_THRESHOLD_MILLI = 0;
+    static const int POLICY_RELATIVE_RATIO_MILLI = 1;
+    static const int POLICY_MIN_CONTEXT_LEN = 2;
+    static const int POLICY_PERSONAL_WEIGHT_MILLI = 3;
+    static const int POLICY_ENABLE_LOCAL_LM = 4;
 
     const int *const mOptions;
     const int mLength;

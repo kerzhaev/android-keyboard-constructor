@@ -22,6 +22,7 @@
 #include "suggest/core/dicnode/dic_node_utils.h"
 #include "suggest/core/dictionary/error_type_utils.h"
 #include "suggest/core/session/dic_traverse_session.h"
+#include "suggest/core/suggest_options.h"
 
 namespace latinime {
 
@@ -70,6 +71,28 @@ static inline void profile(const CorrectionType correctionType, DicNode *const n
 #else
     // do nothing
 #endif
+}
+
+// The weight of the language cost of a suggestion.
+//
+// The language cost is the part of the cost of a suggestion that comes from the language
+// model, that is from the statistics of the user. The policy weights the personal statistics
+// and it can switch the local language model off, so that the spatial model decides alone.
+//
+// The defaults of the policy are a weight of one and the local language model on: the cost is
+// then the one it has always been.
+static float getLanguageCostWeight(const DicTraverseSession *const traverseSession) {
+    const SuggestOptions *const suggestOptions = traverseSession->getSuggestOptions();
+    if (!suggestOptions) {
+        return 1.0f;
+    }
+    if (!suggestOptions->policyEnableLocalLm()) {
+        return 0.0f;
+    }
+    const float personalWeight = suggestOptions->policyPersonalWeight();
+    // A weight that is not positive would either drop every suggestion or invert their order,
+    // so such a weight is ignored.
+    return personalWeight > 0.0f ? personalWeight : 1.0f;
 }
 
 /* static */ void Weighting::addCostAndForwardInputIndex(const Weighting *const weighting,
@@ -152,7 +175,8 @@ static inline void profile(const CorrectionType correctionType, DicNode *const n
         return 0.0f;
     case CT_NEW_WORD_SPACE_OMISSION:
         return weighting->getNewWordBigramLanguageCost(
-                traverseSession, parentDicNode, multiBigramMap);
+                traverseSession, parentDicNode, multiBigramMap)
+                * getLanguageCostWeight(traverseSession);
     case CT_MATCH:
         return 0.0f;
     case CT_COMPLETION:
@@ -161,13 +185,15 @@ static inline void profile(const CorrectionType correctionType, DicNode *const n
         const float languageImprobability =
                 DicNodeUtils::getBigramNodeImprobability(
                         traverseSession->getDictionaryStructurePolicy(), dicNode, multiBigramMap);
-        return weighting->getTerminalLanguageCost(traverseSession, dicNode, languageImprobability);
+        return weighting->getTerminalLanguageCost(traverseSession, dicNode, languageImprobability)
+                * getLanguageCostWeight(traverseSession);
     }
     case CT_TERMINAL_INSERTION:
         return 0.0f;
     case CT_NEW_WORD_SPACE_SUBSTITUTION:
         return weighting->getNewWordBigramLanguageCost(
-                traverseSession, parentDicNode, multiBigramMap);
+                traverseSession, parentDicNode, multiBigramMap)
+                * getLanguageCostWeight(traverseSession);
     case CT_INSERTION:
         return 0.0f;
     case CT_TRANSPOSITION:
