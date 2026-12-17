@@ -9,6 +9,8 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.futo.inputmethod.annotations.ExternallyReferenced
 import org.futo.inputmethod.latin.R
+import org.futo.inputmethod.latin.engine.models.ModelPackageDownloader
+import org.futo.inputmethod.latin.engine.models.ModelPackageLogger
 import org.futo.inputmethod.latin.uix.SettingsKey
 import org.futo.inputmethod.latin.uix.getSetting
 import org.futo.inputmethod.latin.uix.setSetting
@@ -20,6 +22,9 @@ import java.io.FileOutputStream
 val BASE_MODEL_RESOURCE = R.raw.ml4_q6_k
 val BASE_MODEL_NAME = "ml4_q6_k"
 val DEPRECATED_MODEL_NAME = "ml4_1_f16_meta_fixed"
+
+/** The directory inside the private storage of the application where the model packages are kept. */
+const val MODEL_PACKAGE_DIRECTORY = "model-packages"
 
 val MODEL_OPTION_KEY = SettingsKey(
     stringSetPreferencesKey("lmModelsByLanguage"),
@@ -189,6 +194,7 @@ object ModelPaths {
         ensureDefaultModelExists(context)
         val modelDirectory = getModelDirectory(context)
         val options = context.getSetting(MODEL_OPTION_KEY)
+        val installed = installedModelResolver(context)
 
         val modelOptionsByLanguage = hashMapOf<String, ModelInfoLoader>()
         options.forEach {
@@ -206,11 +212,43 @@ object ModelPaths {
             if(modelFile.exists()) {
                 modelOptionsByLanguage[language] = ModelInfoLoader(modelFile, modelName)
             } else {
-                Log.e("ModelPaths", "Option for language $language set to $modelName, but could not find ${modelFile.absolutePath}")
+                // A model the user installed as a package lives outside the built-in directory.
+                val installedFile = installedModelFile(installed, language, modelName)
+                if(installedFile != null) {
+                    modelOptionsByLanguage[language] = ModelInfoLoader(installedFile, modelName)
+                } else {
+                    Log.e("ModelPaths", "Option for language $language set to $modelName, but could not find ${modelFile.absolutePath} nor an installed package with that name")
+                }
             }
         }
 
         return modelOptionsByLanguage
+    }
+
+    /**
+     * The model packages the user installed in the private storage of the application.
+     */
+    private fun installedModelResolver(context: Context): InstalledModelResolver {
+        val downloader = ModelPackageDownloader(
+            File(context.filesDir, MODEL_PACKAGE_DIRECTORY),
+            logger = ModelPackageLogger.NONE,
+        )
+        return InstalledModelResolver(downloader.installedPackages())
+    }
+
+    /**
+     * The payload of the installed package that serves the language, or null when there is none.
+     */
+    private fun installedModelFile(
+        resolver: InstalledModelResolver,
+        language: String,
+        modelName: String,
+    ): File? {
+        return try {
+            resolver.resolve(language, modelName)
+        } catch (e: ModelResolutionException) {
+            null
+        }
     }
 
     fun getModelDirectory(context: Context): File {
