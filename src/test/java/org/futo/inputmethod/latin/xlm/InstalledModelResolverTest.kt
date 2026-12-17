@@ -12,6 +12,7 @@ package org.futo.inputmethod.latin.xlm
 import org.futo.inputmethod.latin.engine.ModelPackageManifest
 import org.futo.inputmethod.latin.engine.models.ModelPackage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -303,5 +304,65 @@ class InstalledModelResolverTest {
             File(storageRoot, "ml4_q6_k-en@3").absolutePath,
             resolver.packageDirectory(packageOf("ml4_q6_k-en", version = 3)).absolutePath,
         )
+    }
+
+    // ------------------------------------------------------- the path of a package
+
+    @Test
+    fun keepsThePackageDirectoryInsideTheStorageRoot() {
+        val pkg = packageOf("../escape", version = 1)
+        val resolver = resolverOf(pkg)
+
+        val directory = resolver.packageDirectory(pkg)
+
+        val root = storageRoot.canonicalFile
+        assertTrue(
+            directory.canonicalFile.path.startsWith(root.path + File.separator),
+        )
+    }
+
+    @Test
+    fun keepsThePackageDirectoryInsideTheStorageRootForANameWithASeparator() {
+        val pkg = packageOf("sub/escape", version = 1)
+        val resolver = resolverOf(pkg)
+
+        val directory = resolver.packageDirectory(pkg)
+
+        val root = storageRoot.canonicalFile
+        assertTrue(
+            directory.canonicalFile.path.startsWith(root.path + File.separator),
+        )
+    }
+
+    @Test
+    fun showsOnlyPathsInsideTheStorageRootInTheErrorMessage() {
+        val missing = File(storageRoot, "missing.gguf")
+        val pkg = packageOf("../escape", version = 2, payloadPath = missing.absolutePath)
+        val resolver = resolverOf(pkg)
+        try {
+            resolver.findInstalledModel("en", "../escape")
+            fail("a missing payload must be reported")
+        } catch (e: ModelPayloadMissingException) {
+            val directory = resolver.packageDirectory(pkg)
+            val root = storageRoot.canonicalFile
+            assertTrue(
+                directory.canonicalFile.path.startsWith(root.path + File.separator),
+            )
+            assertTrue(e.message!!.contains(directory.absolutePath))
+            assertFalse(e.message!!.contains(".." + File.separator))
+        }
+    }
+
+    @Test
+    fun doesNotShowAPayloadOutsideOfTheStorageRoot() {
+        val outside = File(temporaryFolder.root, "outside.gguf")
+        val pkg = packageOf("ml4_q6_k-en", payloadPath = outside.absolutePath)
+        val resolver = resolverOf(pkg)
+        try {
+            resolver.findInstalledModel("en", "ml4_q6_k-en")
+            fail("a payload outside of the storage root must be reported")
+        } catch (e: ModelPayloadMissingException) {
+            assertFalse(e.message!!.contains("outside.gguf"))
+        }
     }
 }

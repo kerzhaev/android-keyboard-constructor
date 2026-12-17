@@ -12,6 +12,7 @@ package org.futo.inputmethod.latin.xlm
 import org.futo.inputmethod.latin.engine.models.ModelPackage
 import org.futo.inputmethod.latin.engine.models.ModelPackageDownloader
 import java.io.File
+import java.io.IOException
 
 /**
  * Raised when a value of the model option setting cannot be parsed.
@@ -95,6 +96,11 @@ class InstalledModelResolver(
         }
 
         /**
+         * The characters that must not appear in the name of a directory of the storage.
+         */
+        private val UNSAFE_NAME_CHARACTERS = Regex("[^A-Za-z0-9._-]")
+
+        /**
          * Parses a value of the setting into its language and its model name.
          */
         fun parse(value: String): ModelOption {
@@ -129,9 +135,18 @@ class InstalledModelResolver(
     fun activationValue(pkg: ModelPackage, language: String): String =
         format(language, pkg.manifest.name)
 
-    /** The directory of the package inside the storage root. */
-    fun packageDirectory(pkg: ModelPackage): File =
-        File(storageRoot, pkg.manifest.name + "@" + pkg.manifest.version)
+    /**
+     * The directory of the package inside the storage root.
+     *
+     * The name of the manifest is not trusted: the validator only rejects an empty
+     * name, so a name like `../x` is possible. The key is built the way the downloader
+     * builds it (`name@version`) and a key that is not safe as the name of a directory
+     * is sanitized, so that the path can never leave the storage root.
+     */
+    fun packageDirectory(pkg: ModelPackage): File {
+        val candidate = File(storageRoot, safePackageKey(pkg.manifest.name, pkg.manifest.version))
+        return if (isInsideStorageRoot(candidate)) candidate else storageRoot
+    }
 
     /**
      * The payload file of the installed model.
@@ -159,8 +174,10 @@ class InstalledModelResolver(
      * as a package.
      *
      * Unlike [resolve] the call does not fail for a model that is not installed, so that
-     * the caller can keep its own fallback. It still fails when the package is installed
-     * but its payload file is gone, because that state must not be hidden.
+     * the caller can keep its own fallback. It still fails when the package was installed
+     * when the registry was read but its payload file is gone now: a package whose
+     * payload is missing does not count as installed, so the caller must fall back to
+     * the built-in file instead of dropping the language.
      */
     fun findInstalledModel(language: String, modelName: String): File? {
         val registry = installedPackages()
@@ -211,6 +228,11 @@ class InstalledModelResolver(
                 "The model ${pkg.manifest.name} is installed, but the package does not know where its payload file is")
         }
         val file = File(path)
+        if (!isInsideStorageRoot(file)) {
+            // The path of the payload is not shown: it is outside of the storage root.
+            throw ModelPayloadMissingException(
+                "The model ${pkg.manifest.name} is installed, but its payload file is not inside the package storage")
+        }
         if (!file.isFile) {
             throw ModelPayloadMissingException(
                 "The model ${pkg.manifest.name} is installed, but the package directory ${packageDirectory(pkg).absolutePath} does not hold the payload file ${file.absolutePath}")
@@ -229,4 +251,149 @@ class InstalledModelResolver(
 
     private fun primaryLanguage(language: String): String =
         language.trim().lowercase().substringBefore('-').substringBefore('_')
+
+    /**
+     * The key of the package, safe to use as the name of a directory.
+     *
+     * The key is built the way the downloader builds it (`name@version`). A key that
+     * is not safe as the name of a directory is sanitized with the same rules the
+     * downloader uses for the name of the payload file.
+     */
+    private fun safePackageKey(name: String, version: Int): String {
+        val key = name + "@" + version
+        if (isSafeDirectoryName(key)) {
+            return key
+        }
+        val safeKey = name.replace(UNSAFE_NAME_CHARACTERS, "_") + "@" + version
+        return if (isSafeDirectoryName(safeKey)) safeKey else "package@$version"
+    }
+
+    /**
+     * True when the name can be used as the name of a directory inside the storage root.
+     *
+     * The rule is the one of the downloader: the name must not be empty, must not be
+     * `.` or `..` and must not carry a path separator or a colon.
+     */
+    private fun isSafeDirectoryName(name: String): Boolean {
+        if (name.isEmpty() || name == "." || name == "..") {
+            return false
+        }
+        return !name.contains('/') && !name.contains('\\') && !name.contains(':')
+    }
+
+    /**
+     * True when the file is inside the storage root.
+     */
+    private fun isInsideStorageRoot(candidate: File): Boolean {
+        val root = canonicalOf(storageRoot)
+        val path = canonicalOf(candidate)
+        if (path == root) {
+            return true
+        }
+        val rootPath = root.path
+        val prefix = if (rootPath.endsWith(File.separator)) rootPath else rootPath + File.separator
+        return path.path.startsWith(prefix)
+    }
+
+    private fun canonicalOf(file: File): File = try {
+        file.canonicalFile
+    } catch (e: IOException) {
+        file.absoluteFile
+    }
+}
+
+/**
+ * The pure part of the resolution of the model options.
+ *
+ * The resolution needs no Context and uses no Android framework: the values of the
+ * setting, the directory of the built-in models and the registry of the installed
+ * packages are enough. That is why the whole resolution can be tested on a plain JVM.
+ */
+object ModelOptionsResolver {
+
+    /**
+     * The model that was chosen for a language.
+     */
+    data class ResolvedModel(
+        /** The name of the model: the `manifest.name` of a package or the name of the file. */
+        val name: String,
+        /** The file that holds the model. */
+        val file: File,
+    )
+
+    /**
+     * Resolves the values of the model option setting into the model of every language.
+     *
+     * The result does not depend on the order of the values: they are sorted, and when
+     * several values name the same language the winner is the last one in the
+     * lexicographic order of the values.
+     *
+     * A malformed value is skipped with a warning, the other values are not affected.
+     * A package takes precedence over the file of the built-in model directory with the
+     * same name. When the payload of a package disappears between the scan of the
+     * registry and the check of the file, the built-in file is used instead of dropping
+     * the language.
+     *
+     * @param values the values of the setting, in any order.
+     * @param modelDirectory the directory of the built-in models.
+     * @param storageRoot the root of the storage of the packages.
+     * @param installedPackages the provider of the registry of the packages; it is
+     *   called once per resolution.
+     * @param deprecatedModelName the name of the model that must be replaced.
+     * @param baseModelName the name of the model that replaces it.
+     * @param onRename called when a value names the deprecated model.
+     * @param onWarning called with the message of every problem that was found.
+     */
+    fun resolve(
+        values: Collection<String>,
+        modelDirectory: File,
+        storageRoot: File,
+        installedPackages: () -> List<ModelPackage>,
+        deprecatedModelName: String? = null,
+        baseModelName: String? = null,
+        onRename: (language: String, modelName: String) -> Unit = { _, _ -> },
+        onWarning: (message: String) -> Unit = { },
+    ): Map<String, ResolvedModel> {
+        // One snapshot of the registry for the whole resolution.
+        val registry = installedPackages()
+        val resolver = InstalledModelResolver(storageRoot, registry)
+
+        val resolved = LinkedHashMap<String, ResolvedModel>()
+        for (value in values.sorted()) {
+            val option = try {
+                InstalledModelResolver.parse(value)
+            } catch (e: ModelOptionFormatException) {
+                onWarning("Ignoring the malformed model option $value: ${e.message}")
+                continue
+            }
+            val language = option.language
+            var modelName = option.modelName
+            if (baseModelName != null && modelName == deprecatedModelName) {
+                modelName = baseModelName
+                onRename(language, baseModelName)
+            }
+
+            val installedFile = try {
+                resolver.findInstalledModel(language, modelName)
+            } catch (e: ModelPayloadMissingException) {
+                // The package was installed when the registry was read, but its payload
+                // is gone: the built-in file is used instead of dropping the language.
+                onWarning("The model $modelName of the language $language is installed but unusable: ${e.message}")
+                null
+            }
+            if (installedFile != null) {
+                resolved[language] = ResolvedModel(modelName, installedFile)
+                continue
+            }
+
+            // TODO: This assumes the extension is .gguf
+            val modelFile = File(modelDirectory, "$modelName.gguf")
+            if (modelFile.exists()) {
+                resolved[language] = ResolvedModel(modelName, modelFile)
+            } else {
+                onWarning("Option for language $language set to $modelName, but could not find ${modelFile.absolutePath}")
+            }
+        }
+        return resolved
+    }
 }
