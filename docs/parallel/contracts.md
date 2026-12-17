@@ -102,8 +102,8 @@ reports `p * 500000 + 100000` (order 1e5-6e5), and the remote provider reports i
 
 The comparison is therefore made in the fusion layer, not in the engines: before merging, the scores of
 each source are normalized against the maximum score of that source in the current request, giving a
-0..1 value per candidate. The normalization is idempotent, so an engine that already reports 0..1 values
-is not affected. The merged score of a duplicated word is the sum of the normalized scores of its
+value between 0 and 1 per candidate. The best candidate of a source gets 1, the order inside a source is
+preserved, and an engine that already reports values between 0 and 1 whose maximum is 1 is not affected. The merged score of a duplicated word is the sum of the normalized scores of its
 contributors, so it may exceed 1.0: it is a ranking signal, not a probability.
 
 Source priority at equal score: `REMOTE` > `LOCAL_LM` > `LOCAL_DICTIONARY`.
