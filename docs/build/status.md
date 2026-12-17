@@ -508,3 +508,36 @@ public API of `InstalledModelResolver` that the tests of T24 use is preserved.
 
 178 tests, 0 failures in 10 suites in the worktree of the task (the Gradle test task hung on the
 second run, so the final state was confirmed by the direct JUnit run: `OK (178 tests)`).
+
+### T20 merged (7165f8c): the journal of the requests to the provider
+
+The journal is a process-wide object in memory: a ring buffer (capacity 100 by default, the oldest
+entry falls out), erased by a button, nothing is written to a file. An entry holds the time (the wall
+clock, at the moment the request starts), the id of the type of the provider, the model, the size of
+the request (the number of words and the number of characters), the HTTP status (null when there was
+no answer), the reason (`ok`, `off`, `disabled`, `offline`, `config`, `insecure`,
+`no-context`, `timeout`, `http`, `error`, `cancelled`) and - only when the option is on - the
+content of the request and of the answer.
+
+The engine writes EXACTLY one entry per call of `suggest()`: a private state of the request is filled
+while the request runs and the entry is built in a `finally` block, so a request that was refused
+before the transport was called (off / disabled / offline / config / insecure / no-context) also
+leaves an entry with its reason, and so do the timeout, the HTTP error and the exception. The public
+API of the engine, the format of the request, the timeout, the check of the offline mode and the
+parameter `networkPolicy` are untouched.
+
+The api key cannot reach the journal in any mode, on four levels: the entry has no field for it; the
+journal never receives the header `Authorization`; `ProviderRequestLog.redact(text, secret)` is a
+pure function that replaces the key with `[redacted]` and also removes any `Bearer <token>` that a
+server would have echoed - the engine calls it on the request text and on the body of the answer
+BEFORE anything reaches the journal; and the option "write the content" is off by default, so the
+engine does not even prepare the content and the journal drops it again. The test
+`theApiKeyNeverReachesTheJournal` puts a key-like string into the api key, into the words of the
+request and into the echo of the answer and checks the whole entry and the whole journal.
+
+197 tests, 0 failures in the worktree of the task (18 of them new in `ProviderRequestLogTest`).
+
+**Follow-up T20F, card ready:** the option "write the content" lives in the memory of the process and
+does not survive a restart. The orchestrator has declared the frozen key
+`ai_provider_log_write_content` (default false, `ProviderSettings.LogWriteContent`) and the task
+T20F wires it into the configuration of the provider and into the engine.
