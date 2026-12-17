@@ -77,6 +77,22 @@ Two things break a build on this machine and both are environment, not code:
    byte 0x98`. Set `PYTHONUTF8=1` (and `PYTHONIOENCODING=utf-8`) for the build; no source change is
    needed. A one-line upstream-friendly fix would be to open those files with `encoding='utf-8'`.
 
+## Compile status
+
+`:compileUnstableDebugKotlin` completes successfully (BUILD SUCCESSFUL, 41 s), which also validates the
+frozen engine contracts against the live API. Three upstream breakages had to be worked around; they are
+applied as working-tree edits only, are never committed and are never merged from an agent branch:
+
+| File | Temporary stub | Cause |
+|---|---|---|
+| `java/src/org/futo/inputmethod/latin/SwipeDecoderDictionary.kt` | the `scoringPath` argument removed | the swipe AAR available here is an older community build; upstream added that parameter in commit `87d9a2d` ("Update swipe library with scoring path") |
+| `java/src/org/futo/inputmethod/latin/uix/actions/EmojiAction.kt` | `R.raw.emoji_i18n` -> `R.raw.gemoji` | the `translations` submodule is not fetched, so the raw resource does not exist |
+| `java/src/org/futo/inputmethod/latin/xlm/ModelPaths.kt` | `R.raw.ml4_q6_k` -> `R.raw.gemoji` | the `voiceinput-shared/src/main/ml` submodule is not fetched, so the base model resource does not exist |
+
+The exact upstream `futo-swipe-release.aar` (blob `5104d84dae8b6fc28185ff3553d3f2e16024cd6a`, 5409758 bytes)
+is being fetched from the pinned commit in the background; once it lands, the first stub can be dropped.
+Until then the fork compiles with the stubs, and the swipe decoder runs against the older native library.
+
 ## Build status
 
 **No Gradle task has completed on this machine yet.** The wrapper distribution (Gradle 8.14.3,

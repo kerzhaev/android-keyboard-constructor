@@ -11,6 +11,13 @@ Live status of the constructor project. Updated at every wave boundary by the or
 | T02 | worktree-harness (`tools/agent/**`) | done, committed in `ce76cf5` |
 | T03 | contracts-freeze (`latin/engine/**`, `docs/parallel/contracts.md`) | done, committed in `ce76cf5` |
 
+## Compile status
+
+`:compileUnstableDebugKotlin` is green (BUILD SUCCESSFUL) with three temporary upstream stubs in the
+working tree: `SwipeDecoderDictionary.kt` (no `scoringPath`), `EmojiAction.kt` and `ModelPaths.kt` (raw
+resource placeholders). These three files are not committed and must not be merged from an agent branch.
+The exact upstream swipe AAR is downloading in the background.
+
 ## Wave 1
 
 | ID | Task | Branch | Worktree | State |
