@@ -9,24 +9,35 @@
 
 package org.futo.inputmethod.latin.engine.impl
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.futo.inputmethod.latin.NgramContext
 import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo
 import org.futo.inputmethod.latin.common.ComposedData
+import org.futo.inputmethod.latin.common.InputPointers
 import org.futo.inputmethod.latin.engine.CandidateSource
 import org.futo.inputmethod.latin.engine.SuggestRequest
+import org.futo.inputmethod.latin.xlm.AutocorrectThresholdSetting
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 class LocalLmEngineTest {
 
-    /** Records the arguments the engine hands to the model. */
+    /**
+     * Records the arguments the engine hands to the model.
+     *
+     * The model of the production path is a blocking native call, so the fake can block as well:
+     * the deadline of the engine is measured against it.
+     */
     private class RecordingSource(
         private val result: ArrayList<SuggestedWordInfo>? = null,
         private val failure: Throwable? = null,
+        private val delayMs: Long = 0,
+        override val modelLocale: Locale = Locale.forLanguageTag("en"),
     ) : LmSuggestionSource {
 
         var callCount: Int = 0
@@ -52,8 +63,33 @@ class LocalLmEngineTest {
             this.autocorrectThreshold = autocorrectThreshold
             this.personalDictionary = personalDictionary
             this.bannedWords = bannedWords
+            if (delayMs > 0) Thread.sleep(delayMs)
             failure?.let { throw it }
             return result
+        }
+    }
+
+    /**
+     * A user dictionary that records the locales it is asked for and whether it is closed.
+     *
+     * A closed dictionary has no words any more: that is what the release of an observer means.
+     */
+    private class RecordingUserDictionary(
+        private val words: List<String> = listOf("alice"),
+    ) : UserDictionarySource {
+
+        var closeCount: Int = 0
+        var requestedLocales: List<Locale>? = null
+        var closed: Boolean = false
+
+        override fun getWords(locales: List<Locale>): List<String> {
+            requestedLocales = locales
+            return if (closed) emptyList() else words
+        }
+
+        override fun close() {
+            closeCount++
+            closed = true
         }
     }
 
@@ -159,26 +195,215 @@ class LocalLmEngineTest {
         assertEquals(0, source.callCount)
     }
 
+    @Test
+    fun yieldsNoCandidatesWhenNoCandidateIsRequested() = runBlocking {
+        val source = RecordingSource(arrayListOf(suggestion("hello", 120)))
+        val engine = engine(source)
+
+        val candidates = engine.suggest(request(limit = 0))
+
+        assertTrue(candidates.isEmpty())
+        assertEquals(0, source.callCount)
+    }
+
+    @Test
+    fun propagatesTheCancellationOfTheCaller() {
+        val source = RecordingSource(failure = CancellationException("cancelled"))
+        val engine = engine(source)
+
+        var caught: Throwable? = null
+        try {
+            runBlocking { engine.suggest(request()) }
+        } catch (e: CancellationException) {
+            caught = e
+        }
+
+        assertTrue(
+            "the cancellation must not be turned into an empty list",
+            caught is CancellationException
+        )
+        assertEquals("cancelled", caught?.message)
+    }
+
+    @Test
+    fun yieldsNoCandidatesWhenTheRequestIsInAnotherLanguageThanTheModel() = runBlocking {
+        val source = RecordingSource(arrayListOf(suggestion("hallo", 120)))
+        val engine = engine(source)
+
+        val candidates = engine.suggest(request(language = "de"))
+
+        assertTrue(candidates.isEmpty())
+        assertEquals(0, source.callCount)
+    }
+
+    @Test
+    fun answersARequestWhoseLanguageOnlyDiffersInTheRegion() = runBlocking {
+        val source = RecordingSource(arrayListOf(suggestion("hello", 120)))
+        val engine = engine(source)
+
+        val candidates = engine.suggest(request(language = "en-US"))
+
+        assertEquals(1, candidates.size)
+        assertEquals(1, source.callCount)
+    }
+
+    @Test
+    fun passesTheLanguageOfTheRequestToTheUserDictionary() = runBlocking {
+        val source = RecordingSource(arrayListOf(suggestion("hello", 120)))
+        val dictionary = RecordingUserDictionary(listOf("alice"))
+        val engine = engine(source, userDictionary = dictionary)
+
+        engine.suggest(request(language = "en-US"))
+
+        assertEquals(listOf(Locale.forLanguageTag("en-US")), dictionary.requestedLocales)
+    }
+
+    @Test
+    fun asksTheModelForTheNextWordWhenNothingIsTyped() = runBlocking {
+        val source = RecordingSource(arrayListOf(suggestion("hello", 120)))
+        val engine = engine(source)
+
+        engine.suggest(request(text = "hello ", cursorPosition = 6))
+
+        assertEquals("", source.composedData!!.mTypedWord)
+    }
+
+    @Test
+    fun ignoresTheTextAfterTheCursor() = runBlocking {
+        val source = RecordingSource(arrayListOf(suggestion("hello", 120)))
+        val engine = engine(source)
+
+        engine.suggest(request(text = "hello world", cursorPosition = 5))
+
+        assertEquals("hello", source.composedData!!.mTypedWord)
+    }
+
+    @Test
+    fun yieldsNoCandidatesWhenTheDeadlineIsExceeded() = runBlocking {
+        val source = RecordingSource(arrayListOf(suggestion("hello", 120)), delayMs = 50)
+        val engine = engine(source)
+
+        val candidates = engine.suggest(request(deadlineMs = 1L))
+
+        assertTrue(candidates.isEmpty())
+    }
+
+    @Test
+    fun yieldsNoCandidatesWhenTheDeadlineIsAlreadyOver() = runBlocking {
+        val source = RecordingSource(arrayListOf(suggestion("hello", 120)))
+        val engine = engine(source)
+
+        val candidates = engine.suggest(request(deadlineMs = 0L))
+
+        assertTrue(candidates.isEmpty())
+        assertEquals(0, source.callCount)
+    }
+
+    @Test
+    fun stopsObservingTheUserDictionaryWhenTheEngineIsClosed() = runBlocking {
+        val source = RecordingSource(arrayListOf(suggestion("hello", 120)))
+        val dictionary = RecordingUserDictionary(listOf("alice"))
+        val engine = engine(source, userDictionary = dictionary)
+
+        engine.suggest(request())
+        assertEquals(listOf("alice"), source.personalDictionary)
+
+        engine.close()
+
+        assertEquals(1, dictionary.closeCount)
+        assertTrue(dictionary.closed)
+
+        engine.suggest(request())
+        assertEquals(emptyList<String>(), source.personalDictionary)
+    }
+
+    @Test
+    fun usesTheComposedDataOfTheProvider() = runBlocking {
+        val source = RecordingSource(arrayListOf(suggestion("hello", 120)))
+        val engine = LocalLmEngine(
+            source = source,
+            userDictionarySource = RecordingUserDictionary(),
+            autocorrectThresholdProvider = { 4.0f },
+            bannedWordsProvider = { arrayOf() },
+            composedDataProvider = { ComposedData(InputPointers(0), true, "gesture") },
+        )
+
+        engine.suggest(request())
+
+        assertEquals("gesture", source.composedData!!.mTypedWord)
+        assertTrue(source.composedData!!.mIsBatchMode)
+    }
+
+    @Test
+    fun yieldsNoCandidatesWhenTheComposedDataProviderYieldsNothing() = runBlocking {
+        val source = RecordingSource(arrayListOf(suggestion("hello", 120)))
+        val engine = LocalLmEngine(
+            source = source,
+            userDictionarySource = RecordingUserDictionary(),
+            autocorrectThresholdProvider = { 4.0f },
+            bannedWordsProvider = { arrayOf() },
+            composedDataProvider = { null },
+        )
+
+        val candidates = engine.suggest(request())
+
+        assertTrue(candidates.isEmpty())
+        assertEquals(0, source.callCount)
+    }
+
+    @Test
+    fun theFactoryWiresTheAutocorrectThresholdAndTheUserDictionarySource() = runBlocking {
+        val source = RecordingSource(arrayListOf(suggestion("hello", 120)))
+        val dictionary = RecordingUserDictionary(listOf("alice"))
+        val engine = LocalLmEngine.create(
+            modelSource = source,
+            userDictionarySource = dictionary,
+            autocorrectThresholdProvider = { 4.5f },
+        )
+
+        engine.suggest(request())
+
+        assertEquals(4.5, source.autocorrectThreshold!!.toDouble(), 0.0)
+        assertEquals(listOf("alice"), source.personalDictionary)
+        assertEquals(0, source.bannedWords!!.size)
+        assertEquals(listOf(Locale.forLanguageTag("en")), dictionary.requestedLocales)
+    }
+
+    @Test
+    fun theProductionFactoryReadsTheAutocorrectThresholdSetting() {
+        // The production factory reads the threshold of this very setting from the context.
+        assertEquals("lm_autocorrect_threshold", AutocorrectThresholdSetting.key.name)
+        assertEquals(4.0, AutocorrectThresholdSetting.default.toDouble(), 0.0)
+    }
+
     private fun engine(
         source: LmSuggestionSource,
         threshold: Float = 4.0f,
         personalDictionary: List<String> = listOf("alice"),
         bannedWords: Array<String> = arrayOf(),
+        userDictionary: UserDictionarySource = RecordingUserDictionary(personalDictionary),
     ) = LocalLmEngine(
         source = source,
+        userDictionarySource = userDictionary,
         autocorrectThresholdProvider = { threshold },
-        personalDictionaryProvider = { personalDictionary },
         bannedWordsProvider = { bannedWords },
     )
 
-    private fun request(limit: Int = 10, proximityInfoHandle: Long = 42L) = SuggestRequest(
-        text = "hel",
-        cursorPosition = 3,
-        language = "en",
+    private fun request(
+        limit: Int = 10,
+        proximityInfoHandle: Long = 42L,
+        language: String = "en",
+        text: String = "hel",
+        cursorPosition: Int = 3,
+        deadlineMs: Long = 1000L,
+    ) = SuggestRequest(
+        text = text,
+        cursorPosition = cursorPosition,
+        language = language,
         ngramContext = NgramContext.getEmptyPrevWordsContext(1),
         proximityInfoHandle = proximityInfoHandle,
         limit = limit,
-        deadlineMs = 1000L,
+        deadlineMs = deadlineMs,
     )
 
     private fun suggestion(word: String, score: Int) =
