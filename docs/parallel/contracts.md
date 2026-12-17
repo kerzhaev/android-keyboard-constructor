@@ -59,6 +59,7 @@ object EngineRegistry {
 | `ai_provider_timeout_ms` | int | 1500 |
 | `ai_provider_enabled` | boolean | false |
 | `offline_only` | boolean | false |
+| `ai_provider_log_write_content` | boolean | false |
 | `policy_autocorrect_threshold` | float | 4.0 |
 | `policy_autocorrect_overrides` | string (JSON) | `{}` |
 | `policy_relative_ratio` | float | 2.5 |
