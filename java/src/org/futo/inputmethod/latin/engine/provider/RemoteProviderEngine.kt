@@ -22,6 +22,10 @@ import org.futo.inputmethod.latin.engine.ProviderType
 import org.futo.inputmethod.latin.engine.SuggestEngine
 import org.futo.inputmethod.latin.engine.SuggestRequest
 import org.futo.inputmethod.latin.engine.SuggestionCandidate
+import org.futo.inputmethod.latin.network.NetworkPolicy
+import org.futo.inputmethod.latin.network.NetworkSwitch
+import org.futo.inputmethod.latin.network.OfflineGuard
+import org.futo.inputmethod.latin.network.OfflineOnlyNetworkPolicy
 
 /**
  * Network suggestion engine.
@@ -44,6 +48,14 @@ class RemoteProviderEngine(
     private val settingsSource: ProviderSettingsSource,
     private val transport: ProviderHttpTransport = ProviderHttpClient.defaultTransport,
     private val logger: ProviderLogger = AndroidProviderLogger,
+    /**
+     * The policy that decides whether a request may leave the device.
+     *
+     * It is null by default: the policy then follows the `offline_only` switch of the
+     * settings source, which is the master switch of the application. The engine itself
+     * never decides that a request is forbidden, it asks the policy.
+     */
+    private val networkPolicy: NetworkPolicy? = null,
 ) : SuggestEngine {
 
     override val id: String = ID
@@ -76,14 +88,24 @@ class RemoteProviderEngine(
 
     private suspend fun requestSuggestions(request: SuggestRequest): List<SuggestionCandidate> {
         val config = settingsSource.read()
+        // The state of the master switch is published for the whole process: the other
+        // network paths of the application (the model package download, the upstream
+        // network stack) have no settings source and refuse their requests on this state.
+        NetworkSwitch.setOfflineOnly(config.offlineOnly)
         // The type is checked first: "off" (the default) and any unknown type disable the
         // provider whatever the "enabled" flag says, so that no context leaves the device.
         if (ProviderType.from(config.type) !in SUPPORTED_PROVIDER_TYPES) {
             logger.log("remote provider: the provider type is off or unknown, no request is sent")
             return emptyList()
         }
-        if (!config.enabled || config.offlineOnly) {
-            // Disabled provider or offline-only mode: no network access at all.
+        if (!config.enabled) {
+            // Disabled provider: no network access at all.
+            return emptyList()
+        }
+        if (!OfflineGuard.isAllowed(policyFor(config))) {
+            // The master switch is on: the request is refused before the transport is
+            // called, so nothing leaves the device.
+            logger.log("remote provider: the keyboard works offline, no request is sent")
             return emptyList()
         }
         if (config.baseUrl.isBlank() || config.model.isBlank()) {
@@ -143,6 +165,15 @@ class RemoteProviderEngine(
             ?: throw ProviderResponseException()
         return toCandidates(content, request.limit)
     }
+
+    /**
+     * The policy that decides whether the request may leave the device.
+     *
+     * The injected policy wins. Without one the policy follows the `offline_only` switch
+     * of the settings, read with the snapshot of this request.
+     */
+    private fun policyFor(config: ProviderConfig): NetworkPolicy =
+        networkPolicy ?: OfflineOnlyNetworkPolicy { config.offlineOnly }
 
     /**
      * The effective deadline of the request, in milliseconds.

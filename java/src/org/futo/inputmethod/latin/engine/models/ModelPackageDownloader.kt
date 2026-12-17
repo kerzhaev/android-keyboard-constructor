@@ -18,6 +18,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import org.futo.inputmethod.latin.engine.ModelPackageManifest
+import org.futo.inputmethod.latin.network.NetworkPolicy
+import org.futo.inputmethod.latin.network.NetworkSwitch
+import org.futo.inputmethod.latin.network.OfflineGuard
 import java.io.ByteArrayInputStream
 import java.io.Closeable
 import java.io.File
@@ -96,9 +99,20 @@ fun interface ModelPackageTransport {
 class UrlConnectionModelPackageTransport(
     private val connectTimeoutMs: Int = 15_000,
     private val readTimeoutMs: Int = 30_000,
+    /**
+     * The policy that decides whether a request may leave the device.
+     *
+     * It follows the master switch of the application by default.
+     */
+    private val policy: NetworkPolicy = NetworkSwitch.policy(),
 ) : ModelPackageTransport {
 
     override fun open(request: ModelDownloadRequest): ModelDownloadResponse {
+        if (!OfflineGuard.isAllowed(policy)) {
+            // The request is refused before the connection is opened: no name resolution,
+            // no socket and no DNS query happen at all.
+            throw IOException("the keyboard works offline, the network is switched off")
+        }
         val connection = URI(request.url).toURL().openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "GET"
@@ -238,6 +252,12 @@ class ModelPackageDownloader(
     private val storageRoot: File,
     private val transport: ModelPackageTransport = UrlConnectionModelPackageTransport(),
     private val logger: ModelPackageLogger = ModelPackageLogger.STDERR,
+    /**
+     * The policy that decides whether a download may leave the device.
+     *
+     * It follows the master switch of the application by default.
+     */
+    private val policy: NetworkPolicy = NetworkSwitch.policy(),
 ) {
 
     /** The root of the private package storage. */
@@ -464,6 +484,18 @@ class ModelPackageDownloader(
         progress: ModelDownloadProgressListener?,
         context: CoroutineContext,
     ): FetchOutcome {
+        if (!OfflineGuard.isAllowed(policy)) {
+            // The master switch is on: the download is refused before the transport is
+            // called, so nothing leaves the device.
+            logger.log(
+                "the download of " + sanitizedUrlForLog(url)
+                    + " was refused: the keyboard works offline"
+            )
+            return FetchOutcome.Failed(
+                reason = ModelPackageDownloadResult.Reason.TRANSPORT,
+                message = "the keyboard works offline, the network is switched off",
+            )
+        }
         var offset = if (partFile.isFile) partFile.length() else 0L
         var restarted = false
         while (true) {

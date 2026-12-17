@@ -39,3 +39,50 @@ class OfflineOnlyNetworkPolicy(
     override fun blockedReason(): String? =
         if (offlineOnly()) "The keyboard works offline, the network is switched off" else null
 }
+
+/**
+ * The state of the master switch of the network, for the whole process.
+ *
+ * The code that opens a connection usually has no Context: the transports are built
+ * without one and the upstream network stack is plain Java. Such a code cannot read the
+ * settings itself, so the state of the switch is published here by the parts of the
+ * application that read it: [OfflineGuard.policyOf] and the provider engine, which reads
+ * the settings before every request.
+ *
+ * The state is process wide on purpose: the master switch is a setting of the
+ * application, not of a single component.
+ */
+object NetworkSwitch {
+
+    @Volatile
+    private var offlineOnly: Boolean = false
+
+    /**
+     * Whether the application may talk to the network at all.
+     *
+     * This is what the plain Java network stack asks: it cannot reach the settings
+     * without a Context.
+     */
+    @JvmStatic
+    fun isNetworkAllowed(): Boolean = !offlineOnly
+
+    /**
+     * Publishes the state of the master switch.
+     *
+     * Every policy that follows the switch reads the state again when it is asked, so the
+     * switch can be turned on and off while the application runs.
+     */
+    @JvmStatic
+    fun setOfflineOnly(offlineOnly: Boolean) {
+        this.offlineOnly = offlineOnly
+    }
+
+    /**
+     * The policy that follows the published state of the master switch.
+     *
+     * The policy reads the state when it is asked, so a policy that was obtained once
+     * stays correct when the user switches the offline mode on.
+     */
+    @JvmStatic
+    fun policy(): NetworkPolicy = OfflineOnlyNetworkPolicy { this.offlineOnly }
+}

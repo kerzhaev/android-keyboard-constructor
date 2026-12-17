@@ -200,6 +200,11 @@ public class HttpUrlConnectionBuilder {
         if (mUrl == null) {
             throw new IllegalArgumentException("A URL must be specified!");
         }
+        if (!NetworkSwitch.isNetworkAllowed()) {
+            // The master switch of the application is on: the request is refused before
+            // the connection is opened, so no name resolution and no socket happen.
+            throw new IOException("The keyboard works offline, the network is switched off");
+        }
         final HttpURLConnection connection = (HttpURLConnection) mUrl.openConnection();
         connection.setConnectTimeout(mConnectTimeoutMillis);
         connection.setReadTimeout(mReadTimeoutMillis);

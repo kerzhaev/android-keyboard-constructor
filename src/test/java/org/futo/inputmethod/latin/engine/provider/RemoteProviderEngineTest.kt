@@ -21,6 +21,9 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.futo.inputmethod.latin.NgramContext
 import org.futo.inputmethod.latin.engine.CandidateSource
 import org.futo.inputmethod.latin.engine.SuggestRequest
+import org.futo.inputmethod.latin.network.NetworkSwitch
+import org.futo.inputmethod.latin.network.OfflineOnlyNetworkPolicy
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -454,6 +457,68 @@ class RemoteProviderEngineTest {
         } finally {
             connection.disconnect()
         }
+    }
+
+    @After
+    fun tearDown() {
+        // The state of the master switch is process wide: it is reset after every test.
+        NetworkSwitch.setOfflineOnly(false)
+    }
+
+    // ------------------------------------------------ the master switch (acceptance)
+
+    @Test
+    fun theOfflineModeRefusesTheRequestBeforeTheTransportIsCalled() = runBlocking {
+        val transport = RecordingTransport(response = response("alpha"))
+        val engine = RemoteProviderEngine(FakeSettings(offlineOnly = true), transport)
+
+        val candidates = engine.suggest(request(ngramContext("hello")))
+
+        // The transport was never called: the request never left the device.
+        assertEquals(0, transport.callCount)
+        assertNull(transport.lastRequest)
+        assertTrue(candidates.isEmpty())
+    }
+
+    @Test
+    fun theRequestReachesTheTransportExactlyOnceWhenTheOfflineModeIsOff() = runBlocking {
+        val transport = RecordingTransport(response = response("alpha"))
+        val engine = RemoteProviderEngine(FakeSettings(offlineOnly = false), transport)
+
+        val candidates = engine.suggest(request(ngramContext("hello")))
+
+        assertEquals(1, transport.callCount)
+        assertEquals(1, candidates.size)
+    }
+
+    @Test
+    fun theEngineAsksThePolicyAndNotTheOfflineFlag() = runBlocking {
+        // The settings allow the network, but the policy forbids it: the policy decides,
+        // the engine does not read the flag itself.
+        val transport = RecordingTransport(response = response("alpha"))
+        val engine = RemoteProviderEngine(
+            FakeSettings(offlineOnly = false),
+            transport,
+            RecordingLogger(),
+            OfflineOnlyNetworkPolicy { true },
+        )
+
+        val candidates = engine.suggest(request(ngramContext("hello")))
+
+        assertEquals(0, transport.callCount)
+        assertNull(transport.lastRequest)
+        assertTrue(candidates.isEmpty())
+    }
+
+    @Test
+    fun theEnginePublishesTheStateOfTheMasterSwitch() = runBlocking {
+        NetworkSwitch.setOfflineOnly(false)
+        val engine = RemoteProviderEngine(FakeSettings(offlineOnly = true), RecordingTransport())
+
+        engine.suggest(request(ngramContext("hello")))
+
+        // The other network paths of the application refuse their requests on this state.
+        assertFalse(NetworkSwitch.isNetworkAllowed())
     }
 
     private fun JsonObject.string(key: String): String {
