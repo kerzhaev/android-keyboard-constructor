@@ -376,3 +376,31 @@ The agent checked the new tests against the OLD implementation: compiled the pre
 failed on the old code (`expected:<1> but was:<0>`, `expected:<LOCAL_LM> but was:<REMOTE>`) and the
 other 17 passed on both. That is the proof that the tests really detect the defect.
 165 tests, 0 failures in the worktree of the task.
+
+### T13 merged (0486433): the settings screen of the provider
+
+The screen of the network provider is written and exported: `ProviderSettingsScreen(navController:
+NavHostController = rememberNavController())` in the package
+`org.futo.inputmethod.latin.uix.settings.pages.provider`. It shows the type of the provider (Off /
+OpenAI compatible / Ollama / llama.cpp server / Custom), the endpoint, the api key, the model, the
+limit of the context, the timeout, the toggles "Enabled" and "Offline only", the warnings and the
+section "What leaves the device" (the last N words of the context and the model name leave the
+device; the api key travels only in the authorization header). The navigation is NOT touched: the
+screen is exported for T23.
+
+The logic lives in `ProviderViewModel` behind the seams `ProviderSettingsReader` and
+`ProviderSettingsWriter` (the production implementation `ContextProviderSettingsStore` is the only
+place that reads and writes the keys, and only through `getSetting`/`setSetting` with the frozen
+`ProviderSettings.*` keys). The rules of the contract are implemented there: `https` is accepted
+for any host, `http` only for the loopback hosts (localhost, 127.0.0.1, ::1), a url without a scheme
+is refused, and the `/v1` segment is optional. The api key is drawn with a password visual
+transformation, there is no button to show it, `toString()` of the state prints `apiKey=***`, and
+the store writes the key to the datastore only when it really changed.
+
+191 tests, 0 failures in the worktree of the task (12 of them new: the defaults, the warning in the
+offline mode, the refusal of a plain http url to a remote host, the allowed loopback, the url with
+and without `/v1`, the masking, the reading and the writing).
+
+**Known debt of T13:** the strings of the screen are hardcoded in English, because
+`java/res/values/strings.xml` and the translations belong to another task. The screen is not
+reachable from the interface until T23 registers it in the navigation.
