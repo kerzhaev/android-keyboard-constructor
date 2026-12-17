@@ -9,9 +9,12 @@
 
 package org.futo.inputmethod.latin.engine.models
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -33,6 +36,7 @@ import java.net.URISyntaxException
 import java.security.MessageDigest
 import java.security.NoSuchAlgorithmException
 import java.util.concurrent.CancellationException
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.CoroutineContext
 
 /**
@@ -236,13 +240,17 @@ sealed class ModelPackageDownloadResult {
  * The storage layout below [storageRoot] is:
  *
  * ```
- * <storageRoot>/<name@version>/manifest.json     the manifest of the package
- * <storageRoot>/<name@version>/<name>.<ext>       the payload of the package
- * <storageRoot>/<name@version>/<name>.<ext>.part  the payload while it is downloaded
+ * <storageRoot>/<name@version>/manifest.json  the manifest of the package
+ * <storageRoot>/<name@version>/<name>.<ext>    the payload of the package
+ * <storageRoot>/<name@version>.part            the payload while it is downloaded
+ * <storageRoot>/<name@version>.json.part       the manifest while it is installed
  * ```
  *
- * The payload only gets its final name after its checksum matched the manifest, so a
- * package directory never holds a payload that was not verified.
+ * The payload is downloaded into a temporary file that lives in the storage root and
+ * not inside the package directory: a package directory never holds a file that was
+ * not verified yet. The temporary file only gets its final name after its checksum
+ * matched the manifest, and the manifest is moved into the package directory last, so
+ * that a directory without a manifest is never read as an installed package.
  *
  * The class does not depend on the Android framework: the storage root is a plain
  * [File] and the network access goes through [ModelPackageTransport], so the whole
@@ -259,6 +267,17 @@ class ModelPackageDownloader(
      */
     private val policy: NetworkPolicy = NetworkSwitch.policy(),
 ) {
+
+    /**
+     * The downloads that are running right now, by the key of the package.
+     *
+     * Two calls that download the same package at the same time must not write into
+     * the same file: the second call waits for the first one and takes its result.
+     * The entry is removed when the download is over, so that the registry never grows
+     * without bound.
+     */
+    private val runningDownloads =
+        ConcurrentHashMap<String, CompletableDeferred<ModelPackageDownloadResult>>()
 
     /** The root of the private package storage. */
     val root: File get() = storageRoot
@@ -292,6 +311,24 @@ class ModelPackageDownloader(
         File(packageDir(manifest), payloadFileName(manifest))
 
     /**
+     * The temporary file of the payload of the package with the given key.
+     *
+     * The file lives in the storage root and not in the package directory: a package
+     * directory never holds a file that was not verified. Its name is the key of the
+     * package, so that a download that was interrupted can be continued.
+     */
+    private fun tempPayloadFile(key: String): File = File(storageRoot, key + PART_SUFFIX)
+
+    /**
+     * The temporary file of the manifest of the package with the given key.
+     *
+     * It lives in the storage root as well: the manifest is moved into the package
+     * directory when the payload is already in place.
+     */
+    private fun tempManifestFile(key: String): File =
+        File(storageRoot, key + MANIFEST_TEMP_SUFFIX)
+
+    /**
      * Downloads the payload of [manifest] and installs it into the private storage.
      *
      * The payload is fetched into a temporary file, its sha256 is compared with
@@ -306,13 +343,65 @@ class ModelPackageDownloader(
      *
      * The call is cancelled when the coroutine of the caller is cancelled. The
      * cancellation is never swallowed, and the package is never left installed.
+     *
+     * Two calls that download the same package at the same time never run at the
+     * same time: the second call waits for the first one and takes its result, so
+     * that the payload of a package is never written twice at the same time.
      */
     suspend fun download(
         manifest: ModelPackageManifest,
         url: String = manifest.url,
         progress: ModelDownloadProgressListener? = null,
-    ): ModelPackageDownloadResult = withContext(Dispatchers.IO) {
-        downloadBlocking(manifest, url, progress, coroutineContext)
+    ): ModelPackageDownloadResult {
+        val key = packageKey(manifest)
+        val problem = packageKeyProblem(manifest, key)
+        if (problem != null) {
+            // The name of the package is not usable as a file name: the download is
+            // refused before anything is written.
+            return ModelPackageDownloadResult.Failed(
+                reason = ModelPackageDownloadResult.Reason.STORAGE,
+                message = problem,
+            )
+        }
+        while (true) {
+            val running = runningDownloads[key]
+            if (running != null) {
+                // Another download of the same package is already running: this call
+                // waits for it and takes its result, so that two calls never write
+                // into the same file.
+                logger.log(
+                    "the download of the package " + key
+                        + " is already running, this call waits for it"
+                )
+                try {
+                    return running.await()
+                } catch (e: CancellationException) {
+                    // The running download was cancelled: this call takes over.
+                    currentCoroutineContext().ensureActive()
+                    yield()
+                    continue
+                }
+            }
+            val own = CompletableDeferred<ModelPackageDownloadResult>()
+            val previous = runningDownloads.putIfAbsent(key, own)
+            if (previous != null) {
+                // Another call won the race: it downloads the package.
+                continue
+            }
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    downloadBlocking(manifest, url, progress, coroutineContext)
+                }
+                own.complete(result)
+                return result
+            } catch (e: Throwable) {
+                own.completeExceptionally(e)
+                throw e
+            } finally {
+                // The registry of the running downloads must not grow without bound.
+                runningDownloads.remove(key, own)
+            }
+        }
     }
 
     /**
@@ -343,10 +432,13 @@ class ModelPackageDownloader(
             return false
         }
         val dir = packageDir(key)
-        if (!dir.isDirectory) {
-            return false
-        }
-        return dir.deleteRecursively()
+        // The temporary files of the package live in the storage root: they are
+        // removed as well, so that a deleted package leaves no partial download
+        // behind.
+        val removed = (dir.isDirectory && dir.deleteRecursively()) ||
+            tempPayloadFile(key).delete() ||
+            tempManifestFile(key).delete()
+        return removed
     }
 
     /** Deletes the given package. Returns true when something was removed. */
@@ -373,16 +465,19 @@ class ModelPackageDownloader(
                 message = "the package key '" + key + "' cannot be used as a directory name",
             )
         }
-        val dir = packageDir(key)
-        if (!dir.isDirectory && !dir.mkdirs()) {
+        if (!storageRoot.isDirectory && !storageRoot.mkdirs()) {
             return ModelPackageDownloadResult.Failed(
                 reason = ModelPackageDownloadResult.Reason.STORAGE,
-                message = "cannot create the package directory",
+                message = "cannot create the storage root",
             )
         }
+        val dir = packageDir(key)
         val payloadName = payloadFileName(manifest)
-        val partFile = File(dir, payloadName + PART_SUFFIX)
+        // The temporary file lives in the storage root and not in the package
+        // directory: a package directory never holds a file that was not verified.
+        val partFile = tempPayloadFile(key)
         val finalFile = File(dir, payloadName)
+        val manifestTmp = tempManifestFile(key)
         val manifestFile = File(dir, MANIFEST_FILE_NAME)
         val totalBytes = if (manifest.size > 0L) manifest.size else 0L
 
@@ -439,13 +534,23 @@ class ModelPackageDownloader(
         }
 
         // The payload is verified: it may now take its final name.
-        val manifestTmp = File(dir, MANIFEST_FILE_NAME + PART_SUFFIX)
+        // The manifest is prepared first, but it is moved into the package directory
+        // last: a directory that holds a payload without a manifest is not an
+        // installed package and is never read as one.
         try {
             manifestTmp.writeText(modelPackageManifestToJson(manifest).toString(), Charsets.UTF_8)
         } catch (e: IOException) {
+            manifestTmp.delete()
             return ModelPackageDownloadResult.Failed(
                 reason = ModelPackageDownloadResult.Reason.STORAGE,
                 message = "cannot write the manifest: " + (e.message ?: "unknown error"),
+            )
+        }
+        if (!dir.isDirectory && !dir.mkdirs()) {
+            manifestTmp.delete()
+            return ModelPackageDownloadResult.Failed(
+                reason = ModelPackageDownloadResult.Reason.STORAGE,
+                message = "cannot create the package directory",
             )
         }
         if (!replaceFile(partFile, finalFile)) {
@@ -455,6 +560,7 @@ class ModelPackageDownloader(
                 message = "cannot install the payload file",
             )
         }
+        logger.log("the payload of " + key + " is in place, the manifest follows")
         if (!replaceFile(manifestTmp, manifestFile)) {
             return ModelPackageDownloadResult.Failed(
                 reason = ModelPackageDownloadResult.Reason.STORAGE,
@@ -539,7 +645,24 @@ class ModelPackageDownloader(
 
                     HTTP_PARTIAL -> {
                         val rangeStart = response.contentRangeStart
-                        if (rangeStart != null && rangeStart != offset) {
+                        if (rangeStart == null) {
+                            // The server answered with a partial response but did not
+                            // say which range it sent: the range request was not
+                            // honoured, so the download starts over from zero.
+                            if (restarted) {
+                                return FetchOutcome.Failed(
+                                    reason = ModelPackageDownloadResult.Reason.HTTP_STATUS,
+                                    message = "the server answered with a partial response"
+                                        + " without a content range",
+                                    httpStatus = response.statusCode,
+                                )
+                            }
+                            restarted = true
+                            partFile.delete()
+                            offset = 0L
+                            continue
+                        }
+                        if (rangeStart != offset) {
                             return FetchOutcome.Failed(
                                 reason = ModelPackageDownloadResult.Reason.HTTP_STATUS,
                                 message = "the server answered with the range " + rangeStart
@@ -622,7 +745,9 @@ class ModelPackageDownloader(
                     break
                 }
                 if (read == 0) {
-                    continue
+                    // A read that delivers nothing is a broken connection: the loop
+                    // must end, otherwise it would spin until the process is killed.
+                    throw IOException("the connection returned no data")
                 }
                 try {
                     stream.write(buffer, 0, read)
@@ -643,6 +768,15 @@ class ModelPackageDownloader(
         return written
     }
 
+    /**
+     * Reads the package of the given directory, or null when it is not installed.
+     *
+     * The checksum of the payload is not verified again here. The payload is
+     * downloaded into a temporary file outside of the package directory and it only
+     * gets its final name after it passed the check, so a payload that is in a
+     * package directory is a payload that was verified. Verifying it again would
+     * mean hashing hundreds of megabytes on every listing of the registry.
+     */
     private fun readInstalled(dir: File): ModelPackage? {
         val manifestFile = File(dir, MANIFEST_FILE_NAME)
         if (!manifestFile.isFile) {
@@ -679,6 +813,7 @@ class ModelPackageDownloader(
     private companion object {
         const val MANIFEST_FILE_NAME = "manifest.json"
         const val PART_SUFFIX = ".part"
+        const val MANIFEST_TEMP_SUFFIX = ".json.part"
         const val BUFFER_SIZE = 64 * 1024
         const val HTTP_OK = 200
         const val HTTP_PARTIAL = 206
@@ -765,6 +900,23 @@ private fun extensionOf(url: String): String {
     }
     val extension = last.substring(dot)
     return if (extension.matches(Regex("\\.[A-Za-z0-9]{1,8}"))) extension else ""
+}
+
+/**
+ * The reason why the key of a package cannot be used, or null when it can be used.
+ *
+ * The validator of the manifest knows nothing about the file system: the downloader
+ * protects itself and refuses a name that would address the parent directory.
+ */
+private fun packageKeyProblem(manifest: ModelPackageManifest, key: String): String? {
+    val name = manifest.name
+    if (name.isEmpty() || name == "." || name == "..") {
+        return "the name of the package must not be empty, '.' or '..'"
+    }
+    if (!isSafeDirectoryName(key)) {
+        return "the package key '" + key + "' cannot be used as a directory name"
+    }
+    return null
 }
 
 /**
