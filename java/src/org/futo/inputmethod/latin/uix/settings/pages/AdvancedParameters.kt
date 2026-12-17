@@ -8,11 +8,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import org.futo.inputmethod.latin.R
+import org.futo.inputmethod.latin.engine.ProviderSettings
 import org.futo.inputmethod.latin.uix.settings.ScreenTitle
 import org.futo.inputmethod.latin.uix.settings.ScrollableList
 import org.futo.inputmethod.latin.uix.settings.SettingSlider
 import org.futo.inputmethod.latin.uix.settings.Tip
-import org.futo.inputmethod.latin.xlm.AutocorrectThresholdSetting
 import org.futo.inputmethod.latin.xlm.BinaryDictTransformerWeightSetting
 
 @Preview
@@ -61,9 +61,9 @@ fun AdvancedParametersScreen(navController: NavHostController = rememberNavContr
             title = stringResource(R.string.prediction_settings_transformer_advanced_params_autocorrect_threshold),
             subtitle = stringResource(
                 R.string.prediction_settings_transformer_advanced_params_autocorrect_threshold_subtitle,
-                AutocorrectThresholdSetting.default
+                ProviderSettings.AutocorrectThreshold.default
             ),
-            setting = AutocorrectThresholdSetting,
+            setting = ProviderSettings.AutocorrectThreshold,
             range = 0.0f .. 25.0f,
             hardRange = 0.0f .. 25.0f,
             transform = {
