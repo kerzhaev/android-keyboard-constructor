@@ -153,6 +153,14 @@ the API key is never sent in cleartext.
   `modelName` is `manifest.name` (not the storage key).
 - The sha256 check must pass before the payload gets its final name and before the package counts as
   installed.
+- The value of `lmModelsByLanguage` is `<lang>:<modelName>`. It names a MODEL, not a file:
+  - if an installed package with that `manifest.name` exists for the language, the PACKAGE wins over a
+    file of the built-in model directory with the same name;
+  - the result must not depend on the order of the values in the setting. When several values name the
+    same language, the winner is the last one in the lexicographic order of the values;
+  - a package whose payload is missing does not count as installed. If the payload disappears between
+    the scan of the registry and the check of the file, the built-in file is used instead of dropping
+    the language.
 
 ### The geometry of the gesture (owner decision of 18.12.2026: expand `SuggestRequest` now)
 

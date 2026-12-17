@@ -250,3 +250,74 @@ started and produced no output and no XML (the daemon waited in the worker lease
 ran in parallel). The reviewer ran the suites directly over the compiled classes with JUnitCore
 instead: FusionPolicyTest 14, ModelPackageValidatorTest 18, ModelPackageDownloaderTest 17 - all green.
 The same recipe is given to the agents of the follow-up tasks.
+
+### Review of T24: ACCEPT WITH NOTES for both versions, the rework is merged (2bfc396)
+
+The independent review of the model paths returned ACCEPT WITH NOTES for the merged version
+(`dc1af44`) and for the rework (`ca0ca87`), with the recommendation to merge the rework: it is an
+improvement, not a regression - it removes the crash of the keyboard on a broken setting value, makes
+the resolver live, gives the package the precedence over the built-in directory and adds 7 tests.
+The orchestrator merged it as `2bfc396` (3 files: `InstalledModelResolver.kt`, `ModelPaths.kt`,
+`InstalledModelResolverTest.kt`).
+
+**T24 [major, only in the merged version] - a setting value without a colon crashed the keyboard.**
+`ModelPaths.kt:201-203`: `it.split(":", limit = 2)` on a value without a colon gives a list of one
+element -> `splits[1]` -> `IndexOutOfBoundsException`. The call is in the path of the suggestions
+(`LanguageModelFacilitator.kt:183`) OUTSIDE a try/catch, and in the interface through `runBlocking`
+(`ModelList.kt:59`, `Finetuning.kt:100`, `Languages.kt:683`). The code is inherited from upstream, but
+the rework fixes it: `InstalledModelResolver.parse(it)` + `catch (ModelOptionFormatException)` -> the
+value is skipped and logged. Proven by the reviewer with the real Kotlin code of those lines.
+
+**T24 [minor, only in the merged version] - the resolver worked on a stale snapshot.** A package
+installed after the resolver was created was invisible to it. The window was one call, because
+`ModelPaths` creates the resolver again for every `getModelOptions`. The rework replaced the list by a
+live provider of the packages.
+
+**T24 [minor, only in the merged version] - the file of the built-in directory won over the installed
+package.** The activation of a package was silently ignored. The rework gives the package the
+precedence; that rule is now written into the frozen contract.
+
+**T24 [minor, both versions] - the result for one language depended on the order of the values.** The
+setting is a set, so the iteration order is not defined and the winner was not reproducible. The
+contract now defines the rule (the last value in the lexicographic order wins). Fix: task T24F.
+
+**T24 [minor, only in the rework] - a package whose payload is missing dropped the language.** The
+branch `ModelPayloadMissingException` does `return@forEach`, so the language gets no model at all
+instead of falling back to the built-in file. The reviewer also showed the branch is unreachable in
+the normal case (the registry drops a directory without a payload), while the comment of the rework
+claims the opposite of the contract. Fix: task T24F (the fallback to the built-in file + the comment
+that matches the contract).
+
+**T24 [minor, only in the rework] - the path in the error message was built from an unsanitized name.**
+`../x` in a manifest name led out of the storage root in the text of the error. No file was read or
+written through it, and the downloader refuses such packages, so the impact is zero today - it is
+latent. Fix: task T24F.
+
+**T24 [minor, both versions] - there was no test for `ModelPaths.getModelOptions`** - the very function
+where the crash was. The acceptance of T24 was closed only at the level of the resolver. Fix: task
+T24F (the pure part of the cycle is extracted and covered: a broken value is skipped, an unknown
+model gives a clear error, the package wins over the file).
+
+**T24 [minor, only in the rework] - the registry was scanned once per value.** `installedPackages()` (a
+directory scan plus the parsing of the manifests) ran N times during one `getModelOptions` - extra I/O
+in the path of the suggestions. Fix: task T24F (one snapshot per resolution).
+
+**T24 [info, both versions] - the reverse direction "package -> value of the setting" is not connected
+in the product.** `activationValue()` and `optionValue()` are used in the tests only; no product code
+writes `<lang>:<manifest.name>` into `lmModelsByLanguage` yet. The catalog screen (T18) will connect
+it.
+
+**Recognised as correct by the reviewer:** the storage root `<filesDir>/model-packages`, the layout
+`<root>/<name@version>/manifest.json` plus the payload, the value of the setting stays
+`<lang>:<manifest.name>` (the storage key never leaks into it), the determinism of the order of the
+installed packages (`installedPackages()` sorts by the key, so the result does not depend on the order
+of the scan), and the content of the tests of T24 (16 in the merged version, 23 in the rework).
+
+**Environment note.** The Gradle test task hung twice in the reviewer's worktree (the rework code):
+`:testUnstableDebugUnitTest` produced no output and no XML, and the thread dump of the worker showed
+`SystemApplicationClassLoaderWorker.call -> MessageHub.stop` - the worker finished the tests and the
+daemon never collected the result, with 6+ Gradle daemons of other agents busy. The reviewer proved
+it is an environment problem and not a defect: the compilation passed and the direct JUnit run gave
+`OK (158 tests)` (151 + the 7 new ones of the rework; `InstalledModelResolverTest` alone: 23 tests).
+The only fully successful run of the required command was on the merged version: `BUILD SUCCESSFUL in
+1m 55s`, 9 suites, 151 tests, 0 failures.
