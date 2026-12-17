@@ -1,0 +1,493 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Keyboard Constructor project - additions to FUTO Keyboard.
+ * The upstream FUTO Keyboard code in this repository is licensed under the
+ * FUTO Source First License 1.1-kb (see LICENSE.md); these new files are ours
+ * and are licensed under Apache-2.0.
+ */
+
+package org.futo.inputmethod.latin.uix.settings.pages.modelmanager
+
+import android.content.Context
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import org.futo.inputmethod.latin.engine.ModelPackageManifest
+import org.futo.inputmethod.latin.engine.models.ModelDownloadRequest
+import org.futo.inputmethod.latin.engine.models.ModelDownloadProgressListener
+import org.futo.inputmethod.latin.engine.models.ModelPackage
+import org.futo.inputmethod.latin.engine.models.ModelPackageDownloadResult
+import org.futo.inputmethod.latin.engine.models.ModelPackageDownloader
+import org.futo.inputmethod.latin.engine.models.ModelPackageTransport
+import org.futo.inputmethod.latin.engine.models.ModelPackageValidation
+import org.futo.inputmethod.latin.engine.models.ModelPackageValidator
+import org.futo.inputmethod.latin.engine.models.UrlConnectionModelPackageTransport
+import org.futo.inputmethod.latin.network.OfflineGuard
+import org.futo.inputmethod.latin.uix.getSetting
+import org.futo.inputmethod.latin.uix.setSetting
+import org.futo.inputmethod.latin.uix.settings.ScreenTitle
+import org.futo.inputmethod.latin.uix.settings.ScrollableList
+import org.futo.inputmethod.latin.uix.settings.Tip
+import org.futo.inputmethod.latin.uix.theme.Typography
+import org.futo.inputmethod.latin.xlm.MODEL_OPTION_KEY
+import org.futo.inputmethod.latin.xlm.MODEL_PACKAGE_DIRECTORY
+import org.futo.inputmethod.latin.xlm.ModelPaths
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+
+/**
+ * The screen of the catalog of the model packages.
+ *
+ * The screen shows the packages of the catalog: their name, their size, their license
+ * and their languages. Every package can be installed, deleted and activated for a
+ * language; the progress of a download is shown while it runs.
+ *
+ * The composable only renders the state and forwards the actions, so that the model
+ * of the screen can be built anywhere: the product builds it with the downloader of
+ * the application and the tests build it with fakes.
+ *
+ * The screen is not registered in the navigation here: the navigation is another task.
+ *
+ * @param state the state of the screen.
+ * @param onInstall asks for the installation of a package.
+ * @param onDelete asks for the deletion of the package with the given key.
+ * @param onActivate asks for the activation of a package for a language.
+ * @param onSourceChange asks for another source of the packages.
+ * @param onCustomUrlChange asks for another url of the user.
+ * @param onLoadCustomUrl asks for the manifest of the url of the user.
+ */
+@Composable
+fun CatalogList(
+    state: CatalogUiState,
+    onInstall: (ModelPackageManifest) -> Unit,
+    onDelete: (String) -> Unit,
+    onActivate: (String, ModelPackageManifest) -> Unit,
+    onSourceChange: (CatalogSource) -> Unit,
+    onCustomUrlChange: (String) -> Unit,
+    onLoadCustomUrl: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ScrollableList(modifier = modifier) {
+        ScreenTitle("Model packages")
+
+        Tip("A model package is downloaded into the private storage of the keyboard. The checksum of the package is always checked before it is installed.")
+
+        ScreenTitle("Source")
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (state.source == CatalogSource.BUILT_IN) {
+                Button(onClick = { onSourceChange(CatalogSource.BUILT_IN) }) {
+                    Text("Built in catalog")
+                }
+                OutlinedButton(onClick = { onSourceChange(CatalogSource.CUSTOM_URL) }) {
+                    Text("Your own url")
+                }
+            } else {
+                OutlinedButton(onClick = { onSourceChange(CatalogSource.BUILT_IN) }) {
+                    Text("Built in catalog")
+                }
+                Button(onClick = { onSourceChange(CatalogSource.CUSTOM_URL) }) {
+                    Text("Your own url")
+                }
+            }
+        }
+
+        if (state.source == CatalogSource.CUSTOM_URL) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                TextField(
+                    value = state.customUrl,
+                    onValueChange = onCustomUrlChange,
+                    label = { Text("Url of the manifest of the package") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(onClick = onLoadCustomUrl, enabled = !state.busy) {
+                    Text("Load")
+                }
+            }
+        }
+
+        val errorMessage = state.errorMessage
+        if (errorMessage != null) {
+            Tip(errorMessage)
+        }
+
+        if (state.packages.isEmpty()) {
+            Tip("The catalog has no package yet.")
+        }
+
+        state.packages.forEach { pkg ->
+            CatalogPackageCard(
+                pkg = pkg,
+                progress = state.progress[pkg.key],
+                activeModels = state.activeModels,
+                busy = state.busy,
+                onInstall = { onInstall(pkg.manifest) },
+                onDelete = { onDelete(pkg.key) },
+                onActivate = { language -> onActivate(language, pkg.manifest) },
+            )
+        }
+    }
+}
+
+/**
+ * The screen of the catalog of the model packages, with the model of the product.
+ *
+ * The model is built with the downloader of the application, the setting of the
+ * model options and the catalog that is built into the application.
+ */
+@Composable
+fun CatalogScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val model = remember(context, scope) { createCatalogViewModel(context, scope) }
+    val state by model.state.collectAsState()
+
+    CatalogList(
+        state = state,
+        onInstall = { manifest -> model.install(manifest) },
+        onDelete = { key -> model.delete(key) },
+        onActivate = { language, manifest -> model.activate(language, manifest) },
+        onSourceChange = { source -> model.setSource(source) },
+        onCustomUrlChange = { url -> model.setCustomUrl(url) },
+        onLoadCustomUrl = { model.loadCustomUrl() },
+        modifier = modifier,
+    )
+}
+
+/**
+ * One package of the catalog, with the buttons that work on it.
+ */
+@Composable
+private fun CatalogPackageCard(
+    pkg: CatalogPackage,
+    progress: CatalogProgress?,
+    activeModels: Map<String, String>,
+    busy: Boolean,
+    onInstall: () -> Unit,
+    onDelete: () -> Unit,
+    onActivate: (String) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Text(pkg.name, style = Typography.Heading.Medium)
+        Text("Version " + pkg.version, style = Typography.Body.RegularMl)
+        Text("Size: " + humanReadableByteCountSI(pkg.sizeBytes), style = Typography.Body.RegularMl)
+        Text("License: " + pkg.license, style = Typography.Body.RegularMl)
+        Text("Languages: " + pkg.languages.joinToString(", "), style = Typography.Body.RegularMl)
+        Text("Author: " + pkg.author, style = Typography.Body.RegularMl)
+
+        if (progress != null) {
+            Text(
+                "Downloaded " + progress.downloadedBytes + " of " + progress.totalBytes + " bytes",
+                style = Typography.Body.MediumMl,
+            )
+        }
+        if (pkg.installed) {
+            Text("Installed", style = Typography.Body.MediumMl)
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!pkg.installed) {
+                Button(onClick = onInstall, enabled = !busy) {
+                    Text("Install")
+                }
+            } else {
+                OutlinedButton(onClick = onDelete, enabled = !busy) {
+                    Text("Delete")
+                }
+                CatalogLanguageButton(
+                    languages = pkg.languages,
+                    activeModels = activeModels,
+                    activeName = pkg.name,
+                    enabled = !busy,
+                    onActivate = onActivate,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The button that activates a package for one of its languages.
+ */
+@Composable
+private fun CatalogLanguageButton(
+    languages: List<String>,
+    activeModels: Map<String, String>,
+    activeName: String,
+    enabled: Boolean,
+    onActivate: (String) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { expanded = true }, enabled = enabled) {
+            Text("Activate for a language")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            languages.forEach { language ->
+                val isActive = activeModels[language] == activeName
+                DropdownMenuItem(
+                    text = { Text(if (isActive) language + " (active)" else language) },
+                    onClick = {
+                        expanded = false
+                        onActivate(language)
+                    },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The model of the screen, built with the storage, the setting and the catalog of
+ * the application.
+ */
+private fun createCatalogViewModel(context: Context, scope: CoroutineScope): CatalogViewModel {
+    // The state of the offline switch is published for the whole process, so that the
+    // downloader refuses the download when the keyboard works offline.
+    OfflineGuard.policyOf(context)
+    val downloader = ModelPackageDownloader(
+        storageRoot = File(context.filesDir, MODEL_PACKAGE_DIRECTORY),
+    )
+    return CatalogViewModel(
+        gateway = DownloaderModelPackageGateway(downloader),
+        optionStore = DataStoreModelOptionStore(context),
+        scope = scope,
+        catalogProvider = AssetsModelCatalogProvider(context),
+        manifestFetcher = UrlModelManifestFetcher(),
+    )
+}
+
+/**
+ * The gateway of the screen: the downloader of the application does the download,
+ * the checksum, the resume and the atomic installation.
+ */
+private class DownloaderModelPackageGateway(
+    private val downloader: ModelPackageDownloader,
+) : ModelPackageGateway {
+
+    override fun packageKey(manifest: ModelPackageManifest): String =
+        downloader.packageKey(manifest)
+
+    override suspend fun install(
+        manifest: ModelPackageManifest,
+        url: String,
+        progress: (Long, Long) -> Unit,
+    ): ModelInstallResult {
+        val listener = ModelDownloadProgressListener { downloaded, total ->
+            progress(downloaded, total)
+        }
+        val result = downloader.download(manifest, url, listener)
+        return when (result) {
+            is ModelPackageDownloadResult.Installed -> ModelInstallResult(installed = true)
+            is ModelPackageDownloadResult.Failed -> ModelInstallResult(
+                installed = false,
+                message = result.message,
+            )
+        }
+    }
+
+    override fun installed(): List<ModelPackage> = downloader.installedPackages()
+
+    override fun delete(key: String): Boolean = downloader.deletePackage(key)
+}
+
+/**
+ * The model option setting of the product: `lmModelsByLanguage`.
+ *
+ * The setting keeps its format `<language>:<modelName>`.
+ */
+private class DataStoreModelOptionStore(
+    private val context: Context,
+) : ModelOptionStore {
+
+    override suspend fun options(): Set<String> = withContext(Dispatchers.IO) {
+        context.getSetting(MODEL_OPTION_KEY)
+    }
+
+    override suspend fun setOptions(options: Set<String>) {
+        context.setSetting(MODEL_OPTION_KEY, options)
+        ModelPaths.signalReloadModels()
+    }
+}
+
+/**
+ * The catalog that is built into the application.
+ *
+ * The catalog is a JSON document of the assets: either an array of manifests or an
+ * object with a `packages` array. Every manifest is the frozen format of
+ * docs/parallel/contracts.md.
+ */
+private class AssetsModelCatalogProvider(
+    private val context: Context,
+    private val assetName: String = CATALOG_ASSET_NAME,
+) : ModelCatalogProvider {
+
+    override suspend fun catalog(): List<ModelPackageManifest> {
+        val text = try {
+            context.assets.open(assetName).use { stream ->
+                stream.readBytes().toString(Charsets.UTF_8)
+            }
+        } catch (e: IOException) {
+            // The application ships no catalog yet: the screen shows nothing.
+            return emptyList()
+        }
+        return parseCatalog(text)
+    }
+}
+
+/**
+ * Reads the manifest of a package from a url that the user gave.
+ *
+ * The manifest is a small JSON document: it is read with a bounded read, so that a
+ * wrong url cannot fill the memory of the device. The transport of the downloader
+ * is used, so that the refusal of the offline mode is the same as for a payload.
+ */
+private class UrlModelManifestFetcher(
+    private val transport: ModelPackageTransport = UrlConnectionModelPackageTransport(),
+) : ModelManifestFetcher {
+
+    override suspend fun fetch(url: String): ModelPackageManifest {
+        val response = transport.open(ModelDownloadRequest(url))
+        try {
+            if (response.statusCode != HTTP_OK) {
+                throw IOException("the server answered with the status " + response.statusCode)
+            }
+            val text = response.bodyStream().use { stream ->
+                readBounded(stream, MAX_MANIFEST_BYTES)
+            }
+            return when (val validation = ModelPackageValidator.parseAndValidate(text)) {
+                is ModelPackageValidation.Valid -> validation.manifest
+                is ModelPackageValidation.Invalid -> throw IOException(
+                    validation.errors.joinToString("; "))
+            }
+        } finally {
+            response.close()
+        }
+    }
+}
+
+/**
+ * The manifests of a catalog document.
+ */
+private fun parseCatalog(text: String): List<ModelPackageManifest> {
+    val root = try {
+        Json.parseToJsonElement(text)
+    } catch (e: IllegalArgumentException) {
+        return emptyList()
+    }
+    val elements = when (root) {
+        is JsonArray -> root
+        is JsonObject -> root["packages"] as? JsonArray ?: JsonArray(emptyList())
+        else -> JsonArray(emptyList())
+    }
+    return elements.mapNotNull { element ->
+        when (val validation = ModelPackageValidator.parseAndValidate(element.toString())) {
+            is ModelPackageValidation.Valid -> validation.manifest
+            is ModelPackageValidation.Invalid -> null
+        }
+    }
+}
+
+/**
+ * Reads a stream of at most [limit] bytes.
+ *
+ * @throws IOException when the stream holds more than [limit] bytes.
+ */
+private fun readBounded(stream: InputStream, limit: Int): String {
+    val buffer = ByteArray(limit + 1)
+    var read = 0
+    while (read < buffer.size) {
+        val count = stream.read(buffer, read, buffer.size - read)
+        if (count < 0) {
+            break
+        }
+        read += count
+    }
+    if (read > limit) {
+        throw IOException("the manifest is bigger than " + limit + " bytes")
+    }
+    return String(buffer, 0, read, Charsets.UTF_8)
+}
+
+/** The name of the asset that holds the catalog that is built into the application. */
+private const val CATALOG_ASSET_NAME = "model-catalog.json"
+
+/** The biggest manifest that is read from a url, in bytes. */
+private const val MAX_MANIFEST_BYTES = 1024 * 1024
+
+/** The status code of a successful answer. */
+private const val HTTP_OK = 200
+
+@Preview(showBackground = true)
+@Composable
+private fun CatalogListPreview() {
+    CatalogList(
+        state = CatalogUiState(
+            packages = listOf(
+                CatalogPackage(
+                    manifest = ModelPackageManifest(
+                        name = "ml4_q6_k-en",
+                        version = 1,
+                        url = "https://example.org/models/ml4_q6_k-en.gguf",
+                        sha256 = "0".repeat(64),
+                        size = 1024L * 1024L,
+                        license = "MIT",
+                        author = "someone",
+                        languages = listOf("en"),
+                        features = listOf("base_v1"),
+                        tokenizer = "SentencePiece",
+                    ),
+                    installed = true,
+                ),
+            ),
+            progress = mapOf("ml4_q6_k-en@1" to CatalogProgress(512L, 1024L)),
+        ),
+        onInstall = { },
+        onDelete = { },
+        onActivate = { _, _ -> },
+        onSourceChange = { },
+        onCustomUrlChange = { },
+        onLoadCustomUrl = { },
+    )
+}
