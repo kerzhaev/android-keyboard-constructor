@@ -23,7 +23,14 @@ public class NativeSuggestOptions {
     private static final int BLOCK_OFFENSIVE_WORDS = 2;
     private static final int SPACE_AWARE_GESTURE_ENABLED = 3;
     private static final int WEIGHT_FOR_LOCALE_IN_THOUSANDS = 4;
-    private static final int OPTIONS_SIZE = 5;
+    // The policy options continue the vector at ADDITIONAL_FEATURES_OPTIONS. suggest_options.h
+    // addresses them relatively to it, so the absolute indices are the ones written here.
+    private static final int POLICY_AUTOCORRECT_THRESHOLD_MILLI = 5;
+    private static final int POLICY_RELATIVE_RATIO_MILLI = 6;
+    private static final int POLICY_MIN_CONTEXT_LEN = 7;
+    private static final int POLICY_PERSONAL_WEIGHT_MILLI = 8;
+    private static final int POLICY_ENABLE_LOCAL_LM = 9;
+    private static final int OPTIONS_SIZE = 10;
 
     private final int[] mOptions;
 
@@ -47,6 +54,40 @@ public class NativeSuggestOptions {
         // We're passing this option as a fixed point value, in thousands. This is decoded in
         // native code by SuggestOptions#weightForLocale().
         setIntegerOption(WEIGHT_FOR_LOCALE_IN_THOUSANDS, (int) (value * 1000));
+    }
+
+    /**
+     * The confidence threshold of the autocorrection. The value is passed as a fixed point
+     * value, in thousandths.
+     */
+    public void setPolicyAutocorrectThreshold(final float value) {
+        setIntegerOption(POLICY_AUTOCORRECT_THRESHOLD_MILLI, (int) (value * 1000));
+    }
+
+    /**
+     * The relative ratio of the policy. The value is passed as a fixed point value, in
+     * thousandths.
+     */
+    public void setPolicyRelativeRatio(final float value) {
+        setIntegerOption(POLICY_RELATIVE_RATIO_MILLI, (int) (value * 1000));
+    }
+
+    /** The minimum length of the context the language model uses. */
+    public void setPolicyMinContextLen(final int value) {
+        setIntegerOption(POLICY_MIN_CONTEXT_LEN, value);
+    }
+
+    /**
+     * The weight of the personal statistics. The value is passed as a fixed point value, in
+     * thousandths.
+     */
+    public void setPolicyPersonalWeight(final float value) {
+        setIntegerOption(POLICY_PERSONAL_WEIGHT_MILLI, (int) (value * 1000));
+    }
+
+    /** Whether the local language model contributes to the suggestions. */
+    public void setPolicyEnableLocalLm(final boolean value) {
+        setBooleanOption(POLICY_ENABLE_LOCAL_LM, value);
     }
 
     public int[] getOptions() {
