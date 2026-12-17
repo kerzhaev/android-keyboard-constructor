@@ -541,3 +541,94 @@ request and into the echo of the answer and checks the whole entry and the whole
 does not survive a restart. The orchestrator has declared the frozen key
 `ai_provider_log_write_content` (default false, `ProviderSettings.LogWriteContent`) and the task
 T20F wires it into the configuration of the provider and into the engine.
+
+### Review of wave 4B (T13, T18, T20): ACCEPT WITH MINOR FIXES, one major to close before T23
+
+| Task | Verdict |
+|---|---|
+| T13 (the settings screen of the provider) | ACCEPT WITH MINOR FIXES |
+| T18 (the catalog of the model packages) | ACCEPT WITH MINOR FIXES |
+| T20 (the journal of the requests) | ACCEPT |
+| the wave | ACCEPT WITH MINOR FIXES |
+
+The tree is green: **249 tests, 0 failures, 0 errors, 0 skipped** in 15 suites
+(`BUILD SUCCESSFUL in 3m 6s`).
+
+**[major] a change of the user can be LOST when the screen leaves the composition.** Every write of a
+setting goes through `scope.launch{}` with `scope = rememberCoroutineScope()`, the scope of the
+composition, which is cancelled when the screen leaves it. `launch` does not run the body inline (the
+dispatcher of the composition is not immediate): the body is queued, and if the screen is closed (Back,
+a rotation) before the body starts, the change NEVER reaches the datastore - the user believes the api
+key or the endpoint was saved, and it was not. The window is about one frame. Once `setSetting` has
+reached `dataStore.edit`, the actor of the DataStore applies the update even if the caller is
+cancelled - the loss is exactly the window before the body starts. The same mechanism loses the
+ACTIVATION of a model package in the catalog (`CatalogList.kt:177`, `CatalogViewModel.kt:261-270`).
+The reviewer says it must be closed before T23 registers the screens; if the owner considers "the
+setting silently did not save" unacceptable, T13 and T18 become REJECT.
+Fix: the tasks T13F and T18F (the same mechanism in the two screens, each in its own files).
+
+**T13 [minor] - the snapshot of the settings PRINTS the api key.** `ProviderSettingsSnapshot` is a
+`data class` with the generated `toString()`: proven on the compiled classes,
+`ProviderSettingsSnapshot(type=openai_compatible, baseUrl=…, apiKey=sk-SECRET-123456, …)`. The
+snapshot is not printed anywhere today, so the risk is latent - but a secret in a printed object ends
+up in a crash report. Fix: T13F.
+
+**T13 [minor] - the warnings of the endpoint are hidden while the provider is off.** They are computed
+only when `enabled && type != OFF`, so a user who types `http://api.openai.com` with the provider
+still off sees no warning at all. The validity of the endpoint is a separate question from "the
+provider is switched on". Fix: T13F.
+
+**T13 [minor] - an endpoint without a host was accepted:** `isEndpointAllowed("https://")` was true
+(the scheme is there, the host is empty), while the engine builds `https:///v1/chat/completions` and
+the request is impossible. Fix: T13F.
+
+**T13 [minor] - the rule of the endpoint was implemented TWICE and the two implementations disagreed:**
+for an url without a scheme the screen said `INSECURE_ENDPOINT`, while the engine threw
+`ProviderConfigurationException`, which fell into the general catch - in the journal the reason was
+`error` and not `config`. Fix: T13F puts the rule in ONE place
+(`engine/provider/ProviderEndpoint.kt`), the engine will use it in T20F.
+
+**T13 [minor] - no debounce:** every key stroke is one `dataStore.edit` (the whole settings file is
+rewritten). Not an ANR, but wasteful, and "the last value wins" depends on the order of the queued
+coroutines. The reviewer classified it as a design choice, not a blocker - the requirement "never lose
+the value" comes first. The rule "write only when the value changed" was also NOT covered by a test
+(the fake store writes every time). Fix: T13F.
+
+**T18 [minor] - the progress of a package was never cleared:** after a successful installation the card
+kept showing "Downloaded X of Y bytes". Fix: T18F.
+
+**T18 [minor] - the activation did not check that the package is installed:** a direct call wrote a
+value that the resolver of the models cannot read, and the language fell out of the list of the
+models. Fix: T18F.
+
+**T18 [minor, test gap] - the production seams were not covered at all** (the tests use a fake
+gateway): that the download really goes through `ModelPackageDownloader`, that the manifest of the
+user is read with the limit of 1 MiB, that it is not read in the offline mode, and that the reload of
+the models is signalled. Fix: T18F.
+
+**T20 [minor] - a dead fixture:** the test file builds a `RecordingLogger` that collects the messages,
+but NOT ONE of the 18 tests asserts them - so "the api key never reaches the log" was NOT really
+proven. Fix: T20F.
+
+**T20 [minor] - the regular expression of the redaction is imprecise:** `(?i)bearer\s+[^\s"',;}]+`
+does not remove the variant `bearer: sk-…` (a server may echo the header that way) and it removes
+ordinary text like "bearer of bad news". Fix: T20F.
+
+**T20 [minor, test gap] - the truncation of the content to `MAX_CONTENT_CHARS` is not tested, and the
+reasons `config`, `insecure`, `no-context` and `cancelled` have no test** (there are tests for
+off, disabled, offline, http, timeout and ok). Fix: T20F.
+
+**Recognised as correct by the reviewer (do not touch):** the frozen contract is respected (no new key,
+only `ProviderSettings.*`, the type only from `ProviderType`, the value of the setting only in the
+format `<lang>:<manifest.name>`); the masking of the api key, its absence in the logs, the toasts and
+the files, the `apiKey=***` in the state, the redaction of the key in both modes of the journal and of
+the `Bearer <token>` that a server echoes; the double protection of the content (the engine does not
+fill it and the journal drops it again); exactly one entry per request through the `finally` of the
+single `suggest()`; the journal entirely in the memory of the process, erased by a button, the option
+of the content off by default; no second implementation of the download, of the checksum or of the
+resume in T18; the manifest of the user read with the limit and with the offline policy, the refusal
+visible as an error, the progress really reaching the state; exactly one value per language in T18,
+the value from `manifest.name` and not from the storage key, the reload of the models signalled; the
+whole rule of the endpoint implemented and covered by the tests, including the IPv6 loopback; the
+journal read under the same lock as it is written and the polling of the screen stopped when it leaves
+the composition - no leak; the screens exported and NOT registered in the navigation, as T23 requires.
