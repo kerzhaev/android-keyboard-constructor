@@ -148,6 +148,17 @@ class LocalLmEngineTest {
         assertEquals(listOf("a", "b"), candidates.map { it.word })
     }
 
+    @Test
+    fun yieldsNoCandidatesWhenTheProximityInfoHandleIsZero() = runBlocking {
+        val source = RecordingSource(arrayListOf(suggestion("hello", 120)))
+        val engine = engine(source)
+
+        val candidates = engine.suggest(request(proximityInfoHandle = 0L))
+
+        assertTrue(candidates.isEmpty())
+        assertEquals(0, source.callCount)
+    }
+
     private fun engine(
         source: LmSuggestionSource,
         threshold: Float = 4.0f,
@@ -160,12 +171,12 @@ class LocalLmEngineTest {
         bannedWordsProvider = { bannedWords },
     )
 
-    private fun request(limit: Int = 10) = SuggestRequest(
+    private fun request(limit: Int = 10, proximityInfoHandle: Long = 42L) = SuggestRequest(
         text = "hel",
         cursorPosition = 3,
         language = "en",
         ngramContext = NgramContext.getEmptyPrevWordsContext(1),
-        proximityInfoHandle = 42L,
+        proximityInfoHandle = proximityInfoHandle,
         limit = limit,
         deadlineMs = 1000L,
     )

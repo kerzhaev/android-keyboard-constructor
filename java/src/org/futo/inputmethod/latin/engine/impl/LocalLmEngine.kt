@@ -90,6 +90,9 @@ class LocalLmEngine(
 
     override suspend fun suggest(request: SuggestRequest): List<SuggestionCandidate> {
         if (request.limit <= 0) return emptyList()
+        // A zero handle means "no proximity information". The native model dereferences the
+        // handle without a null check, so the model must not be called with it.
+        if (request.proximityInfoHandle == 0L) return emptyList()
         return try {
             val locale = localeOf(request.language)
             val suggestions = source.getSuggestions(
