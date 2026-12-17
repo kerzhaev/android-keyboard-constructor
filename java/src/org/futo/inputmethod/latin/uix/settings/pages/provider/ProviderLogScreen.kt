@@ -1,0 +1,168 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Keyboard Constructor project - additions to FUTO Keyboard.
+ * The upstream FUTO Keyboard code in this repository is licensed under the
+ * FUTO Source First License 1.1-kb (see LICENSE.md); these new files are ours
+ * and are licensed under Apache-2.0.
+ */
+
+package org.futo.inputmethod.latin.uix.settings.pages.provider
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.delay
+import org.futo.inputmethod.latin.engine.provider.ProviderRequestLog
+import org.futo.inputmethod.latin.engine.provider.ProviderRequestLogEntry
+import org.futo.inputmethod.latin.uix.settings.BottomSpacer
+import org.futo.inputmethod.latin.uix.settings.NavigationItem
+import org.futo.inputmethod.latin.uix.settings.NavigationItemStyle
+import org.futo.inputmethod.latin.uix.settings.ScreenTitle
+import org.futo.inputmethod.latin.uix.settings.ScrollableList
+import org.futo.inputmethod.latin.uix.settings.SettingToggleRaw
+import org.futo.inputmethod.latin.uix.settings.Tip
+import org.futo.inputmethod.latin.uix.theme.Typography
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * The screen of the journal of the requests to the provider.
+ *
+ * It shows the entries of the journal, the newest one first: the time of the request, the
+ * provider, the model, the size of the request and its outcome. The content of the request and
+ * the content of the answer are only shown when the option "write the content" is on.
+ *
+ * The journal lives in the memory of the application: nothing is written to a file and the
+ * journal is empty again when the application is restarted. It is erased by the button of the
+ * screen.
+ *
+ * The screen is exported but it is not registered in the navigation yet: the navigation of the
+ * provider settings is the work of another task.
+ */
+@Composable
+fun ProviderLogScreen(navController: NavHostController = rememberNavController()) {
+    var entries by remember { mutableStateOf(ProviderRequestLog.entries().reversed()) }
+    var writeContent by remember { mutableStateOf(ProviderRequestLog.writeContent) }
+    val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
+
+    // The journal is filled by the engine, in another thread: the screen refreshes it.
+    LaunchedEffect(Unit) {
+        while (true) {
+            entries = ProviderRequestLog.entries().reversed()
+            delay(REFRESH_INTERVAL_MS)
+        }
+    }
+
+    ScrollableList {
+        ScreenTitle("Provider requests", showBack = true, navController)
+
+        Tip("The journal of the requests to the provider. It lives in the memory of the application, nothing is written to a file, and the API key is never written in it.")
+
+        SettingToggleRaw(
+            title = "Write the content of the requests and of the answers",
+            subtitle = "Off by default. The content is the text of the last words that were sent.",
+            enabled = writeContent,
+            setValue = { value ->
+                writeContent = value
+                ProviderRequestLog.writeContent = value
+            },
+        )
+
+        ScreenTitle("Entries")
+        Text(
+            text = "${entries.size} entries",
+            style = Typography.SmallMl,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+
+        if (entries.isEmpty()) {
+            Tip("No request to the provider was recorded yet.")
+        }
+
+        entries.forEach { entry ->
+            ProviderLogEntryView(entry, timeFormat)
+        }
+
+        NavigationItem(
+            title = "Erase the journal",
+            style = NavigationItemStyle.Misc,
+            navigate = {
+                ProviderRequestLog.erase()
+                entries = ProviderRequestLog.entries().reversed()
+            },
+        )
+
+        BottomSpacer()
+    }
+}
+
+/**
+ * One entry of the journal, as it is shown in the screen.
+ */
+@Composable
+private fun ProviderLogEntryView(entry: ProviderRequestLogEntry, timeFormat: SimpleDateFormat) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(Dp.Hairline, MaterialTheme.colorScheme.outline)
+            .padding(8.dp)
+    ) {
+        Text(
+            text = "${timeFormat.format(Date(entry.timestampMs))}  ${entry.provider}",
+            style = Typography.Body.MediumMl,
+        )
+        Text(
+            text = entry.model,
+            style = Typography.SmallMl,
+        )
+        Text(
+            text = sizeAndStatus(entry),
+            style = Typography.SmallMl,
+        )
+        entry.requestContent?.let { content ->
+            Text(
+                text = "request: $content",
+                style = Typography.SmallMl,
+            )
+        }
+        entry.responseContent?.let { content ->
+            Text(
+                text = "answer: $content",
+                style = Typography.SmallMl,
+            )
+        }
+    }
+}
+
+/**
+ * The size of the request and its outcome, on one line.
+ */
+private fun sizeAndStatus(entry: ProviderRequestLogEntry): String {
+    val size = "${entry.requestWords} words, ${entry.requestChars} characters"
+    val status = when {
+        entry.httpStatus != null && entry.reason != ProviderRequestLog.REASON_OK ->
+            "HTTP ${entry.httpStatus} (${entry.reason})"
+        entry.httpStatus != null -> "HTTP ${entry.httpStatus}"
+        else -> entry.reason
+    }
+    return "$size - $status"
+}
+
+/** The interval between two refreshes of the screen, in milliseconds. */
+private const val REFRESH_INTERVAL_MS = 1000L
