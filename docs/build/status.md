@@ -361,3 +361,18 @@ reaches the source seam: three samples with x = (10,20,30), y = (11,21,31), the 
 times (0,7,9) reach the source; the data of the seam wins when it already carries a gesture
 (`assertSame`); the data of the seam passes unchanged when the request has no geometry or an empty
 one. 164 tests, 0 failures in the worktree of the task.
+
+### T14F merged (66ca222): the normalization counts the candidates that stay
+
+The independent review of T14 left two minor findings; the orchestrator wrote the intended behaviour
+into the frozen contract and the fix task closed both. The fusion layer now drops the candidates with
+an empty word BEFORE the normalization, so the best KEPT candidate of a source gets 1 and is not
+dropped again by a `minScore` of 0.6. The source of the merged candidate is the contributor with the
+greatest WEIGHTED contribution (the source priority decides a tie), so the source and the merged score
+agree when the weights are not the default ones.
+
+The agent checked the new tests against the OLD implementation: compiled the previous
+`SuggestionFusion.kt` side by side with the new test file and ran it with JUnit - the two new tests
+failed on the old code (`expected:<1> but was:<0>`, `expected:<LOCAL_LM> but was:<REMOTE>`) and the
+other 17 passed on both. That is the proof that the tests really detect the defect.
+165 tests, 0 failures in the worktree of the task.
