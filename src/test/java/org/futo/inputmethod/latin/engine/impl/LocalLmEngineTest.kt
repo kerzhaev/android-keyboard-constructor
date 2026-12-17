@@ -17,8 +17,13 @@ import org.futo.inputmethod.latin.common.ComposedData
 import org.futo.inputmethod.latin.common.InputPointers
 import org.futo.inputmethod.latin.engine.CandidateSource
 import org.futo.inputmethod.latin.engine.PointerCoordinates
+import org.futo.inputmethod.latin.engine.ProviderSettings
 import org.futo.inputmethod.latin.engine.SuggestRequest
-import org.futo.inputmethod.latin.xlm.AutocorrectThresholdSetting
+import org.futo.inputmethod.latin.engine.policy.PolicyParams
+import org.futo.inputmethod.latin.engine.policy.PolicySettingsReader
+import org.futo.inputmethod.latin.engine.policy.PolicySettingsSource
+import org.futo.inputmethod.latin.engine.policy.SettingsKeyPolicySettingsSource
+import org.futo.inputmethod.latin.uix.SettingsKey
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -95,6 +100,45 @@ class LocalLmEngineTest {
             closeCount++
             closed = true
         }
+    }
+
+    /**
+     * A settings store that answers by the name of the key.
+     *
+     * A key that is not in the store is an error: the engine has to read the keys of the frozen
+     * contract and nothing else.
+     */
+    private class FakeSettingsReader(private val values: Map<String, Any>) : PolicySettingsReader {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T> get(key: SettingsKey<T>): T {
+            val name = key.key.name
+            val value = values[name] ?: throw AssertionError("unknown settings key: $name")
+            return value as T
+        }
+    }
+
+    /**
+     * A policy source that records the language it is asked the threshold for.
+     */
+    private class RecordingPolicySource(
+        private val thresholds: Map<String, Float> = emptyMap(),
+        private val common: Float = 4.0f,
+    ) : PolicySettingsSource {
+
+        var askedLanguages: MutableList<String> = mutableListOf()
+
+        override fun autocorrectThreshold(language: String): Float {
+            askedLanguages.add(language)
+            return thresholds[language] ?: common
+        }
+
+        override fun relativeRatio(): Float = 2.5f
+
+        override fun minContextLen(): Int = 1
+
+        override fun personalWeight(): Float = 1.0f
+
+        override fun enableLocalLm(): Boolean = true
     }
 
     @Test
@@ -478,10 +522,68 @@ class LocalLmEngineTest {
     }
 
     @Test
-    fun theProductionFactoryReadsTheAutocorrectThresholdSetting() {
-        // The production factory reads the threshold of this very setting from the context.
-        assertEquals("lm_autocorrect_threshold", AutocorrectThresholdSetting.key.name)
-        assertEquals(4.0, AutocorrectThresholdSetting.default.toDouble(), 0.0)
+    fun theProductionFactoryReadsTheFrozenThresholdSetting() {
+        // The production factory reads the threshold of the frozen key, not of the upstream one.
+        assertEquals("policy_autocorrect_threshold", ProviderSettings.AutocorrectThreshold.key.name)
+        assertEquals(4.0, ProviderSettings.AutocorrectThreshold.default.toDouble(), 0.0)
+    }
+
+    @Test
+    fun theEngineReadsTheThresholdFromTheFrozenKeys() {
+        // The store of the test knows the frozen keys only: a read of any other key is an error.
+        val reader = FakeSettingsReader(mapOf<String, Any>(
+            "policy_autocorrect_threshold" to 4.0f,
+            "policy_autocorrect_overrides" to "{}",
+        ))
+        val source = SettingsKeyPolicySettingsSource(reader)
+        val modelSource = RecordingSource(modelLocale = Locale.forLanguageTag("en"))
+
+        val threshold = LocalLmEngine.thresholdProvider(source, modelSource).invoke()
+
+        assertEquals(4.0, threshold.toDouble(), 0.0)
+    }
+
+    @Test
+    fun theEngineAppliesTheOverrideOfTheLanguageOfItsModel() {
+        val reader = FakeSettingsReader(mapOf<String, Any>(
+            "policy_autocorrect_threshold" to 4.0f,
+            "policy_autocorrect_overrides" to "{\"de\": 3.8}",
+        ))
+        val source = SettingsKeyPolicySettingsSource(reader)
+        val modelSource = RecordingSource(modelLocale = Locale.forLanguageTag("de"))
+
+        val threshold = LocalLmEngine.thresholdProvider(source, modelSource).invoke()
+
+        assertEquals(3.8, threshold.toDouble(), 0.0001)
+    }
+
+    @Test
+    fun theEngineAsksTheThresholdForTheLanguageOfItsModel() {
+        val policy = RecordingPolicySource(thresholds = mapOf("en" to 4.5f))
+        val modelSource = RecordingSource(modelLocale = Locale.forLanguageTag("en"))
+
+        val threshold = LocalLmEngine.thresholdProvider(policy, modelSource).invoke()
+
+        assertEquals(listOf("en"), policy.askedLanguages)
+        assertEquals(4.5, threshold.toDouble(), 0.0)
+    }
+
+    @Test
+    fun theDefaultThresholdKeepsTheBehaviourOfTheKeyboard() {
+        // The default of the frozen key is the threshold the keyboard has always used.
+        assertEquals(4.0, ProviderSettings.AutocorrectThreshold.default.toDouble(), 0.0)
+        assertEquals(4.0, PolicyParams.DEFAULT_AUTOCORRECT_THRESHOLD.toDouble(), 0.0)
+
+        // Both paths of the keyboard read the frozen key, so both of them answer 4.0.
+        val reader = FakeSettingsReader(mapOf<String, Any>(
+            "policy_autocorrect_threshold" to ProviderSettings.AutocorrectThreshold.default,
+            "policy_autocorrect_overrides" to ProviderSettings.AutocorrectThresholdOverrides.default,
+        ))
+        val source = SettingsKeyPolicySettingsSource(reader)
+        val modelSource = RecordingSource(modelLocale = Locale.forLanguageTag("en"))
+
+        assertEquals(4.0, LocalLmEngine.thresholdProvider(source, modelSource).invoke().toDouble(), 0.0)
+        assertEquals(4.0, lmEngineAutocorrectThreshold(source, "en").toDouble(), 0.0)
     }
 
     private fun engine(

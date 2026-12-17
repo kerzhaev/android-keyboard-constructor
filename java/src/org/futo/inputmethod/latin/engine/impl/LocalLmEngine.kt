@@ -22,12 +22,28 @@ import org.futo.inputmethod.latin.engine.PointerCoordinates
 import org.futo.inputmethod.latin.engine.SuggestEngine
 import org.futo.inputmethod.latin.engine.SuggestRequest
 import org.futo.inputmethod.latin.engine.SuggestionCandidate
+import org.futo.inputmethod.latin.engine.policy.PolicySettingsReader
+import org.futo.inputmethod.latin.engine.policy.PolicySettingsSource
+import org.futo.inputmethod.latin.engine.policy.SettingsKeyPolicySettingsSource
+import org.futo.inputmethod.latin.uix.SettingsKey
 import org.futo.inputmethod.latin.uix.getSetting
-import org.futo.inputmethod.latin.xlm.AutocorrectThresholdSetting
 import org.futo.inputmethod.latin.xlm.LanguageModel
 import org.futo.inputmethod.latin.xlm.UserDictionaryObserver
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+
+/**
+ * The threshold of the autocorrection of the local language model of the constructor.
+ *
+ * It comes from the frozen settings: the common value `policy_autocorrect_threshold` and the
+ * per language overrides `policy_autocorrect_overrides`. The language of the model of the
+ * engine is the language the overrides apply to, exactly like in the path of the language
+ * model of the product.
+ */
+internal fun lmEngineAutocorrectThreshold(
+    source: PolicySettingsSource,
+    language: String,
+): Float = source.autocorrectThreshold(language)
 
 /**
  * The seam over the on-device language model.
@@ -126,8 +142,9 @@ fun userDictionarySourceOf(observer: UserDictionaryObserver): UserDictionarySour
  * native code and its candidate selection rules are left untouched.
  *
  * The values handed to the model are the ones the existing local language model path uses:
- *  * the autocorrect threshold is read from [AutocorrectThresholdSetting], the very key the
- *    existing path reads for its model call;
+ *  * the autocorrect threshold is read from the frozen settings, the common value
+ *    `policy_autocorrect_threshold` and the per language overrides
+ *    `policy_autocorrect_overrides`, the very keys the existing path reads for its model call;
  *  * the personal dictionary is the user dictionary of the requested language, as the existing
  *    path passes it;
  *  * the banned words are empty, as the existing path passes them.
@@ -149,7 +166,8 @@ fun userDictionarySourceOf(observer: UserDictionaryObserver): UserDictionarySour
  * language it can answer in.
  * @param userDictionarySource the user dictionary seam. It is injected and not created by the
  * engine, so that the observer of the application can be shared and released by its owner.
- * @param autocorrectThresholdProvider reads the autocorrect threshold of the model call.
+ * @param autocorrectThresholdProvider reads the autocorrect threshold of the model call, for
+ * the language of the model of the engine.
  * @param bannedWordsProvider reads the banned words of the model call.
  * @param composedDataProvider supplies the [ComposedData] of a request. The real composed word,
  * its [InputPointers] and the gesture information are owned by the integration layer and are
@@ -334,6 +352,11 @@ class LocalLmEngine(
          * Production wiring: the threshold and the personal dictionary are read the same way the
          * existing local language model path reads them.
          *
+         * The threshold comes from the frozen settings: the common value
+         * `policy_autocorrect_threshold` and the per language overrides
+         * `policy_autocorrect_overrides`. The language of the model is the language the
+         * overrides apply to.
+         *
          * The user dictionary source is injected: the engine does not create an observer of its
          * own, so that the observer of the application can be shared and released by its owner.
          */
@@ -342,12 +365,35 @@ class LocalLmEngine(
             modelSource: LmSuggestionSource,
             userDictionarySource: UserDictionarySource,
             composedDataProvider: (SuggestRequest) -> ComposedData? = ::composedDataFromText,
-        ): LocalLmEngine = create(
-            modelSource = modelSource,
-            userDictionarySource = userDictionarySource,
-            autocorrectThresholdProvider = { context.getSetting(AutocorrectThresholdSetting) },
-            composedDataProvider = composedDataProvider,
-        )
+        ): LocalLmEngine {
+            val policySettingsSource = SettingsKeyPolicySettingsSource(
+                ContextPolicySettingsReader(context)
+            )
+            return create(
+                modelSource = modelSource,
+                userDictionarySource = userDictionarySource,
+                autocorrectThresholdProvider = thresholdProvider(policySettingsSource, modelSource),
+                composedDataProvider = composedDataProvider,
+            )
+        }
+
+        /**
+         * The threshold provider of the production wiring.
+         *
+         * The frozen settings are read through the policy source, for the language of the model
+         * of the engine: the per language overrides apply to the language the model answers in.
+         * The provider is built here, so that a unit test can substitute the policy source and
+         * check the language the overrides are applied to.
+         */
+        internal fun thresholdProvider(
+            policySettingsSource: PolicySettingsSource,
+            modelSource: LmSuggestionSource,
+        ): () -> Float = {
+            lmEngineAutocorrectThreshold(
+                policySettingsSource,
+                modelSource.modelLocale.toLanguageTag(),
+            )
+        }
 
         /**
          * The wiring without the Android context: the autocorrect threshold and the user
@@ -367,6 +413,19 @@ class LocalLmEngine(
             composedDataProvider = composedDataProvider,
         )
     }
+}
+
+/**
+ * Reads the settings of the policy from the settings store of the keyboard.
+ *
+ * The reader is injected into the policy source, so that the wiring of the engine needs no
+ * Android class of its own and stays testable on a plain JVM.
+ */
+private class ContextPolicySettingsReader(
+    private val context: Context,
+) : PolicySettingsReader {
+
+    override fun <T> get(key: SettingsKey<T>): T = context.getSetting(key)
 }
 
 /**
