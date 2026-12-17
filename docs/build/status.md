@@ -22,8 +22,9 @@ The exact upstream swipe AAR is downloading in the background.
 
 | ID | Task | Branch | Worktree | State |
 |---|---|---|---|---|
-| T10 | local-dict-engine | `agent/T10` | `fork/wt/T10` | running |
-| T11 | local-lm-engine | `agent/T11` | `fork/wt/T11` | running |
+| T10 | local-dict-engine | `agent/T10` | `fork/wt/T10` | **done** - commit `d6db549`, 2 files, 8 unit tests passed |
+| T11 | local-lm-engine | `agent/T11` | `fork/wt/T11` | **done** - commit `394bde7`, 2 files, 7 unit tests passed |
+| T15 | package-manifest | `agent/T15` | `fork/wt/T15` | committed `22d9994`, 3 files, report pending |
 | T12 | provider-http | `agent/T12` | `fork/wt/T12` | running |
 
 Merged into `constructor/main`: none yet.
