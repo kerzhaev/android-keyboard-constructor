@@ -488,3 +488,23 @@ of the owner.
 another task) and the scope of the screen is the scope of the composition
 (`rememberCoroutineScope()`), so the work stops when the screen leaves the composition - for T23 it may
 have to move to a `viewModelScope`.
+
+### T24F merged (3cc2334): the resolution of the model options is deterministic and covered by a test
+
+The pure part of the cycle was extracted into `ModelOptionsResolver.resolve(values, modelDirectory,
+storageRoot, installedPackages, ...)` - it takes the values of the setting and a provider of the
+packages, without a Context and without the Android framework - and the three cases of the review are
+covered by `ModelOptionsResolverTest`: a malformed value (no colon) is skipped and the other values
+are not affected, an unknown model gives a clear warning without an exception, and an installed package
+wins over the file of the built-in directory with the same name. Plus: independence of the order (the
+winner is the last value in the lexicographic order), the fallback to the built-in file when the payload
+of a package disappears, and the proof that the registry is scanned exactly ONCE per resolution (the
+counter of the calls of the provider is 1).
+
+The path of the error message can no longer leave the storage root: the key is built like the loader
+builds it, the name is sanitized with the same rules as `sanitizeName` of the loader, and the
+canonical path is checked to be inside the storage root - otherwise the root itself is shown. The
+public API of `InstalledModelResolver` that the tests of T24 use is preserved.
+
+178 tests, 0 failures in 10 suites in the worktree of the task (the Gradle test task hung on the
+second run, so the final state was confirmed by the direct JUnit run: `OK (178 tests)`).
