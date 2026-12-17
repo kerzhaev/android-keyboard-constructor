@@ -15,7 +15,8 @@ Live status of the constructor project. Updated at every wave boundary by the or
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
 APK (54 975 773 bytes after wave 3) and compiles the native code for arm64-v8a, armeabi-v7a, x86 and
-x86_64. The unit tests of the whole repository run green: **160 tests, 0 failures** in 9 suites.
+x86_64. The unit tests of the whole repository run green: **179 tests, 0 failures** in 9 suites.
+The last full run on the merged tree (`c10b238`) took 20 s: 14 + 19 + 26 + 25 + 18 + 14 + 30 + 10 + 23.
 
 The tracked sources are now **pristine**: the temporary stubs of `EmojiAction.kt` and
 `xlm/ModelPaths.kt` were replaced by local placeholder resources (`java/res/raw/emoji_i18n.bin` and
@@ -321,3 +322,42 @@ it is an environment problem and not a defect: the compilation passed and the di
 `OK (158 tests)` (151 + the 7 new ones of the rework; `InstalledModelResolverTest` alone: 23 tests).
 The only fully successful run of the required command was on the merged version: `BUILD SUCCESSFUL in
 1m 55s`, 9 suites, 151 tests, 0 failures.
+
+### The fix tasks of wave 4 are merged (T16F `76e4700`, T11F `c10b238`)
+
+The full suite on the merged tree (`c10b238`): **179 tests, 0 failures, 0 errors, 0 skipped** in 9
+suites (FusionPolicy 14, LocalDictionary 19, LocalLm 26, ModelPackageDownloader 25,
+ModelPackageValidator 18, PolicyParams 14, RemoteProvider 30, OfflineGuard 10,
+InstalledModelResolver 23), `BUILD SUCCESSFUL in 20s`.
+
+**T16F - the race of the downloads is closed.** The mutual exclusion is per package key: the owner of
+a key publishes a `CompletableDeferred`, the other callers wait for it and get THE SAME result as the
+first one (an `Installed` with the same package, or the same failure) - no error, no byte deleted and
+not one call of the transport. The entry of the registry of the locks is removed by the owner in a
+`finally`, so it does not grow; if the owner is cancelled, its deferred fails, the waiter catches the
+`CancellationException`, checks that its own coroutine is still active and becomes the new owner.
+The temporary file of the payload now lives OUTSIDE the package directory (`<root>/<key>.part` and
+`<root>/<key>.json.part` in the root of the storage) and the directory of the package is not created
+at all during the download. The payload is moved into the package directory after the sha256 matched,
+and the manifest is moved LAST - so a directory without a manifest is never read as an installed
+package. The registry only enumerates the DIRECTORIES, so a temporary file in the root is not a package
+(a separate test covers that). `deletePackage()` removes the temporary files of the key as well.
+A 206 without `Content-Range` now restarts the download from zero. The names `.`, `..` and the
+empty name are rejected by the loader itself (`packageKeyProblem`) with a clean `STORAGE` failure and
+nothing left behind. A transport that delivers 0 bytes fails the download instead of spinning.
+The re-check of the hash in `readInstalled` is deliberately NOT done - the payload gets its final name
+only after the checksum matched, and the hash of the whole payload at every listing of the registry
+would cost hundreds of megabytes of reading and hashing each time the catalog is opened. The reason is
+written into the KDoc of `readInstalled`. The rename is atomic: both files are in the same volume of
+the storage root (`rename(2)` on POSIX, `MoveFileEx(..., MOVEFILE_REPLACE_EXISTING)` on Windows).
+168 tests, 0 failures in the worktree of the task.
+
+**T11F - the geometry of the gesture reaches the local language model.** The engine takes the composed
+data of the seam as before; when that data has no pointer sample AND the request carries a non-empty
+geometry, it builds a new `ComposedData` with the pointers of the request (`InputPointers(0)` plus
+`addPointer(x, y, pointerId, time)` for every sample) and keeps the typed word and the batch flag of
+the seam. Otherwise the data of the seam wins unchanged. The tests capture the composed data that
+reaches the source seam: three samples with x = (10,20,30), y = (11,21,31), the ids (0,1,2) and the
+times (0,7,9) reach the source; the data of the seam wins when it already carries a gesture
+(`assertSame`); the data of the seam passes unchanged when the request has no geometry or an empty
+one. 164 tests, 0 failures in the worktree of the task.
