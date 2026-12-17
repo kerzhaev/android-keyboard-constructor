@@ -9,6 +9,7 @@
 
 package org.futo.inputmethod.latin.engine.impl
 
+import kotlinx.coroutines.CancellationException
 import org.futo.inputmethod.latin.Dictionary
 import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo
 import org.futo.inputmethod.latin.common.ComposedData
@@ -50,6 +51,10 @@ class LocalDictionaryEngine(
             val limit = request.limit
             if (limit <= 0) return emptyList()
 
+            // A zero handle means "no proximity information". The native dictionary dereferences
+            // the handle without a null check (proximity_info_state.cpp), so the call must not be made.
+            if (request.proximityInfoHandle == 0L) return emptyList()
+
             val composedData = composedDataProvider(request) ?: return emptyList()
 
             // Same initial value as DictionaryFacilitatorImpl.getSuggestionResults() uses.
@@ -82,7 +87,10 @@ class LocalDictionaryEngine(
                     }
                     .toList()
             }
-        } catch (e: Throwable) {
+        } catch (e: CancellationException) {
+            // Structured concurrency: a cancelled caller must observe the cancellation.
+            throw e
+        } catch (e: Exception) {
             // The contract forbids throwing out of suggest(): a failing dictionary yields no candidates.
             emptyList()
         }

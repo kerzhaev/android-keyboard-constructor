@@ -151,11 +151,22 @@ class LocalDictionaryEngineTest {
         assertEquals("hel", dictionary.lastComposedData?.mTypedWord)
     }
 
+    @Test
+    fun suggestReturnsEmptyListWhenProximityInfoHandleIsZero() = runBlocking {
+        val dictionary = FakeDictionary(suggestions = arrayListOf(wordInfo("hello", 120)))
+        val engine = LocalDictionaryEngine(dictionary)
+
+        val result = engine.suggest(request(limit = 10, proximityInfoHandle = 0L))
+
+        assertTrue(result.isEmpty())
+        assertEquals(0, dictionary.callCount)
+    }
+
     private fun request(
         text: String = "hel",
         cursorPosition: Int = 3,
         ngramContext: NgramContext = NgramContext.BEGINNING_OF_SENTENCE,
-        proximityInfoHandle: Long = 0L,
+        proximityInfoHandle: Long = 42L,
         limit: Int = 10,
     ) = SuggestRequest(
         text = text,
