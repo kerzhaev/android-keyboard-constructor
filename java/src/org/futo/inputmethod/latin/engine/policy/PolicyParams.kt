@@ -9,14 +9,13 @@
 
 package org.futo.inputmethod.latin.engine.policy
 
-import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.floatPreferencesKey
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.futo.inputmethod.latin.common.NativeSuggestOptions
 import org.futo.inputmethod.latin.engine.ProviderSettings
+import org.futo.inputmethod.latin.uix.DataStoreHelper
 import org.futo.inputmethod.latin.uix.SettingsKey
 
 /**
@@ -94,6 +93,22 @@ data class PolicyParams(
             personalWeight = source.personalWeight(),
             enableLocalLm = source.enableLocalLm(),
         )
+
+        /**
+         * Reads the parameters of the policy of [language] and writes them into [options].
+         *
+         * This is the call the product makes: the binary dictionary applies the parameters to
+         * the option vector it sends to the native code, so that the native code reads the
+         * values of the settings and not zeros.
+         */
+        @JvmStatic
+        fun applyPolicyTo(
+            options: NativeSuggestOptions,
+            source: PolicySettingsSource,
+            language: String,
+        ) {
+            from(source, language).applyTo(options)
+        }
 
         /**
          * The threshold of the language: the per language override wins over the common one.
@@ -191,30 +206,18 @@ class SettingsKeyPolicySettingsSource(
 
     override fun minContextLen(): Int = reader.get(ProviderSettings.MinContextLen)
 
-    override fun personalWeight(): Float = reader.get(PolicySettings.PersonalWeight)
+    override fun personalWeight(): Float = reader.get(ProviderSettings.PersonalWeight)
 
-    override fun enableLocalLm(): Boolean = reader.get(PolicySettings.EnableLocalLm)
+    override fun enableLocalLm(): Boolean = reader.get(ProviderSettings.EnableLocalLm)
 }
 
 /**
- * The settings of the policy.
+ * Reads the settings of the policy from the settings store of the application.
  *
- * The keys of the frozen contract live in [ProviderSettings]: the general autocorrect
- * threshold, the per language overrides of the threshold, the relative ratio and the minimum
- * length of the context. The two keys that are not part of the frozen contract yet are
- * declared here, they use the same `policy_` prefix.
+ * The store of the application is a singleton, so the reader needs no Android context and the
+ * parameters of the policy can be read from anywhere, for example from the binary dictionary.
  */
-object PolicySettings {
+class DataStorePolicySettingsReader : PolicySettingsReader {
 
-    /** The weight of the personal statistics. */
-    val PersonalWeight = SettingsKey(
-        floatPreferencesKey("policy_personal_weight"),
-        PolicyParams.DEFAULT_PERSONAL_WEIGHT,
-    )
-
-    /** Whether the local language model contributes to the suggestions. */
-    val EnableLocalLm = SettingsKey(
-        booleanPreferencesKey("policy_enable_local_lm"),
-        PolicyParams.DEFAULT_ENABLE_LOCAL_LM,
-    )
+    override fun <T> get(key: SettingsKey<T>): T = DataStoreHelper.getSetting(key)
 }

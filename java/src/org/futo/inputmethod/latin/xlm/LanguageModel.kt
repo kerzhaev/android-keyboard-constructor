@@ -11,6 +11,9 @@ import org.futo.inputmethod.latin.NgramContext
 import org.futo.inputmethod.latin.SuggestedWords
 import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo
 import org.futo.inputmethod.latin.common.ComposedData
+import org.futo.inputmethod.latin.engine.policy.DataStorePolicySettingsReader
+import org.futo.inputmethod.latin.engine.policy.PolicySettingsSource
+import org.futo.inputmethod.latin.engine.policy.SettingsKeyPolicySettingsSource
 import org.futo.inputmethod.latin.settings.SettingsValuesForSuggestion
 import org.futo.inputmethod.latin.utils.JniUtils
 import java.util.Arrays
@@ -18,6 +21,26 @@ import java.util.Locale
 
 @OptIn(DelicateCoroutinesApi::class)
 val LanguageModelScope = newSingleThreadContext("LanguageModel")
+
+/**
+ * A candidate is within the relative ratio of the best one when it is not worse than this
+ * ratio of it.
+ *
+ * The ratio is a filter and not a multiplier of the cost: the comparison is the one the
+ * keyboard has always used, only the constant is the one of the settings.
+ */
+internal fun isWithinRelativeRatio(
+    candidateProbability: Float,
+    topProbability: Float,
+    relativeRatio: Float,
+): Boolean = candidateProbability * relativeRatio >= topProbability
+
+/**
+ * The relative ratio of the policy of the language model.
+ *
+ * It comes from the frozen settings: a candidate must not be within this ratio of the top one.
+ */
+internal fun lmRelativeRatio(source: PolicySettingsSource): Float = source.relativeRatio()
 
 class ModelLoadingException(message: String): Exception(message)
 
@@ -32,7 +55,11 @@ class LanguageModel(
     val applicationContext: Context,
     val lifecycleScope: LifecycleCoroutineScope,
     val modelInfoLoader: ModelInfoLoader,
-    val locale: Locale
+    val locale: Locale,
+    // The source of the settings of the correction policy. The settings are read through an
+    // injected source, so that the logic of the policy stays testable on a plain JVM.
+    private val policySettingsSource: PolicySettingsSource =
+        SettingsKeyPolicySettingsSource(DataStorePolicySettingsReader()),
 ) {
     private suspend fun loadModel() = withContext(LanguageModelScope) {
         withContext(Dispatchers.Main) { JniUtils.loadNativeLibrary() }
@@ -252,6 +279,8 @@ class LanguageModel(
         autocorrectThreshold: Float,
         bannedWords: Array<String>
     ): ArrayList<SuggestedWordInfo> {
+        // The relative ratio of the policy comes from the frozen settings.
+        val relativeRatio = lmRelativeRatio(policySettingsSource)
         val maxResults = 128
         val outProbabilities = FloatArray(maxResults)
         val outStrings = arrayOfNulls<String>(maxResults)
@@ -283,7 +312,8 @@ class LanguageModel(
                 } else {
                     // Otherwise, we cannot autocorrect to the top prediction unless the model is
                     // super confident about this
-                    if (outProbabilities[i] * 2.5f >= outProbabilities[0]) {
+                    if (isWithinRelativeRatio(
+                            outProbabilities[i], outProbabilities[0], relativeRatio)) {
                         canAutocorrect = false
                     }
                 }

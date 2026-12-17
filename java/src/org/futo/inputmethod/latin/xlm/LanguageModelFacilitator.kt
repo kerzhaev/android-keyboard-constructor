@@ -25,6 +25,9 @@ import org.futo.inputmethod.latin.SuggestedWords
 import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo
 import org.futo.inputmethod.latin.SuggestionBlacklist
 import org.futo.inputmethod.latin.common.ComposedData
+import org.futo.inputmethod.latin.engine.policy.DataStorePolicySettingsReader
+import org.futo.inputmethod.latin.engine.policy.PolicySettingsSource
+import org.futo.inputmethod.latin.engine.policy.SettingsKeyPolicySettingsSource
 import org.futo.inputmethod.latin.inputlogic.InputLogic
 import org.futo.inputmethod.latin.settings.Settings
 import org.futo.inputmethod.latin.uix.SettingsKey
@@ -48,6 +51,15 @@ val AllowTransformerOnNonQWERTYLayouts = SettingsKey(
     booleanPreferencesKey("allow_transformer_lm_on_non_qwerty"),
     false
 )
+
+/**
+ * The threshold of the autocorrection of the language model.
+ *
+ * It comes from the frozen settings: the common value and the per language overrides. The
+ * language of the model is the language the overrides apply to.
+ */
+internal fun lmAutocorrectThreshold(source: PolicySettingsSource, language: String): Float =
+    source.autocorrectThreshold(language)
 
 internal fun SuggestedWordInfo.add(other: SuggestedWordInfo): SuggestedWordInfo {
     assert(mWord == other.mWord)
@@ -139,6 +151,11 @@ public class LanguageModelFacilitator(
     private val TAG = "LanguageModelFacilitator"
     private val userDictionary = UserDictionaryObserver(context)
 
+    // The source of the settings of the correction policy. The settings are read through an
+    // injected source, so that the logic of the policy stays testable on a plain JVM.
+    private val policySettingsSource: PolicySettingsSource =
+        SettingsKeyPolicySettingsSource(DataStorePolicySettingsReader())
+
     private var languageModel: LanguageModel? = null
     data class PredictionInputValues(
         val composedData: ComposedData,
@@ -197,7 +214,10 @@ public class LanguageModelFacilitator(
 
         val proximityInfoHandle = keyboard.proximityInfo.nativeProximityInfo
 
-        val autocorrectThreshold = context.getSetting(AutocorrectThresholdSetting)
+        // The threshold of the autocorrection comes from the frozen settings: the common
+        // value and the per language overrides. The language of the model is the language the
+        // overrides apply to.
+        val autocorrectThreshold = lmAutocorrectThreshold(policySettingsSource, locale.toLanguageTag())
 
         try {
             return languageModel?.getSuggestions(
