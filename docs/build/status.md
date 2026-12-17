@@ -448,3 +448,43 @@ was renamed to `POLICY_OPTIONS`, so the two regions of the vector cannot overlap
 still used the upstream key `lm_autocorrect_threshold`, so two paths of the same application used two
 different thresholds and the visible slider did not drive the LM path any more. The rule is now in the
 frozen contract; the fix task T17G moves the last two readers to the frozen key.
+
+### T18 merged (b6f63b4): the screen of the catalog of the model packages
+
+The catalog screen is written and exported: the list of the packages (name, size, license, the
+languages), the buttons Install, Delete and Activate for a language, the field "Source: Built in
+catalog / Your own url" and the status of the download with the progress. The navigation is NOT
+touched: the screen is exported for T23.
+
+Everything goes through the existing `ModelPackageDownloader` - the production seam
+`DownloaderModelPackageGateway` calls `download(manifest, url, listener)`, `installedPackages()`,
+`deletePackage(key)` and `packageKey(manifest)`. The checksum, the resume and the atomic install stay
+inside the downloader; there is no second implementation. The progress arrives through
+`ModelDownloadProgressListener` and lands in the state as `CatalogProgress(downloaded, total)` under
+the key of the package; the installation runs in a coroutine on an injected dispatcher, never on the
+main thread. A refusal of the offline mode comes back as `ModelPackageDownloadResult.Failed` and is
+shown as an error, not as a silent success.
+
+The activation writes `<lang>:<modelName>` (modelName is `manifest.name`, not the storage key)
+through `InstalledModelResolver.format` into the existing setting `lmModelsByLanguage`: the values of
+that language are removed first and the new one is added, so there is exactly ONE activation per
+language - the contract says the result must not depend on the order of the values. The model reload
+is signalled with `ModelPaths.signalReloadModels()`.
+
+The source "your own url" is the URL of the MANIFEST (JSON): it is read with the transport of the
+downloader (limited to 1 MiB) and parsed with `ModelPackageValidator`; the payload is then installed
+by the downloader. Reading the manifest of the user is one small GET, not a second downloader.
+
+186 tests, 0 failures in the worktree of the task (7 of them new in `CatalogViewModelTest`).
+
+**Open item for the owner - the built-in catalog is empty.** There is no asset `model-catalog.json` in
+the repository, so the mode "Built in catalog" shows an empty list ("The catalog has no package yet.")
+and the screen only works through "your own url". The agent did not invent any URL and did not invent
+any checksum - that would be a lie about the content of a file. Where the built-in catalog comes from
+(a hosted list of manifests with real sha256, or the models bundled with the application) is a decision
+of the owner.
+
+**Known debt of T18:** the strings of the screen are hardcoded in English (`strings.xml` belongs to
+another task) and the scope of the screen is the scope of the composition
+(`rememberCoroutineScope()`), so the work stops when the screen leaves the composition - for T23 it may
+have to move to a `viewModelScope`.
