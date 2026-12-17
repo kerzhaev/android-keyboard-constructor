@@ -20,6 +20,14 @@ data class SuggestRequest(
     val proximityInfoHandle: Long,
     val limit: Int,
     val deadlineMs: Long,
+    val pointerCoordinates: PointerCoordinates? = null,
+)
+
+class PointerCoordinates(
+    val xCoordinates: IntArray,
+    val yCoordinates: IntArray,
+    val times: IntArray,
+    val pointerIds: IntArray,
 )
 
 enum class CandidateSource { LOCAL_DICTIONARY, LOCAL_LM, REMOTE }
@@ -132,7 +140,31 @@ the API key is never sent in cleartext.
 - The value stored in `lmModelsByLanguage` keeps the existing format `<lang>:<modelName>`, where
   `modelName` is `manifest.name` (not the storage key).
 - The sha256 check must pass before the payload gets its final name and before the package counts as
-  installed.### Asynchronous delivery of the remote candidates (T22)
+  installed.
+
+### The geometry of the gesture (owner decision of 18.12.2026: expand `SuggestRequest` now)
+
+`SuggestRequest` carries the optional field `pointerCoordinates`. The decision of the owner
+(18.12.2026) is the variant A of the open question of 17.12.2026: the contract is expanded, and
+the change is additive.
+
+- The field is null when the request has no gesture (a word that was typed) or when the caller does
+  not expose the pointers. Every existing call site keeps working: the parameter has a default.
+- The four arrays of `PointerCoordinates` have the same length; the n-th element of each of them
+  belongs to the same sample of a pointer. The times are in milliseconds. `PointerCoordinates.of`
+  cuts the arrays to their common length, so a broken gesture never reaches the native code.
+- The producer of the request fills the field with the real geometry. The integration layer
+  (T22) builds the request from the composed data of the product, which holds the real pointers.
+- The `composedDataProvider` seam of the local engines (`LocalDictionaryEngine`,
+  `LocalLmEngine`) keeps working: the field is an ADDITIONAL carrier of the geometry, not a
+  replacement of the seam.
+- Why it matters: the native spatial mixing of the local language model needs a non-empty
+  geometry. With an empty one the native `LanguageModel` returns NO candidate at all
+  (`org_futo_inputmethod_latin_xlm_LanguageModel.cpp`: the length of the coordinates is 0, the
+  mixes loop does not run, the empty-mixes branch fails and the call returns an empty result). The
+  local LM engine therefore takes the coordinates from the request when they are there.
+
+### Asynchronous delivery of the remote candidates (T22)
 
 The network engine is a `suspend` function, while `DictionaryFacilitatorImpl.getSuggestionResults` is
 synchronous. The decision: the network engine is consulted only when it is allowed (`ai_provider_enabled`
