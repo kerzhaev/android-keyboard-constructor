@@ -90,8 +90,15 @@ applied as working-tree edits only, are never committed and are never merged fro
 | `java/src/org/futo/inputmethod/latin/xlm/ModelPaths.kt` | `R.raw.ml4_q6_k` -> `R.raw.gemoji` | the `voiceinput-shared/src/main/ml` submodule is not fetched, so the base model resource does not exist |
 
 The exact upstream `futo-swipe-release.aar` (blob `5104d84dae8b6fc28185ff3553d3f2e16024cd6a`, 5409758 bytes)
-is being fetched from the pinned commit in the background; once it lands, the first stub can be dropped.
-Until then the fork compiles with the stubs, and the swipe decoder runs against the older native library.
+could not be fetched from this machine: `gitlab.futo.org` serves it at roughly 600 B/s, does not support
+range requests, and aborts every connection after about 15 KB. Retrying produced the same result, so the
+download was stopped.
+
+Consequence: this is a **local environment deviation, not a fork change**. The fork still pins the submodule
+at `87d9a2d`, so a build with normal network access gets the upstream library automatically and the first
+stub is unnecessary there. Locally the swipe decoder runs against the older community build, which lacks
+the scoring-path feature; nothing in the constructor project depends on it. Replacing the file is a single
+file copy once the artifact is reachable.
 
 ## Build status
 
