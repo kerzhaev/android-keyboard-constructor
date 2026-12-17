@@ -101,6 +101,34 @@ class FusionPolicyTest {
     }
 
     @Test
+    fun dropsEveryCandidateWhenTheMinScoreIsAboveTheBestScore() {
+        val candidates = listOf(
+            candidate("best", 100f, CandidateSource.LOCAL_DICTIONARY),
+            candidate("worse", 50f, CandidateSource.LOCAL_DICTIONARY),
+        )
+
+        // The best normalized score is 1.0, a threshold above it drops every candidate.
+        val result = SuggestionFusion.fuse(candidates, FusionPolicy(minScore = 1.5f), 10)
+
+        assertTrue(result.isEmpty())
+    }
+
+    @Test
+    fun keepsTheScoresOfASourceThatAlreadyReportsThemNormalized() {
+        val candidates = listOf(
+            candidate("best", 1.0f, CandidateSource.REMOTE),
+            candidate("second", 0.5f, CandidateSource.REMOTE),
+        )
+
+        // The maximum of the source is 1.0, so the normalization changes nothing.
+        val result = SuggestionFusion.fuse(candidates, FusionPolicy(), 10)
+
+        assertEquals(listOf("best", "second"), result.map { it.word })
+        assertEquals(1.0f, result[0].score, 0.0001f)
+        assertEquals(0.5f, result[1].score, 0.0001f)
+    }
+
+    @Test
     fun normalizesTheScoresOfEverySource() {
         val result = SuggestionFusion.fuse(
             listOf(
