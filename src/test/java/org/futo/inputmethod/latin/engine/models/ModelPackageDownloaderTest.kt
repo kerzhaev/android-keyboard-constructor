@@ -10,6 +10,8 @@
 package org.futo.inputmethod.latin.engine.models
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.futo.inputmethod.latin.engine.ModelPackageManifest
@@ -18,6 +20,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -26,6 +29,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
 import java.util.concurrent.CancellationException
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -45,6 +49,9 @@ class ModelPackageDownloaderTest {
         const val PAYLOAD_NAME = "ml4_q6_k-en.gguf"
         const val PART_NAME = "ml4_q6_k-en.gguf.part"
         const val MANIFEST_NAME = "manifest.json"
+
+        /** The temporary file of the payload, in the storage root. */
+        const val TEMP_NAME = "ml4_q6_k-en@3.part"
     }
 
     private val payload: ByteArray = ByteArray(4096) { ((it * 31) % 251).toByte() }
@@ -111,7 +118,7 @@ class ModelPackageDownloaderTest {
         assertEquals(ModelPackageDownloadResult.Reason.CHECKSUM_MISMATCH, failure.reason)
         val dir = downloader.packageDir(broken)
         assertFalse("the payload must not be installed", File(dir, PAYLOAD_NAME).exists())
-        assertFalse("the temporary file must be removed", File(dir, PART_NAME).exists())
+        assertFalse("the temporary file must be removed", File(root, TEMP_NAME).exists())
         assertFalse("no manifest may be written", File(dir, MANIFEST_NAME).exists())
         assertTrue("the registry must stay empty", downloader.installedPackages().isEmpty())
     }
@@ -128,7 +135,7 @@ class ModelPackageDownloaderTest {
             ModelPackageDownloadResult.Reason.TRANSPORT,
             (first as ModelPackageDownloadResult.Failed).reason,
         )
-        val part = File(downloader.packageDir(manifest()), PART_NAME)
+        val part = File(root, TEMP_NAME)
         assertTrue("the downloaded part must be kept", part.isFile)
         assertEquals(cut.toLong(), part.length())
         assertFalse(
@@ -157,7 +164,8 @@ class ModelPackageDownloaderTest {
         var finalWasThere = false
         val transport = FakeTransport(payload, onBodyEnd = {
             val dir = File(root, KEY)
-            partWasThere = File(dir, PART_NAME).isFile
+            // The payload is downloaded into the temporary file of the storage root.
+            partWasThere = File(root, TEMP_NAME).isFile
             finalWasThere = File(dir, PAYLOAD_NAME).exists()
         })
         val downloader = ModelPackageDownloader(root, transport)
@@ -277,7 +285,7 @@ class ModelPackageDownloaderTest {
     fun aServerWithoutRangeSupportMakesTheDownloadStartOver() = runBlocking {
         val cut = 1000
         ModelPackageDownloader(root, FakeTransport(payload, interruptAfter = cut)).download(manifest())
-        assertEquals(cut.toLong(), File(root, KEY + "/" + PART_NAME).length())
+        assertEquals(cut.toLong(), File(root, TEMP_NAME).length())
 
         val withoutRange = FakeTransport(payload, supportsRange = false)
         val downloader = ModelPackageDownloader(root, withoutRange)
@@ -433,6 +441,212 @@ class ModelPackageDownloaderTest {
         )
     }
 
+    // ------------------------------------------------ the fixes of the review (T16F)
+
+    @Test
+    fun twoConcurrentDownloadsOfTheSamePackageDownloadThePayloadOnlyOnce() = runBlocking {
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val messages = CopyOnWriteArrayList<String>()
+        val transport = FakeTransport(payload, gate = release, onOpen = { started.countDown() })
+        val downloader = ModelPackageDownloader(
+            root,
+            transport,
+            ModelPackageLogger { messages += it },
+        )
+
+        val first = async(Dispatchers.Default) { downloader.download(manifest()) }
+        assertTrue("the download must start", started.await(10, TimeUnit.SECONDS))
+        val second = async(Dispatchers.Default) { downloader.download(manifest()) }
+
+        // The second call must wait for the running download. The log tells when it
+        // does, so that the test does not depend on a sleep.
+        val deadline = System.currentTimeMillis() + 10_000L
+        while (
+            !messages.any { it.contains("waits for it") } &&
+            System.currentTimeMillis() < deadline
+        ) {
+            delay(20)
+        }
+        assertTrue(
+            "the second call must wait for the running download",
+            messages.any { it.contains("waits for it") },
+        )
+
+        release.countDown()
+        val firstResult = first.await()
+        val secondResult = second.await()
+
+        assertTrue("the first call must succeed", firstResult.isSuccess)
+        assertTrue("the second call must not report an error", secondResult.isSuccess)
+        assertEquals("the payload must be requested once", 1, transport.requests.size)
+        assertEquals("the package must be installed once", 1, downloader.installedPackages().size)
+        assertArrayEquals(
+            "the payload must be complete",
+            payload,
+            File(root, KEY + "/" + PAYLOAD_NAME).readBytes(),
+        )
+        val installed = secondResult.installedPackage
+        assertTrue("the second call must return the installed package", installed != null)
+        assertEquals(KEY, downloader.packageKey(installed!!.manifest))
+    }
+
+    @Test
+    fun aPartialAnswerWithoutAContentRangeMakesTheDownloadStartOver() = runBlocking {
+        val cut = 1000
+        ModelPackageDownloader(root, FakeTransport(payload, interruptAfter = cut)).download(manifest())
+        assertEquals(cut.toLong(), File(root, TEMP_NAME).length())
+
+        // The server answers with a partial response but does not say which range it
+        // sent: the range request was not honoured and the download starts over.
+        val transport = FakeTransport(payload, partialWithoutContentRange = true)
+        val downloader = ModelPackageDownloader(root, transport)
+
+        val result = downloader.download(manifest())
+
+        assertTrue("the download must succeed", result.isSuccess)
+        assertEquals("the range must be asked for", cut.toLong(), transport.requests[0].rangeStart!!)
+        assertNull("the download must start over", transport.requests[1].rangeStart)
+        assertEquals(
+            "the download must not claim to be a continuation",
+            0L,
+            (result as ModelPackageDownloadResult.Installed).resumedFrom,
+        )
+        assertArrayEquals(
+            "the payload must be complete",
+            payload,
+            File(root, KEY + "/" + PAYLOAD_NAME).readBytes(),
+        )
+    }
+
+    @Test
+    fun theTemporaryFileIsNotInsideThePackageDirectory() = runBlocking {
+        var filesInThePackageDir: List<String> = emptyList()
+        var tempInTheRoot = false
+        var tempInThePackageDir = false
+        val transport = FakeTransport(payload, onBodyEnd = {
+            val dir = File(root, KEY)
+            filesInThePackageDir = dir.listFiles()?.map { it.name } ?: emptyList<String>()
+            tempInTheRoot = File(root, TEMP_NAME).isFile
+            tempInThePackageDir = File(dir, PART_NAME).isFile
+        })
+        val downloader = ModelPackageDownloader(root, transport)
+
+        val result = downloader.download(manifest())
+
+        assertTrue(result.isSuccess)
+        assertEquals(
+            "the package directory must hold nothing while the payload is downloaded",
+            emptyList<String>(),
+            filesInThePackageDir,
+        )
+        assertTrue("the temporary file must live in the storage root", tempInTheRoot)
+        assertFalse(
+            "the temporary file must not live in the package directory",
+            tempInThePackageDir,
+        )
+        assertFalse(
+            "the temporary file must be gone after the install",
+            File(root, TEMP_NAME).exists(),
+        )
+    }
+
+    @Test
+    fun theTemporaryFileInTheStorageRootIsNotAPackage() = runBlocking {
+        val downloader = ModelPackageDownloader(root, FakeTransport(payload))
+        File(root, TEMP_NAME).writeBytes(ByteArray(16))
+
+        assertTrue(
+            "the temporary file must not be registered as a package",
+            downloader.installedPackages().isEmpty(),
+        )
+        assertNull(downloader.installedPackage(KEY))
+    }
+
+    @Test
+    fun theNameDotDotIsRejectedWithoutLeavingAnythingBehind() = runBlocking {
+        for (name in listOf("..", ".", "")) {
+            val transport = FakeTransport(payload)
+            val downloader = ModelPackageDownloader(root, transport)
+
+            val result = downloader.download(manifest(name = name))
+
+            assertFalse("the download of '" + name + "' must fail", result.isSuccess)
+            assertEquals(
+                "the download of '" + name + "' must fail cleanly",
+                ModelPackageDownloadResult.Reason.STORAGE,
+                (result as ModelPackageDownloadResult.Failed).reason,
+            )
+            assertEquals("the transport must not be called", 0, transport.requests.size)
+            assertEquals(
+                "the storage root must stay empty",
+                emptyList<String>(),
+                root.listFiles()?.map { it.name } ?: emptyList<String>(),
+            )
+            assertTrue(downloader.installedPackages().isEmpty())
+        }
+    }
+
+    @Test
+    fun aTransportThatDeliversNoBytesFailsTheDownload() = runBlocking {
+        val transport = ModelPackageTransport { EmptyResponse() }
+        val downloader = ModelPackageDownloader(root, transport)
+
+        val started = System.currentTimeMillis()
+        val result = downloader.download(manifest())
+        val elapsed = System.currentTimeMillis() - started
+
+        assertFalse("the download must fail", result.isSuccess)
+        assertEquals(
+            ModelPackageDownloadResult.Reason.TRANSPORT,
+            (result as ModelPackageDownloadResult.Failed).reason,
+        )
+        assertTrue("the download must not spin", elapsed < 10_000L)
+        assertTrue(downloader.installedPackages().isEmpty())
+    }
+
+    @Test
+    fun theManifestIsWrittenAfterThePayloadIsInPlace() = runBlocking {
+        var payloadWasThere = false
+        var manifestWasThere = false
+        val downloader = ModelPackageDownloader(
+            root,
+            FakeTransport(payload),
+            ModelPackageLogger { message ->
+                if (message.contains("the manifest follows")) {
+                    // The log is written between the two moves: the payload must be
+                    // in place and the manifest must not be there yet.
+                    payloadWasThere = File(root, KEY + "/" + PAYLOAD_NAME).isFile
+                    manifestWasThere = File(root, KEY + "/" + MANIFEST_NAME).exists()
+                }
+            },
+        )
+
+        val result = downloader.download(manifest())
+
+        assertTrue(result.isSuccess)
+        assertTrue("the payload must be in place before the manifest", payloadWasThere)
+        assertFalse(
+            "the manifest must not be there before the payload is in place",
+            manifestWasThere,
+        )
+        assertTrue("the manifest must be installed", File(root, KEY + "/" + MANIFEST_NAME).isFile)
+    }
+
+    @Test
+    fun aPackageDirectoryWithoutAManifestIsNotInstalled() = runBlocking {
+        // The state of a download that was interrupted between the two moves.
+        val dir = File(root, KEY)
+        dir.mkdirs()
+        File(dir, PAYLOAD_NAME).writeBytes(payload)
+        val downloader = ModelPackageDownloader(root, FakeTransport(payload))
+
+        assertTrue(
+            "a half installed package must not be registered",
+            downloader.installedPackages().isEmpty(),
+        )
+        assertNull(downloader.installedPackage(KEY))
+    }
     // --------------------------------------------------------------- fakes
 
     /**
@@ -445,13 +659,24 @@ class ModelPackageDownloaderTest {
         private val interruptAfter: Int? = null,
         private val statusCode: Int = 200,
         private val onBodyEnd: (() -> Unit)? = null,
+        private val onOpen: (() -> Unit)? = null,
+        private val partialWithoutContentRange: Boolean = false,
+        private val gate: CountDownLatch? = null,
     ) : ModelPackageTransport {
 
-        val requests = mutableListOf<ModelDownloadRequest>()
-        val statuses = mutableListOf<Int>()
+        val requests = CopyOnWriteArrayList<ModelDownloadRequest>()
+        val statuses = CopyOnWriteArrayList<Int>()
 
         override fun open(request: ModelDownloadRequest): ModelDownloadResponse {
             requests += request
+            onOpen?.invoke()
+            if (gate != null) {
+                try {
+                    gate.await(10, TimeUnit.SECONDS)
+                } catch (e: InterruptedException) {
+                    throw IOException("the test interrupted the transport")
+                }
+            }
             if (statusCode !in 200..299) {
                 statuses += statusCode
                 return FakeResponse(statusCode, ByteArray(0), null, null, null, null)
@@ -469,7 +694,7 @@ class ModelPackageDownloaderTest {
                 statusCode = code,
                 body = body,
                 totalLength = content.size.toLong(),
-                contentRangeStart = if (ranged) start.toLong() else null,
+                contentRangeStart = if (ranged && !partialWithoutContentRange) start.toLong() else null,
                 interruptAfter = interruptAfter,
                 onBodyEnd = onBodyEnd,
             )
@@ -518,6 +743,28 @@ class ModelPackageDownloaderTest {
                 position += count
                 return count
             }
+        }
+
+        override fun close() {}
+    }
+
+    /**
+     * A response whose body never delivers a byte: every read returns zero.
+     */
+    private class EmptyResponse : ModelDownloadResponse {
+
+        override val statusCode: Int = 200
+
+        override val contentLength: Long? = null
+
+        override val contentRangeStart: Long? = null
+
+        override val totalLength: Long? = null
+
+        override fun bodyStream(): InputStream = object : InputStream() {
+            override fun read(): Int = 0
+
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int = 0
         }
 
         override fun close() {}
