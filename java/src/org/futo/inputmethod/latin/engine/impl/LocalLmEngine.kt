@@ -18,6 +18,7 @@ import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo
 import org.futo.inputmethod.latin.common.ComposedData
 import org.futo.inputmethod.latin.common.InputPointers
 import org.futo.inputmethod.latin.engine.CandidateSource
+import org.futo.inputmethod.latin.engine.PointerCoordinates
 import org.futo.inputmethod.latin.engine.SuggestEngine
 import org.futo.inputmethod.latin.engine.SuggestRequest
 import org.futo.inputmethod.latin.engine.SuggestionCandidate
@@ -139,6 +140,11 @@ fun userDictionarySourceOf(observer: UserDictionaryObserver): UserDictionarySour
  * that arrives too late is dropped, because the model call is a blocking native call that the
  * cancellation of a coroutine cannot stop.
  *
+ * [SuggestRequest.pointerCoordinates] is used when the composed data of the seam carries no
+ * pointer sample at all: the geometry of the request is then handed to the model, so that the
+ * native spatial mixing of the model gets the gesture of the request. The composed data of the
+ * seam wins whenever it carries a gesture of its own.
+ *
  * @param source the model seam. It carries the locale of the model, so that the engine knows the
  * language it can answer in.
  * @param userDictionarySource the user dictionary seam. It is injected and not created by the
@@ -178,7 +184,7 @@ class LocalLmEngine(
             val personalDictionary = userDictionarySource.getWords(listOf(locale))
             val suggestions = withinDeadline(request.deadlineMs, startedAt) {
                 source.getSuggestions(
-                    composedData,
+                    composedDataWithGeometry(request, composedData),
                     request.ngramContext,
                     request.proximityInfoHandle,
                     autocorrectThresholdProvider(),
@@ -225,6 +231,51 @@ class LocalLmEngine(
         } catch (e: Exception) {
             logFailure("close", e)
         }
+    }
+
+    /**
+     * The composed data the model is called with.
+     *
+     * The composed data of the seam wins: it carries the real composed word and the gesture of
+     * the integration layer. It is replaced only when it carries no pointer sample at all and the
+     * request carries a geometry of its own: the native spatial mixing of the model needs a
+     * non-empty geometry and answers with no candidate at all when it gets an empty one.
+     *
+     * The typed word and the batch flag of the composed data of the seam are kept: the geometry
+     * of the request says where the pointer was, not what was typed.
+     */
+    private fun composedDataWithGeometry(
+        request: SuggestRequest,
+        composedData: ComposedData,
+    ): ComposedData {
+        val coordinates = request.pointerCoordinates ?: return composedData
+        if (coordinates.isEmpty) return composedData
+        // The composed data of the seam already carries a gesture: it wins, unchanged.
+        if (composedData.mInputPointers.getPointerSize() != 0) return composedData
+        return ComposedData(
+            pointersOf(coordinates),
+            composedData.mIsBatchMode,
+            composedData.mTypedWord,
+        )
+    }
+
+    /**
+     * The pointers of the geometry of a request, in the order of the samples.
+     *
+     * The n-th sample of the geometry becomes the n-th pointer: the x, the y, the pointer id and
+     * the time of the sample.
+     */
+    private fun pointersOf(coordinates: PointerCoordinates): InputPointers {
+        val pointers = InputPointers(0)
+        for (i in 0 until coordinates.size) {
+            pointers.addPointer(
+                coordinates.xCoordinates[i],
+                coordinates.yCoordinates[i],
+                coordinates.pointerIds[i],
+                coordinates.times[i],
+            )
+        }
+        return pointers
     }
 
     /**

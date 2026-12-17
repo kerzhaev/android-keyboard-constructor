@@ -16,13 +16,17 @@ import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo
 import org.futo.inputmethod.latin.common.ComposedData
 import org.futo.inputmethod.latin.common.InputPointers
 import org.futo.inputmethod.latin.engine.CandidateSource
+import org.futo.inputmethod.latin.engine.PointerCoordinates
 import org.futo.inputmethod.latin.engine.SuggestRequest
 import org.futo.inputmethod.latin.xlm.AutocorrectThresholdSetting
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Arrays
 import java.util.Locale
 
 class LocalLmEngineTest {
@@ -335,6 +339,110 @@ class LocalLmEngineTest {
     }
 
     @Test
+    fun handsTheGeometryOfTheRequestToTheModelWhenTheComposedDataHasNoGesture() = runBlocking {
+        val source = RecordingSource(arrayListOf(suggestion("hello", 120)))
+        val seamData = ComposedData(InputPointers(0), true, "gesture")
+        val engine = LocalLmEngine(
+            source = source,
+            userDictionarySource = RecordingUserDictionary(),
+            autocorrectThresholdProvider = { 4.0f },
+            bannedWordsProvider = { arrayOf() },
+            composedDataProvider = { seamData },
+        )
+        val request = request(
+            pointerCoordinates = PointerCoordinates.of(
+                intArrayOf(10, 20, 30),
+                intArrayOf(11, 21, 31),
+                intArrayOf(0, 7, 9),
+                intArrayOf(0, 1, 2),
+            )
+        )
+
+        engine.suggest(request)
+
+        val pointers = source.composedData!!.mInputPointers
+        assertEquals(3, pointers.getPointerSize())
+        assertArrayEquals(intArrayOf(10, 20, 30), samplesOf(pointers.getXCoordinates(), pointers))
+        assertArrayEquals(intArrayOf(11, 21, 31), samplesOf(pointers.getYCoordinates(), pointers))
+        assertArrayEquals(intArrayOf(0, 1, 2), samplesOf(pointers.getPointerIds(), pointers))
+        assertArrayEquals(intArrayOf(0, 7, 9), samplesOf(pointers.getTimes(), pointers))
+        // The typed word and the batch flag of the composed data of the seam are kept.
+        assertEquals("gesture", source.composedData!!.mTypedWord)
+        assertTrue(source.composedData!!.mIsBatchMode)
+        // A new composed data is built: the one of the seam has no gesture.
+        assertNotSame(seamData, source.composedData)
+    }
+
+    @Test
+    fun keepsTheComposedDataOfTheProviderWhenItAlreadyCarriesAGesture() = runBlocking {
+        val source = RecordingSource(arrayListOf(suggestion("hello", 120)))
+        val seamPointers = InputPointers(0)
+        seamPointers.addPointer(1, 2, 3, 4)
+        val seamData = ComposedData(seamPointers, true, "gesture")
+        val engine = LocalLmEngine(
+            source = source,
+            userDictionarySource = RecordingUserDictionary(),
+            autocorrectThresholdProvider = { 4.0f },
+            bannedWordsProvider = { arrayOf() },
+            composedDataProvider = { seamData },
+        )
+        val request = request(
+            pointerCoordinates = PointerCoordinates.of(
+                intArrayOf(10, 20),
+                intArrayOf(11, 21),
+                intArrayOf(0, 1),
+                intArrayOf(0, 0),
+            )
+        )
+
+        engine.suggest(request)
+
+        // The composed data of the seam wins, unchanged: no second geometry is built.
+        assertSame(seamData, source.composedData)
+        assertEquals(1, source.composedData!!.mInputPointers.getPointerSize())
+        assertArrayEquals(intArrayOf(1), samplesOf(source.composedData!!.mInputPointers.getXCoordinates(), source.composedData!!.mInputPointers))
+        assertArrayEquals(intArrayOf(2), samplesOf(source.composedData!!.mInputPointers.getYCoordinates(), source.composedData!!.mInputPointers))
+    }
+
+    @Test
+    fun handsTheComposedDataOfTheProviderUnchangedWhenTheRequestHasNoGeometry() = runBlocking {
+        val source = RecordingSource(arrayListOf(suggestion("hello", 120)))
+        val seamPointers = InputPointers(0)
+        seamPointers.addPointer(1, 2, 3, 4)
+        val seamData = ComposedData(seamPointers, true, "gesture")
+        val engine = LocalLmEngine(
+            source = source,
+            userDictionarySource = RecordingUserDictionary(),
+            autocorrectThresholdProvider = { 4.0f },
+            bannedWordsProvider = { arrayOf() },
+            composedDataProvider = { seamData },
+        )
+
+        engine.suggest(request())
+
+        assertSame(seamData, source.composedData)
+        assertEquals(1, source.composedData!!.mInputPointers.getPointerSize())
+    }
+
+    @Test
+    fun handsTheComposedDataOfTheProviderUnchangedWhenTheRequestHasAnEmptyGeometry() = runBlocking {
+        val source = RecordingSource(arrayListOf(suggestion("hello", 120)))
+        val seamData = ComposedData(InputPointers(0), true, "gesture")
+        val engine = LocalLmEngine(
+            source = source,
+            userDictionarySource = RecordingUserDictionary(),
+            autocorrectThresholdProvider = { 4.0f },
+            bannedWordsProvider = { arrayOf() },
+            composedDataProvider = { seamData },
+        )
+
+        engine.suggest(request(pointerCoordinates = PointerCoordinates.EMPTY))
+
+        assertSame(seamData, source.composedData)
+        assertEquals(0, source.composedData!!.mInputPointers.getPointerSize())
+    }
+
+    @Test
     fun yieldsNoCandidatesWhenTheComposedDataProviderYieldsNothing() = runBlocking {
         val source = RecordingSource(arrayListOf(suggestion("hello", 120)))
         val engine = LocalLmEngine(
@@ -396,6 +504,7 @@ class LocalLmEngineTest {
         text: String = "hel",
         cursorPosition: Int = 3,
         deadlineMs: Long = 1000L,
+        pointerCoordinates: PointerCoordinates? = null,
     ) = SuggestRequest(
         text = text,
         cursorPosition = cursorPosition,
@@ -404,7 +513,14 @@ class LocalLmEngineTest {
         proximityInfoHandle = proximityInfoHandle,
         limit = limit,
         deadlineMs = deadlineMs,
+        pointerCoordinates = pointerCoordinates,
     )
+
+    /**
+     * The samples of the pointers, without the spare capacity of the backing array.
+     */
+    private fun samplesOf(array: IntArray, pointers: InputPointers): IntArray =
+        Arrays.copyOf(array, pointers.getPointerSize())
 
     private fun suggestion(word: String, score: Int) =
         SuggestedWordInfo(word, "", score, SuggestedWordInfo.KIND_PREDICTION, null, 0, 0)
