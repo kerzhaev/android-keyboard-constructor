@@ -19,6 +19,7 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.futo.inputmethod.latin.engine.ProviderSettings
+import org.futo.inputmethod.latin.engine.ProviderType
 import org.futo.inputmethod.latin.uix.getSetting
 
 /**
@@ -35,6 +36,13 @@ data class ProviderConfig(
     val model: String,
     val maxContextTokens: Int,
     val timeoutMs: Int,
+    /**
+     * The id of the provider type, `off` by default.
+     *
+     * The engine refuses to work with any type it does not support, whatever the
+     * `enabled` flag says, so that no context ever leaves the device.
+     */
+    val type: String = ProviderType.OFF.id,
 )
 
 /**
@@ -60,11 +68,15 @@ class ContextProviderSettingsSource(private val context: Context) : ProviderSett
         model = context.getSetting(ProviderSettings.Model),
         maxContextTokens = context.getSetting(ProviderSettings.MaxContextTokens),
         timeoutMs = context.getSetting(ProviderSettings.TimeoutMs),
+        type = context.getSetting(ProviderSettings.Type),
     )
 }
 
 /**
  * One HTTP request sent to the provider.
+ *
+ * [timeoutMs] is the effective deadline of the request: the transport derives its connect
+ * and read timeouts from it.
  */
 data class ProviderHttpRequest(
     val url: String,
@@ -147,7 +159,7 @@ object ProviderJson {
     fun parseChatCompletionContent(body: String): String? {
         val root = try {
             json.parseToJsonElement(body) as? JsonObject
-        } catch (_: Throwable) {
+        } catch (_: Exception) {
             null
         } ?: return null
         val choices = root["choices"] as? JsonArray ?: return null

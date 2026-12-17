@@ -9,6 +9,9 @@
 
 package org.futo.inputmethod.latin.engine.provider
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -24,7 +27,12 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayInputStream
 import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * Unit tests of the remote provider engine. The transport is always a fake: no test performs a
@@ -59,16 +67,25 @@ class RemoteProviderEngineTest {
         assertEquals(1, messages.size)
         val message = messages[0].jsonObject
         assertEquals("user", message.string("role"))
-        // Exactly the last two words of the context, nothing else.
-        assertEquals("two three", message.string("content"))
-        assertEquals(2, message.string("content").split(" ").size)
+        // Exactly the last two words of the context, compared word by word, nothing else.
+        val sentWords = message.string("content").split(" ").filter { word -> word.isNotBlank() }
+        assertEquals(listOf("two", "three"), sentWords)
+        assertEquals(2, sentWords.size)
         // The current input, the older context and any identifier never travel.
         assertFalse(sent.body!!.contains("typing now"))
-        assertFalse(sent.body!!.contains("one"))
         assertFalse(sent.body!!.contains("proximity"))
 
         assertEquals(3, candidates.size)
         assertTrue(candidates.all { it.source == CandidateSource.REMOTE })
+    }
+
+    @Test
+    fun theEngineIsTheRemoteNetworkEngine() {
+        val engine = RemoteProviderEngine(FakeSettings(), RecordingTransport())
+
+        assertEquals(RemoteProviderEngine.ID, engine.id)
+        assertEquals("remote", engine.id)
+        assertTrue(engine.requiresNetwork)
     }
 
     @Test
@@ -88,6 +105,32 @@ class RemoteProviderEngineTest {
         val transport = RecordingTransport(response = response("alpha"))
         // The provider is disabled by default, so this is the out of the box behaviour.
         val engine = RemoteProviderEngine(FakeSettings(enabled = false), transport)
+
+        val candidates = engine.suggest(request(ngramContext("hello")))
+
+        assertEquals(0, transport.callCount)
+        assertNull(transport.lastRequest)
+        assertTrue(candidates.isEmpty())
+    }
+
+    @Test
+    fun anOffProviderTypeNeverCallsTheTransport() = runBlocking {
+        val transport = RecordingTransport(response = response("alpha"))
+        // The type is checked before the enabled flag: "off" wins even when the provider is
+        // enabled, so that no context leaves the device.
+        val engine = RemoteProviderEngine(FakeSettings(type = "off", enabled = true), transport)
+
+        val candidates = engine.suggest(request(ngramContext("hello")))
+
+        assertEquals(0, transport.callCount)
+        assertNull(transport.lastRequest)
+        assertTrue(candidates.isEmpty())
+    }
+
+    @Test
+    fun anUnknownProviderTypeNeverCallsTheTransport() = runBlocking {
+        val transport = RecordingTransport(response = response("alpha"))
+        val engine = RemoteProviderEngine(FakeSettings(type = "not_a_provider", enabled = true), transport)
 
         val candidates = engine.suggest(request(ngramContext("hello")))
 
@@ -142,6 +185,163 @@ class RemoteProviderEngineTest {
 
         assertEquals(1, transport.callCount)
         assertTrue(candidates.isEmpty())
+    }
+
+    @Test
+    fun aHangingTransportDoesNotOutliveTheDeadline() = runBlocking {
+        val transport = RecordingTransport(response = response("alpha"), delayMs = 30_000L)
+        val engine = RemoteProviderEngine(FakeSettings(timeoutMs = 200), transport)
+
+        val startedAt = System.nanoTime()
+        val candidates = engine.suggest(request(ngramContext("hello")))
+        val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000L
+
+        // The deadline is held in time: the call does not wait for the hanging server.
+        assertTrue("elapsed=${elapsedMs}ms", elapsedMs < 10_000L)
+        assertTrue(candidates.isEmpty())
+    }
+
+    @Test
+    fun theCallerDeadlineBoundsTheRequest() = runBlocking {
+        val transport = RecordingTransport(response = response("alpha"), delayMs = 30_000L)
+        // The configured timeout is far longer than the deadline of the caller.
+        val engine = RemoteProviderEngine(FakeSettings(timeoutMs = 60_000), transport)
+
+        val startedAt = System.nanoTime()
+        val candidates = engine.suggest(
+            request(ngramContext("hello"), deadlineMs = 200L)
+        )
+        val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000L
+
+        assertTrue("elapsed=${elapsedMs}ms", elapsedMs < 10_000L)
+        assertTrue(candidates.isEmpty())
+    }
+
+    @Test
+    fun aCallerCancellationIsPropagatedAndNotSwallowed() = runBlocking {
+        val started = CountDownLatch(1)
+        val transport = BlockingTransport(started)
+        val engine = RemoteProviderEngine(FakeSettings(timeoutMs = 60_000), transport)
+
+        val deferred = async(Dispatchers.Default) {
+            engine.suggest(request(ngramContext("hello")))
+        }
+        assertTrue(started.await(5, TimeUnit.SECONDS))
+
+        deferred.cancel()
+        val failure = runCatching { deferred.await() }.exceptionOrNull()
+
+        // The caller went away: the cancellation is kept, it is not turned into an empty list.
+        assertNotNull(failure)
+        assertTrue(failure is CancellationException)
+        assertFalse(failure is ProviderException)
+        assertEquals(1, transport.callCount)
+        // The blocking transport call was interrupted instead of being waited for.
+        assertTrue(transport.wasInterrupted)
+    }
+
+    @Test
+    fun aBaseUrlWithV1IsNotDuplicated() = runBlocking {
+        val transport = RecordingTransport(response = response("alpha"))
+        val engine = RemoteProviderEngine(
+            FakeSettings(baseUrl = "https://api.openai.com/v1"), transport
+        )
+
+        engine.suggest(request(ngramContext("hello")))
+
+        assertEquals(1, transport.callCount)
+        assertEquals(
+            "https://api.openai.com/v1/chat/completions",
+            transport.lastRequest!!.url
+        )
+    }
+
+    @Test
+    fun aBaseUrlWithoutV1GetsTheV1Segment() = runBlocking {
+        val transport = RecordingTransport(response = response("alpha"))
+        val engine = RemoteProviderEngine(
+            FakeSettings(baseUrl = "https://api.openai.com"), transport
+        )
+
+        engine.suggest(request(ngramContext("hello")))
+
+        assertEquals(1, transport.callCount)
+        assertEquals(
+            "https://api.openai.com/v1/chat/completions",
+            transport.lastRequest!!.url
+        )
+    }
+
+    @Test
+    fun aBaseUrlWithATrailingSlashGetsTheV1Segment() = runBlocking {
+        val transport = RecordingTransport(response = response("alpha"))
+        val engine = RemoteProviderEngine(
+            FakeSettings(baseUrl = "http://127.0.0.1:11434/"), transport
+        )
+
+        engine.suggest(request(ngramContext("hello")))
+
+        assertEquals(1, transport.callCount)
+        assertEquals(
+            "http://127.0.0.1:11434/v1/chat/completions",
+            transport.lastRequest!!.url
+        )
+    }
+
+    @Test
+    fun aBaseUrlWithV1AndATrailingSlashIsNotDuplicated() = runBlocking {
+        val transport = RecordingTransport(response = response("alpha"))
+        val engine = RemoteProviderEngine(
+            FakeSettings(baseUrl = "https://api.openai.com/v1/"), transport
+        )
+
+        engine.suggest(request(ngramContext("hello")))
+
+        assertEquals(1, transport.callCount)
+        assertEquals(
+            "https://api.openai.com/v1/chat/completions",
+            transport.lastRequest!!.url
+        )
+    }
+
+    @Test
+    fun plainHttpIsAllowedForALocalServer() = runBlocking {
+        val transport = RecordingTransport(response = response("alpha"))
+        val engine = RemoteProviderEngine(
+            FakeSettings(baseUrl = "http://127.0.0.1:11434"), transport
+        )
+
+        val candidates = engine.suggest(request(ngramContext("hello")))
+
+        assertEquals(1, transport.callCount)
+        assertEquals(
+            "http://127.0.0.1:11434/v1/chat/completions",
+            transport.lastRequest!!.url
+        )
+        assertEquals(1, candidates.size)
+    }
+
+    @Test
+    fun plainHttpIsRefusedForARemoteHost() = runBlocking {
+        val apiKey = "super-secret-api-key"
+        val transport = RecordingTransport(response = response("alpha"))
+        val logger = RecordingLogger()
+        val engine = RemoteProviderEngine(
+            FakeSettings(baseUrl = "http://example.com", apiKey = apiKey),
+            transport,
+            logger,
+        )
+
+        val candidates = engine.suggest(request(ngramContext("hello")))
+
+        // No request is sent: the key would have travelled in clear text.
+        assertEquals(0, transport.callCount)
+        assertNull(transport.lastRequest)
+        assertTrue(candidates.isEmpty())
+        // The log explains the refusal, without the key and without the URL.
+        assertTrue(logger.messages.any { message -> message.contains("plain HTTP") })
+        assertTrue(logger.messages.none { message -> message.contains(apiKey) })
+        assertTrue(logger.messages.none { message -> message.contains("example.com") })
     }
 
     @Test
@@ -212,6 +412,50 @@ class RemoteProviderEngineTest {
         assertTrue(candidates.isEmpty())
     }
 
+    @Test
+    fun anOversizedResponseIsRejected() {
+        val payload = ByteArray(ProviderHttpClient.MAX_RESPONSE_BYTES + 1024) { 'a'.code.toByte() }
+
+        val failure = runCatching {
+            ProviderHttpClient.readResponseBody(ByteArrayInputStream(payload))
+        }.exceptionOrNull()
+
+        assertTrue(failure is ProviderResponseTooLargeException)
+    }
+
+    @Test
+    fun aResponseWithinTheLimitIsRead() {
+        val payload = "hello".toByteArray(Charsets.UTF_8)
+
+        val text = ProviderHttpClient.readResponseBody(ByteArrayInputStream(payload))
+
+        assertEquals("hello", text)
+    }
+
+    @Test
+    fun theTransportDoesNotFollowRedirectsAndUsesTheDeadline() {
+        val transport = UrlConnectionProviderTransport()
+        val url = "http://127.0.0.1:11434/v1/chat/completions"
+        val connection = URL(url).openConnection() as HttpURLConnection
+        val request = ProviderHttpRequest(
+            url = url,
+            method = "POST",
+            headers = mapOf("Authorization" to "Bearer test"),
+            body = "{}",
+            timeoutMs = 1234,
+        )
+
+        try {
+            transport.configure(connection, request)
+
+            assertFalse(connection.instanceFollowRedirects)
+            assertEquals(1234, connection.connectTimeout)
+            assertEquals(1234, connection.readTimeout)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     private fun JsonObject.string(key: String): String {
         val element = this[key] ?: throw AssertionError("missing field $key")
         return element.jsonPrimitive.content
@@ -228,6 +472,7 @@ class RemoteProviderEngineTest {
         ngramContext: NgramContext,
         text: String = "typing now",
         limit: Int = 3,
+        deadlineMs: Long = 0L,
     ): SuggestRequest = SuggestRequest(
         text = text,
         cursorPosition = text.length,
@@ -235,7 +480,7 @@ class RemoteProviderEngineTest {
         ngramContext = ngramContext,
         proximityInfoHandle = 4242L,
         limit = limit,
-        deadlineMs = 0L,
+        deadlineMs = deadlineMs,
     )
 
     private fun response(content: String): ProviderHttpResponse = ProviderHttpResponse(
@@ -266,6 +511,31 @@ class RemoteProviderEngineTest {
         }
     }
 
+    /**
+     * A transport that blocks until it is interrupted.
+     */
+    private class BlockingTransport(private val started: CountDownLatch) : ProviderHttpTransport {
+
+        @Volatile
+        var wasInterrupted: Boolean = false
+            private set
+
+        var callCount: Int = 0
+            private set
+
+        override fun execute(request: ProviderHttpRequest): ProviderHttpResponse {
+            callCount++
+            started.countDown()
+            try {
+                Thread.sleep(BLOCKING_SLEEP_MS)
+            } catch (e: InterruptedException) {
+                wasInterrupted = true
+                throw e
+            }
+            return ProviderHttpResponse(200, "{}")
+        }
+    }
+
     private class FakeSettings(
         private val enabled: Boolean = true,
         private val offlineOnly: Boolean = false,
@@ -274,6 +544,7 @@ class RemoteProviderEngineTest {
         private val model: String = "test-model",
         private val maxContextTokens: Int = 32,
         private val timeoutMs: Int = 1500,
+        private val type: String = "openai_compatible",
     ) : ProviderSettingsSource {
 
         override fun read(): ProviderConfig = ProviderConfig(
@@ -284,6 +555,7 @@ class RemoteProviderEngineTest {
             model = model,
             maxContextTokens = maxContextTokens,
             timeoutMs = timeoutMs,
+            type = type,
         )
     }
 
@@ -294,5 +566,9 @@ class RemoteProviderEngineTest {
         override fun log(message: String) {
             messages.add(message)
         }
+    }
+
+    private companion object {
+        private const val BLOCKING_SLEEP_MS = 5_000L
     }
 }

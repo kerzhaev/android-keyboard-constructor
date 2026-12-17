@@ -9,7 +9,9 @@
 
 package org.futo.inputmethod.latin.engine.provider
 
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URI
 
@@ -25,6 +27,8 @@ fun interface ProviderHttpTransport {
      * Executes [request] and returns the response.
      *
      * @throws IOException when the request could not be delivered.
+     * @throws ProviderResponseTooLargeException when the answer is bigger than
+     * [ProviderHttpClient.MAX_RESPONSE_BYTES].
      */
     @Throws(IOException::class)
     fun execute(request: ProviderHttpRequest): ProviderHttpResponse
@@ -35,8 +39,40 @@ fun interface ProviderHttpTransport {
  */
 object ProviderHttpClient {
 
+    /**
+     * Maximum size of a provider answer that is read, in bytes.
+     *
+     * The answer of a suggestion request is a few hundred bytes, so one megabyte leaves a very
+     * large margin while keeping a broken or hostile server from exhausting the heap of the
+     * keyboard process.
+     */
+    const val MAX_RESPONSE_BYTES: Int = 1024 * 1024
+
     /** Transport used in production. */
     val defaultTransport: ProviderHttpTransport = UrlConnectionProviderTransport()
+
+    /**
+     * Reads at most [limitBytes] bytes of [input] and decodes them as UTF-8.
+     *
+     * @throws ProviderResponseTooLargeException when the answer is bigger than the limit.
+     */
+    fun readResponseBody(input: InputStream, limitBytes: Int = MAX_RESPONSE_BYTES): String {
+        val buffer = ByteArray(READ_BUFFER_BYTES)
+        val content = ByteArrayOutputStream()
+        var total = 0
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            if (total + read > limitBytes) {
+                throw ProviderResponseTooLargeException(limitBytes)
+            }
+            content.write(buffer, 0, read)
+            total += read
+        }
+        return String(content.toByteArray(), Charsets.UTF_8)
+    }
+
+    private const val READ_BUFFER_BYTES = 8 * 1024
 }
 
 /**
@@ -50,13 +86,7 @@ class UrlConnectionProviderTransport : ProviderHttpTransport {
     override fun execute(request: ProviderHttpRequest): ProviderHttpResponse {
         val connection = URI(request.url).toURL().openConnection() as HttpURLConnection
         try {
-            connection.requestMethod = request.method
-            connection.connectTimeout = request.timeoutMs
-            connection.readTimeout = request.timeoutMs
-            connection.useCaches = false
-            for ((name, value) in request.headers) {
-                connection.setRequestProperty(name, value)
-            }
+            configure(connection, request)
             val body = request.body
             if (body != null) {
                 connection.doOutput = true
@@ -70,10 +100,30 @@ class UrlConnectionProviderTransport : ProviderHttpTransport {
             } else {
                 connection.errorStream
             }
-            val text = stream?.use { input -> input.readBytes().toString(Charsets.UTF_8) } ?: ""
+            val text = stream?.use { input -> ProviderHttpClient.readResponseBody(input) } ?: ""
             return ProviderHttpResponse(statusCode, text)
         } finally {
             connection.disconnect()
+        }
+    }
+
+    /**
+     * Applies [request] to [connection].
+     *
+     * The redirects are not followed: the body carries the context words and the API key
+     * must never be forwarded to a host chosen by the provider.
+     *
+     * The connect and read timeouts come from the effective deadline of the request, so a
+     * slow server cannot hold the call longer than the deadline.
+     */
+    fun configure(connection: HttpURLConnection, request: ProviderHttpRequest) {
+        connection.requestMethod = request.method
+        connection.connectTimeout = request.timeoutMs
+        connection.readTimeout = request.timeoutMs
+        connection.useCaches = false
+        connection.instanceFollowRedirects = false
+        for ((name, value) in request.headers) {
+            connection.setRequestProperty(name, value)
         }
     }
 }
