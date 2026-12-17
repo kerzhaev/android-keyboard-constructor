@@ -632,3 +632,41 @@ the value from `manifest.name` and not from the storage key, the reload of the m
 whole rule of the endpoint implemented and covered by the tests, including the IPv6 loopback; the
 journal read under the same lock as it is written and the polling of the screen stopped when it leaves
 the composition - no leak; the screens exported and NOT registered in the navigation, as T23 requires.
+
+### T17G merged (299fd7e): one threshold key everywhere
+
+The last two readers of the upstream threshold key now read the frozen one. The LM engine of the
+constructor asks the policy source of the frozen settings for the threshold of the language of its
+model (the common value `policy_autocorrect_threshold` plus the per language overrides
+`policy_autocorrect_overrides`), and the slider of the advanced parameters writes
+`ProviderSettings.AutocorrectThreshold` instead of the upstream `AutocorrectThresholdSetting`.
+The declaration of the upstream key stays in `xlm/LanguageModelFacilitator.kt` - the contract says
+so - but NO product path reads it any more.
+
+220 tests, 0 failures in the worktree of the task (the Gradle test task hangs in this environment,
+so the suites were run directly with JUnitCore over the compiled classes: 220 tests, 0 failures,
+0 skipped, in 13 suites). The behavioural proof is `LocalLmEngineTest.theEngineReadsTheThresholdFromTheFrozenKeys`:
+the store of the test knows ONLY the frozen keys, so a read of the upstream key fails the test.
+
+**Known weakness of the proof, for the review RV6:** the two tests of
+`AdvancedParametersThresholdKeyTest` read the SOURCE of the upstream Compose page (it cannot be
+instantiated on a plain JVM without Robolectric). The behaviour of the engine is proven by
+behaviour; the wiring of the slider is proven by reading the file. The review has to judge whether
+that is acceptable and what else could be done.
+
+### Wave 5 and the review of the fixes
+
+| ID | Task | State |
+|---|---|---|
+| T21 | quality-loop | merged as `e1c170a` - the local counters and the screen of the statistics, 17 tests |
+| T17G | one threshold key | merged as `299fd7e` |
+| T13F | provider screen fix | in progress - the lost write, the api key in `toString()`, the warnings, the empty host, one place for the rule of the endpoint |
+| T18F | catalog screen fix | in progress - the lost activation, the progress that stays, the activation without an installed package, the production seams |
+| T20F | provider log fix | card and worktree ready, waits for the slot and for the merge of T13F (it reuses `ProviderEndpoint`) |
+| T23 | navigation | card ready (`tmp-dl/prompt-T23.md`), waits for the merge of T13F and T18F: the screens must not be registered before the lost write is closed |
+| RV6 | review of the merged fixes | started - the fixes T19F, T16F, T11F, T14F, T17F, T24F and T17G |
+
+The cards of the next tasks are written and ready: `tmp-dl/prompt-T23.md` (the navigation) and
+`tmp-dl/prompt-RV6.md` (the review of the merged fixes). The slot limit of four parallel agents is
+the reason the queue moves in this order: the fixes of the screens first, then the navigation that
+registers them, then the follow-up of the journal that reuses the endpoint rule.
