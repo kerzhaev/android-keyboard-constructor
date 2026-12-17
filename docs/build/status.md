@@ -15,7 +15,7 @@ Live status of the constructor project. Updated at every wave boundary by the or
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
 APK (54 975 773 bytes after wave 3) and compiles the native code for arm64-v8a, armeabi-v7a, x86 and
-x86_64. The unit tests of the whole repository run green: **149 tests, 0 failures** in 9 suites.
+x86_64. The unit tests of the whole repository run green: **160 tests, 0 failures** in 9 suites.
 
 The tracked sources are now **pristine**: the temporary stubs of `EmojiAction.kt` and
 `xlm/ModelPaths.kt` were replaced by local placeholder resources (`java/res/raw/emoji_i18n.bin` and
@@ -137,7 +137,9 @@ time the orchestrator owns a build file change (T22 or T27).
 |---|---|---|---|
 | T22 | integration-facilitator | `agent/T22` | in progress - the engines are registered and their candidates are merged into the strip; the local path must not change; the network engine is consulted only when it is allowed and only with a bounded wait |
 | T14, T16 | review | - | independent review running |
-| T17, T19 | review | - | independent review running |
+| T17, T19 | review | - | REJECT on both; the findings are in the section below, the fixes are T17F and T19F |
+| T19F | offline-guard fix | `agent/T19F` | merged into `constructor/main` as `d1f0683` - the refusal now happens in the transport layer, before the connection is opened |
+| T17F | policy fix | `agent/T17F` | in progress - the policy parameters must reach the native code with the current behaviour as the default |
 | T24 | review | - | independent review running; the rework `ca0ca87` (a live resolver, an installed package takes precedence over the built-in directory) is preserved on `agent/T24` and waits for the verdict |
 
 The Token Plan limit no longer blocks the subagents: the resumed tasks T14 and T17 produced real commits
