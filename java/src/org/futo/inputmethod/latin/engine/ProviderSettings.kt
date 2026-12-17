@@ -45,6 +45,13 @@ object ProviderSettings {
     /** Master switch: when true the app performs no network I/O at all. */
     val OfflineOnly = SettingsKey(booleanPreferencesKey("offline_only"), false)
 
+    /**
+     * Whether the journal of the provider writes the CONTENT of the requests and of the
+     * answers. It is off by default: the journal holds only the time, the provider, the model,
+     * the size of the request and the status.
+     */
+    val LogWriteContent = SettingsKey(booleanPreferencesKey("ai_provider_log_write_content"), false)
+
     /** Autocorrect confidence threshold; the current upstream default is 4.0. */
     val AutocorrectThreshold = SettingsKey(floatPreferencesKey("policy_autocorrect_threshold"), 4.0f)
 
