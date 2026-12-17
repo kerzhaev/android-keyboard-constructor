@@ -19,7 +19,9 @@ import org.futo.inputmethod.latin.engine.SuggestionCandidate
  * integers, the language model reports values in the hundreds of thousands, the remote
  * provider reports ranked values. The fusion therefore normalizes the candidates of every
  * source before it compares them: inside one source the scores are mapped to 0..1 and the
- * best candidate of that source gets 1. The order inside a source is preserved.
+ * best KEPT candidate of that source gets 1. The candidates with a blank word are dropped
+ * before the normalization, they must not lower the score of the candidates that stay. The
+ * order inside a source is preserved.
  *
  * The normalization is idempotent: a source that already reports 0..1 values has a maximum
  * of 1, so dividing by the maximum of the source changes nothing.
@@ -28,7 +30,8 @@ import org.futo.inputmethod.latin.engine.SuggestionCandidate
  * normalized scores of its contributors, weighted by [FusionPolicy.sourceWeights]. Every
  * contributor contributes at most 1.0, so the merged score can be greater than 1.0: the
  * merged score is a ranking signal, not a probability. The source of the result is the
- * source of the best contributor, ties are decided by the priority of the source: `REMOTE`
+ * source of the contributor with the greatest WEIGHTED contribution, so that the source
+ * and the merged score agree, ties are decided by the priority of the source: `REMOTE`
  * before `LOCAL_LM` before `LOCAL_DICTIONARY`.
  *
  * The class is a pure function: no Android dependency, no state, and the same input always
@@ -84,11 +87,14 @@ object SuggestionFusion {
 
         val scored = ArrayList<ScoredCandidate>()
         for ((source, list) in ordered) {
-            val normalized = normalize(list.map { it.score })
-            list.forEachIndexed { index, candidate ->
-                if (candidate.word.isNotBlank()) {
-                    scored.add(ScoredCandidate(candidate, normalized[index]))
-                }
+            // The candidates with a blank word are dropped BEFORE the normalization: they
+            // must not lower the score of the candidates that stay. The best KEPT candidate
+            // of the source gets the normalized score 1.
+            val kept = list.filter { it.word.isNotBlank() }
+            if (kept.isEmpty()) continue
+            val normalized = normalize(kept.map { it.score })
+            kept.forEachIndexed { index, candidate ->
+                scored.add(ScoredCandidate(candidate, normalized[index]))
             }
         }
 
@@ -115,17 +121,20 @@ object SuggestionFusion {
         contributors: List<ScoredCandidate>,
         policy: FusionPolicy,
     ): SuggestionCandidate {
+        // The source of the merged candidate is the source of the contributor with the
+        // greatest WEIGHTED contribution, so that the source and the merged score agree.
+        // At an equal contribution the priority of the source decides.
         val winner = contributors.maxWithOrNull { a, b ->
-            val byScore = a.normalizedScore.compareTo(b.normalizedScore)
-            if (byScore != 0) {
-                byScore
+            val byContribution = weightedScore(a, policy).compareTo(weightedScore(b, policy))
+            if (byContribution != 0) {
+                byContribution
             } else {
                 priorityOf(b.candidate.source).compareTo(priorityOf(a.candidate.source))
             }
         }!!.candidate
 
         val mergedScore = contributors.sumOf {
-            (policy.weightOf(it.candidate.source) * it.normalizedScore).toDouble()
+            weightedScore(it, policy).toDouble()
         }.toFloat()
 
         val confidence = contributors.maxOf { it.candidate.confidence }
@@ -159,6 +168,12 @@ object SuggestionFusion {
 
         return scores.map { 1f }
     }
+
+    /**
+     * The weighted contribution of a contributor to the merged score of its word.
+     */
+    private fun weightedScore(scored: ScoredCandidate, policy: FusionPolicy): Float =
+        policy.weightOf(scored.candidate.source) * scored.normalizedScore
 
     /** A candidate with its normalized score. */
     private class ScoredCandidate(

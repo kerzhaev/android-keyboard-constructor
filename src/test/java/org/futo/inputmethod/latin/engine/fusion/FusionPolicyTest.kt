@@ -243,4 +243,108 @@ class FusionPolicyTest {
         assertEquals(1, result.size)
         assertEquals("word", result[0].word)
     }
+
+    @Test
+    fun normalizesOverTheKeptCandidatesOnly() {
+        // The best candidate of the source has a blank word: it is dropped before the
+        // normalization and must not lower the score of the candidate that stays.
+        val result = SuggestionFusion.fuse(
+            listOf(
+                candidate("", 100f, CandidateSource.LOCAL_DICTIONARY),
+                candidate("word", 50f, CandidateSource.LOCAL_DICTIONARY),
+            ),
+            FusionPolicy(minScore = 0.6f),
+            10,
+        )
+
+        assertEquals(1, result.size)
+        assertEquals("word", result[0].word)
+        // The best KEPT candidate of the source gets the normalized score 1.
+        assertEquals(1f, result[0].score, 0.0001f)
+    }
+
+    @Test
+    fun picksTheSourceWithTheGreatestWeightedContribution() {
+        val candidates = listOf(
+            // The remote source has the greater normalized contribution ...
+            candidate("remote-best", 100f, CandidateSource.REMOTE),
+            candidate("word", 60f, CandidateSource.REMOTE),
+            // ... the language model the greater weighted one.
+            candidate("lm-best", 1000f, CandidateSource.LOCAL_LM),
+            candidate("word", 500f, CandidateSource.LOCAL_LM),
+        )
+
+        val policy = FusionPolicy(sourceWeights = mapOf(CandidateSource.LOCAL_LM to 2f))
+        val result = SuggestionFusion.fuse(candidates, policy, 10)
+
+        val merged = result.first { it.word == "word" }
+        // 0.6 of the remote source and 0.5 * 2 of the language model.
+        assertEquals(CandidateSource.LOCAL_LM, merged.source)
+        assertEquals(1.6f, merged.score, 0.0001f)
+
+        // With the default weights the contributions are the normalized scores, the greater
+        // of them wins: the behaviour does not change.
+        val withDefaultWeights = SuggestionFusion.fuse(candidates, FusionPolicy(), 10)
+        val mergedDefault = withDefaultWeights.first { it.word == "word" }
+        assertEquals(CandidateSource.REMOTE, mergedDefault.source)
+        assertEquals(1.1f, mergedDefault.score, 0.0001f)
+    }
+
+    @Test
+    fun keepsTheSourcePriorityAtAnEqualWeightedContribution() {
+        val candidates = listOf(
+            candidate("word", 100f, CandidateSource.LOCAL_DICTIONARY),
+            candidate("word", 100f, CandidateSource.LOCAL_LM),
+            candidate("word", 100f, CandidateSource.REMOTE),
+        )
+
+        // Every source contributes the same weighted score, the tie is decided by the
+        // priority of the source.
+        val policy = FusionPolicy(
+            sourceWeights = mapOf(
+                CandidateSource.LOCAL_DICTIONARY to 2f,
+                CandidateSource.LOCAL_LM to 2f,
+                CandidateSource.REMOTE to 2f,
+            ),
+        )
+
+        val result = SuggestionFusion.fuse(candidates, policy, 10)
+
+        assertEquals(1, result.size)
+        assertEquals(CandidateSource.REMOTE, result[0].source)
+        assertEquals(6f, result[0].score, 0.0001f)
+    }
+
+    @Test
+    fun keepsTheSourcePriorityAtAnEqualContributionWithTheDefaultWeights() {
+        val candidates = listOf(
+            candidate("word", 100f, CandidateSource.LOCAL_DICTIONARY),
+            candidate("word", 100f, CandidateSource.LOCAL_LM),
+            candidate("word", 100f, CandidateSource.REMOTE),
+        )
+
+        val result = SuggestionFusion.fuse(candidates, FusionPolicy(), 10)
+
+        assertEquals(1, result.size)
+        // The weighted contributions are equal, the priority of the source decides.
+        assertEquals(CandidateSource.REMOTE, result[0].source)
+        assertEquals(3f, result[0].score, 0.0001f)
+    }
+
+    @Test
+    fun theMergedScoreMayExceedOne() {
+        val result = SuggestionFusion.fuse(
+            listOf(
+                candidate("word", 100f, CandidateSource.LOCAL_DICTIONARY),
+                candidate("word", 500000f, CandidateSource.LOCAL_LM),
+            ),
+            FusionPolicy(),
+            10,
+        )
+
+        assertEquals(1, result.size)
+        // 1.0 + 1.0: the merged score is a ranking signal, it is not clamped to 1.0.
+        assertEquals(2f, result[0].score, 0.0001f)
+        assertTrue(result[0].score > 1f)
+    }
 }
