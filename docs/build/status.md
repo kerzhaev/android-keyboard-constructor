@@ -40,11 +40,14 @@ gives suggestions with it**. The critical path is `T15 -> T16 -> T24`.
 | 3 | T24, T22, T19 |
 | 4 | T13, T18, T20 |
 | 5 | T21, T23, T25 |
+| 6 | T28 (text-transform), T30 (asr-provider), T32 (tts-engine) |
+| 7 | T29 (transform-ui), T31 (asr-ui), T33 (tts-ui) |
 | 6 | T26, T27 (sequential) |
 ## Decisions
 
 | Date | Decision |
 |---|---|
 | 2026-12-17 | The bundled llama.cpp backend question is deferred. The task catalog stays BYOK-only, with no server workstream added. The question returns before T15/T16/T18, where the model catalog is designed; at that point a bundled backend is added as its own task stream. |
+| 2026-12-17 | Three capabilities are added to the plan as tasks T28-T33: LLM rewriting of the composed text (T28/T29), selectable ASR model for voice input, including a server mode (T30/T31), and speech synthesis with a selectable engine (T32/T33). They are scheduled in waves 6-7, after the priority scenario, so they do not delay it. |
 | 2026-12-17 | The model catalog hosting question is deferred as well. T15/T16/T18 are designed to support both a built-in package list and installation from a user-supplied URL, so no infrastructure is required from our side. |
 | 2026-12-17 | Keep the current name: repository `android-keyboard`, application id `org.futo.inputmethod.latin`, no public repository is created. The README modification notice and the NOTICE license split satisfy the FUTO Source First requirement to mark modified copies. |
