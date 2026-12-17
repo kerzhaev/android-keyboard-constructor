@@ -7,18 +7,22 @@ Live status of the constructor project. Updated at every wave boundary by the or
 | ID | Task | State |
 |---|---|---|
 | T00 | fork-scaffold (README modification notice, NOTICE license split, .gitignore) | done, committed in `ce76cf5` |
-| T01 | build-baseline (submodules, first green build, measured numbers) | **done** - `libs/` populated and verified by blob SHA; `assembleUnstableDebug` green in 8m 16s, APK 51 249 931 bytes (see `docs/build/baseline.md`) |
+| T01 | build-baseline (submodules, first green build, measured numbers) | **done** - `libs/` populated and verified by blob SHA; `assembleUnstableDebug` green, APK 51 462 859 bytes after wave 1 (see `docs/build/baseline.md`) |
 | T02 | worktree-harness (`tools/agent/**`) | done, committed in `ce76cf5` |
 | T03 | contracts-freeze (`latin/engine/**`, `docs/parallel/contracts.md`) | done, committed in `ce76cf5` |
 
 ## Compile status
 
-`:compileUnstableDebugKotlin` is green (BUILD SUCCESSFUL) with three temporary upstream stubs in the
-working tree: `SwipeDecoderDictionary.kt` (no `scoringPath`), `EmojiAction.kt` and `ModelPaths.kt` (raw
-resource placeholders). These three files are not committed and must not be merged from an agent branch.
-They are hidden from git with `update-index --skip-worktree` in the fork and in every worktree, so an
-accidental `git commit -a` cannot pick them up. **The flag must be cleared before T24**, which legitimately
-edits `xlm/ModelPaths.kt`.
+The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
+APK and compiles the native code for arm64-v8a, armeabi-v7a, x86 and x86_64. The unit tests of the
+whole repository run green.
+
+The tracked sources are now **pristine**: the temporary stubs of `EmojiAction.kt` and
+`xlm/ModelPaths.kt` were replaced by local placeholder resources (`java/res/raw/emoji_i18n.bin` and
+`java/res/raw/ml4_q6_k.bin`, untracked and excluded locally), so the upstream files are untouched and
+the tree stays clean. One local modification remains, `SwipeDecoderDictionary.kt`, because the
+community build of the swipe library has no `scoringPath`; it is hidden from git with
+`update-index --skip-worktree` and is never committed.
 
 The exact upstream swipe AAR is unreachable from this machine (`gitlab.futo.org` throttles to ~600 B/s and
 drops the connection after ~15 KB). The local `libs/` uses a community build of `futo-swipe-release.aar`
@@ -30,28 +34,51 @@ blob SHA. This is an environment deviation, not a fork change: the fork still pi
 
 | ID | Task | Branch | State |
 |---|---|---|---|
-| T10 | local-dict-engine | `agent/T10` | **merged** - `d6db549` + `8c07651` + `f7bc35d`, 19 unit tests, 0 failures. Review ACCEPT WITH NOTES, all findings fixed in `f7bc35d` |
-| T11 | local-lm-engine | `agent/T11` | **merged** - `394bde7` + `5646f4c`, 8 unit tests. Review ACCEPT WITH NOTES; follow-up pending on the two contract decisions (coordinates, score scale) |
-| T12 | provider-http | `agent/T12` | review ACCEPT WITH NOTES with 4 major findings; follow-up in progress |
+| T10 | local-dict-engine | `agent/T10` | **merged** - `d6db549` + `8c07651` + `f7bc35d`, 19 unit tests. Review ACCEPT WITH NOTES, every finding fixed |
+| T11 | local-lm-engine | `agent/T11` | **merged** - `394bde7` + `5646f4c` + `66673a1`, 22 unit tests. Review ACCEPT WITH NOTES, follow-up merged |
+| T12 | provider-http | `agent/T12` | **merged** - `ed0a3d5` + `87efad2`, 26 unit tests. The review found 4 major defects (the provider type "off" was ignored, the cancellation was swallowed, a base url with `/v1` broke, the deadline was not enforced) and the follow-up closed all of them |
 | T15 | package-manifest | `agent/T15` | **merged** - `22d9994`, 18 unit tests. Review ACCEPT WITH NOTES, no blockers |
 
-Merged into `constructor/main`: T15 (`0371d01`), T10 (`39bab5f`), T11 (`5458a12`).
+## Wave 2
+
+| ID | Task | Branch | State |
+|---|---|---|---|
+| T14 | fusion-policy | `agent/T14` | **merged** - `f30fa0a`, 12 unit tests. Merges the candidates of the engines, the score of every source is normalized against the maximum of that source before the merge |
+| T16 | package-downloader | `agent/T16` | **merged** - `0bfb2ab`, 17 unit tests. Atomic install, sha256 before the final name, resume with `Range`, registry of the installed packages |
+| T17 | policy-plumbing | `agent/T17` | **merged** - `f7c4a33`, 14 unit tests. The five policy options travel through the native option vector (indices 5..9), the native scales the language cost by the weight of the personal statistics and can switch the local language model off. The defaults keep the behaviour of the keyboard as it is |
+
+## Wave 3
+
+| ID | Task | Branch | State |
+|---|---|---|---|
+| T24 | integration-modelpaths | `agent/T24` | **merged** - `dc1af44`, 16 unit tests. The installed packages are linked to the `lmModelsByLanguage` setting, the format `<lang>:<modelName>` does not change |
+
+The priority scenario (**a model package installs and the keyboard gives suggestions with it**) is
+covered by the chain T15 -> T16 -> T24. What is still missing for it is the user interface that
+installs a package and activates it for a language (T18) and the wiring of the engines into the
+suggestion flow (T22).
 
 ### Known functional gap in the merged local LM engine
 
 The native language model returns **no candidates at all** for a non-empty typed word when the composed
-data carries no pointer coordinates: `org_futo_inputmethod_latin_xlm_LanguageModel.cpp` builds its spatial
-mixes from the coordinate arrays, and with an empty buffer it falls through to
+data carries no pointer coordinates: `org_futo_inputmethod_latin_xlm_LanguageModel.cpp` builds its
+spatial mixes from the coordinate arrays, and with an empty buffer it falls through to
 `mixes.empty() && !partialWordString.empty()` and returns empty. `SuggestRequest` does not carry
-coordinates, so this is a contract-level gap, not an engine bug.
+coordinates.
 
-Two owner decisions are needed before T14 and T22 (details in `04-parallel-work-plan.md` §3.1):
+Both local engines therefore have a `composedDataProvider: (SuggestRequest) -> ComposedData?` seam:
+the integration layer T22 can inject the real `wordComposer.getComposedDataSnapshot()` with the
+coordinates and the gestures **without** a change of the frozen contract. Whether the contract is
+extended with the coordinates anyway is still the open decision of the owner.
 
-1. how coordinates reach the engines - extend the frozen `SuggestRequest`, or inject a `ComposedData`
-   provider from the integration layer (T22), or defer to wave 3;
-2. the score scale - normalize every engine to 0..1 at its boundary, or normalize inside the fusion layer
-   (T14). The local LM scores around 1e5-6e5 while dictionary candidates are around 1e2, so without a
-   decision the LM wins every merge.
+## Blocker: the token plan of the account
+
+The parallel agents stopped working: the subagent sessions answer with **"The Token Plan usage limit
+has been reached" (2067)**. That is the ceiling of the package, not a rate limit, it does not pass with
+a retry. The work of the wave was therefore finished by the orchestrator in the same worktrees and with
+the same rules (one branch per task, one commit per task, no commit of the local stubs). The reviews of
+the tasks that were written by the orchestrator are still missing and have to be run once the plan
+allows the subagents to work again.
 
 ## Priority scenario
 
@@ -61,7 +88,8 @@ gives suggestions with it**. The critical path is `T15 -> T16 -> T24`.
 | ID | Task | Branch | State |
 |---|---|---|---|
 | T15 | package-manifest | `agent/T15` | merged |
-| T16 | package-downloader | `agent/T16` | running |
+| T16 | package-downloader | `agent/T16` | merged |
+| T24 | integration-modelpaths | `agent/T24` | merged |
 
 ## Wave order (revised)
 
@@ -88,6 +116,8 @@ gives suggestions with it**. The critical path is `T15 -> T16 -> T24`.
 | 2026-12-18 | The provider base URL may be given with or without the `/v1` segment; the engine appends `/v1/chat/completions` only when the base does not already end with `/v1`. Both spellings are accepted, no contract change needed. |
 | 2026-12-18 | Plain `http://` is accepted only for loopback hosts (`localhost`, `127.0.0.1`, `::1`), which covers a local Ollama or llama.cpp server. For any other host the request is refused and the API key is never sent in cleartext. |
 | 2026-12-18 | A package is identified by `manifest.name + "@" + manifest.version`. The sha256 check must pass before the package is marked installed and before the file gets its final name. |
+| 2026-12-18 | The score of the candidates is compared in the fusion layer, not in the engines: the score of every source is normalized against the maximum of that source before the merge. The engines stay independent of each other. |
+| 2026-12-18 | The autocorrect threshold keeps the key of the frozen contract: the common value `policy_autocorrect_threshold` and the per language overrides `policy_autocorrect_overrides` as a JSON object. |
 
 ## Open build-hygiene item
 
