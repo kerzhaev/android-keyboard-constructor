@@ -228,6 +228,41 @@ class EngineWiringTest {
     }
 
     @Test
+    fun aRemoteWordNeverPushesALocalWordOutOfTheStrip() {
+        // The strip of the keyboard holds 40 words: the local suggestions fill it.
+        val local = (1..40).map { index -> wordInfo("local" + index, 1000 - index) }
+        val remote = listOf(SuggestionCandidate("alpha", 2f, CandidateSource.REMOTE))
+
+        // The words that the network contributes are the ones that go away: the strip
+        // is full and a local word must never be pushed out of it.
+        val added = EngineWiring.mergeRemote(local, remote, 40)
+        assertTrue(added.isEmpty())
+
+        val merged = EngineWiring.merge(local, remote, 40)
+
+        // Every local word is still in the strip, and the word of the network is not.
+        assertEquals(40, merged.size)
+        assertTrue(merged.none { info -> info.mWord == "alpha" })
+        local.forEach { info ->
+            assertTrue(merged.any { candidate -> candidate.mWord == info.mWord })
+        }
+    }
+
+    @Test
+    fun aRemoteWordIsAddedWhenTheStripHasRoomForIt() {
+        val local = listOf(wordInfo("hello", 120), wordInfo("help", 90))
+
+        val added = EngineWiring.mergeRemote(
+            local,
+            listOf(SuggestionCandidate("alpha", 2f, CandidateSource.REMOTE)),
+            40,
+        )
+
+        // There is room in the strip: the word of the network is added.
+        assertEquals(listOf("alpha"), added.map { info -> info.mWord })
+    }
+
+    @Test
     fun aRemoteWordThatIsAlsoALocalWordAppearsOnce() {
         val local = listOf(wordInfo("hello", 120), wordInfo("help", 90))
 
