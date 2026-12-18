@@ -12,11 +12,9 @@ package org.futo.inputmethod.latin.uix.settings.pages.provider
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.futo.inputmethod.latin.engine.ProviderSettings
 import org.futo.inputmethod.latin.engine.ProviderType
@@ -364,7 +362,7 @@ class ProviderViewModelTest {
         val scope = CoroutineScope(dispatcher + Job())
 
         // The user typed a value: the write starts right away, in the handler.
-        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        scope.launchProviderWrite {
             viewModel.onApiKeyChanged("sk-written-before-the-screen-left")
         }
         // The screen leaves the composition in the same frame: its scope dies.
