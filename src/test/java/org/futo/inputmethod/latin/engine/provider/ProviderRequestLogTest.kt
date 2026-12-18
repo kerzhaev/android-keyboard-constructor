@@ -9,6 +9,8 @@
 
 package org.futo.inputmethod.latin.engine.provider
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.futo.inputmethod.latin.NgramContext
 import org.futo.inputmethod.latin.engine.SuggestRequest
@@ -21,6 +23,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * Unit tests of the journal of the requests to the provider.
@@ -93,14 +98,13 @@ class ProviderRequestLogTest {
 
     @Test
     fun theContentIsNotWrittenByDefault() {
-        // The option is off by default.
-        assertFalse(ProviderRequestLog.writeContent)
-
+        // The option is off by default: the journal writes no content.
         ProviderRequestLog.record(
             entry(1).copy(
                 requestContent = "the words that were sent",
                 responseContent = "the answer of the model",
-            )
+            ),
+            writeContent = false,
         )
 
         val entry = ProviderRequestLog.entries().single()
@@ -110,19 +114,37 @@ class ProviderRequestLogTest {
 
     @Test
     fun theContentIsWrittenWhenTheOptionIsOn() {
-        ProviderRequestLog.writeContent = true
-
         ProviderRequestLog.record(
             entry(1).copy(
                 requestContent = "the words that were sent",
                 responseContent = "the answer of the model",
-            )
+            ),
+            writeContent = true,
         )
 
         val entry = ProviderRequestLog.entries().single()
         assertEquals("the words that were sent", entry.requestContent)
         assertEquals("the answer of the model", entry.responseContent)
     }
+
+    @Test
+    fun theContentIsCutToTheAcceptedLength() {
+        // The content of an entry is never longer than the accepted length.
+        val long = "x".repeat(ProviderRequestLog.MAX_CONTENT_CHARS + 500)
+
+        ProviderRequestLog.record(
+            entry(1).copy(requestContent = long, responseContent = long),
+            writeContent = true,
+        )
+
+        val entry = ProviderRequestLog.entries().single()
+        assertNotNull(entry.requestContent)
+        assertEquals(ProviderRequestLog.MAX_CONTENT_CHARS, entry.requestContent!!.length)
+        assertNotNull(entry.responseContent)
+        assertEquals(ProviderRequestLog.MAX_CONTENT_CHARS, entry.responseContent!!.length)
+    }
+
+    // ------------------------------------------------ the redaction
 
     @Test
     fun theRedactionRemovesTheSecretAndTheBearerTokens() {
@@ -134,6 +156,37 @@ class ProviderRequestLogTest {
         assertFalse(redacted!!.contains(secret))
         assertFalse(redacted.contains("another-token"))
         assertTrue(redacted.contains(ProviderRequestLog.REDACTED))
+    }
+
+    @Test
+    fun theRedactionRemovesTheBearerTokenWithAColon() {
+        // A server may echo the header it received in either spelling.
+        val secret = ""
+
+        val redacted = ProviderRequestLog.redact("bearer: sk-secret-0123456789", secret)
+
+        assertNotNull(redacted)
+        assertFalse(redacted!!.contains("sk-secret-0123456789"))
+        assertTrue(redacted.contains(ProviderRequestLog.REDACTED))
+    }
+
+    @Test
+    fun theRedactionKeepsTheOrdinaryTexts() {
+        // An ordinary text that mentions a bearer is not a secret and is kept as it is.
+        val secret = "sk-secret-0123456789"
+
+        val redacted = ProviderRequestLog.redact("bearer of bad news", secret)
+
+        assertEquals("bearer of bad news", redacted)
+    }
+
+    @Test
+    fun theRedactionKeepsTheOrdinaryTextWithAColon() {
+        val secret = "sk-secret-0123456789"
+
+        val redacted = ProviderRequestLog.redact("bearer: of bad news", secret)
+
+        assertEquals("bearer: of bad news", redacted)
     }
 
     // ------------------------------------------------ the engine writes the entries
@@ -213,6 +266,61 @@ class ProviderRequestLogTest {
     }
 
     @Test
+    fun anIncompleteConfigurationLeavesAnEntryWithTheReasonConfig() = runBlocking {
+        val transport = RecordingTransport(response = response("alpha"))
+        val engine = RemoteProviderEngine(
+            FakeSettings(model = ""), transport, RecordingLogger()
+        )
+
+        engine.suggest(request(ngramContext("hello")))
+
+        val entry = ProviderRequestLog.entries().single()
+        assertEquals(ProviderRequestLog.REASON_CONFIG, entry.reason)
+        assertEquals(0, transport.callCount)
+    }
+
+    @Test
+    fun aRefusedEndpointLeavesAnEntryWithTheReasonConfig() = runBlocking {
+        // The endpoint has no scheme: the configuration is refused, not a plain error.
+        val transport = RecordingTransport(response = response("alpha"))
+        val engine = RemoteProviderEngine(
+            FakeSettings(baseUrl = "api.openai.com"), transport, RecordingLogger()
+        )
+
+        engine.suggest(request(ngramContext("hello")))
+
+        val entry = ProviderRequestLog.entries().single()
+        assertEquals(ProviderRequestLog.REASON_CONFIG, entry.reason)
+        assertEquals(0, transport.callCount)
+    }
+
+    @Test
+    fun aPlainHttpToARemoteHostLeavesAnEntryWithTheReasonInsecure() = runBlocking {
+        val transport = RecordingTransport(response = response("alpha"))
+        val engine = RemoteProviderEngine(
+            FakeSettings(baseUrl = "http://example.com"), transport, RecordingLogger()
+        )
+
+        engine.suggest(request(ngramContext("hello")))
+
+        val entry = ProviderRequestLog.entries().single()
+        assertEquals(ProviderRequestLog.REASON_INSECURE, entry.reason)
+        assertEquals(0, transport.callCount)
+    }
+
+    @Test
+    fun anEmptyContextLeavesAnEntryWithTheReasonNoContext() = runBlocking {
+        val transport = RecordingTransport(response = response("alpha"))
+        val engine = RemoteProviderEngine(FakeSettings(), transport, RecordingLogger())
+
+        engine.suggest(request(NgramContext.getEmptyPrevWordsContext(4)))
+
+        val entry = ProviderRequestLog.entries().single()
+        assertEquals(ProviderRequestLog.REASON_NO_CONTEXT, entry.reason)
+        assertEquals(0, transport.callCount)
+    }
+
+    @Test
     fun anHttpErrorLeavesAnEntryWithTheStatusCode() = runBlocking {
         val transport = RecordingTransport(
             response = ProviderHttpResponse(401, """{"error":{"message":"nope"}}""")
@@ -241,6 +349,28 @@ class ProviderRequestLogTest {
     }
 
     @Test
+    fun aCancelledRequestLeavesAnEntryWithItsReason() = runBlocking {
+        val started = CountDownLatch(1)
+        val transport = BlockingTransport(started)
+        val engine = RemoteProviderEngine(FakeSettings(timeoutMs = 60_000), transport, RecordingLogger())
+
+        val deferred = async(Dispatchers.Default) {
+            engine.suggest(request(ngramContext("hello")))
+        }
+        assertTrue(started.await(5, TimeUnit.SECONDS))
+
+        deferred.cancel()
+        val failure = runCatching { deferred.await() }.exceptionOrNull()
+
+        // The caller went away: the cancellation is kept, it is not turned into an empty list.
+        assertNotNull(failure)
+        val entry = ProviderRequestLog.entries().single()
+        assertEquals(ProviderRequestLog.REASON_CANCELLED, entry.reason)
+    }
+
+    // ------------------------------------------------ the option of the content
+
+    @Test
     fun theContentIsNotWrittenByDefaultInTheEngine() = runBlocking {
         val transport = RecordingTransport(response = response("alpha"))
         val engine = RemoteProviderEngine(FakeSettings(), transport, RecordingLogger())
@@ -254,9 +384,10 @@ class ProviderRequestLogTest {
 
     @Test
     fun theContentIsWrittenWhenTheOptionIsOnInTheEngine() = runBlocking {
-        ProviderRequestLog.writeContent = true
         val transport = RecordingTransport(response = response("alpha"))
-        val engine = RemoteProviderEngine(FakeSettings(), transport, RecordingLogger())
+        val engine = RemoteProviderEngine(
+            FakeSettings(logWriteContent = true), transport, RecordingLogger()
+        )
 
         engine.suggest(request(ngramContext("hello")))
 
@@ -266,9 +397,34 @@ class ProviderRequestLogTest {
     }
 
     @Test
+    fun theValueOfTheConfigurationReachesTheJournal() = runBlocking {
+        // The value of the settings decides, not the memory of the process.
+        ProviderRequestLog.writeContent = true
+        val transport = RecordingTransport(response = response("alpha"))
+        val engine = RemoteProviderEngine(
+            FakeSettings(logWriteContent = false), transport, RecordingLogger()
+        )
+
+        engine.suggest(request(ngramContext("hello")))
+
+        // The option of the settings is off: no content is written.
+        assertNull(ProviderRequestLog.entries().single().requestContent)
+
+        ProviderRequestLog.erase()
+        ProviderRequestLog.writeContent = false
+        val writing = RemoteProviderEngine(
+            FakeSettings(logWriteContent = true), transport, RecordingLogger()
+        )
+
+        writing.suggest(request(ngramContext("hello")))
+
+        // The option of the settings is on: the content is written.
+        assertEquals("hello", ProviderRequestLog.entries().single().requestContent)
+    }
+
+    @Test
     fun theApiKeyNeverReachesTheJournal() = runBlocking {
         val apiKey = "sk-secret-0123456789"
-        ProviderRequestLog.writeContent = true
         // The server echoes the key back, and the key is also one of the words of the request.
         val transport = RecordingTransport(
             response = ProviderHttpResponse(
@@ -277,7 +433,7 @@ class ProviderRequestLogTest {
             )
         )
         val engine = RemoteProviderEngine(
-            FakeSettings(apiKey = apiKey), transport, RecordingLogger()
+            FakeSettings(apiKey = apiKey, logWriteContent = true), transport, RecordingLogger()
         )
 
         engine.suggest(request(ngramContext("hello", apiKey)))
@@ -305,6 +461,37 @@ class ProviderRequestLogTest {
         engine.suggest(request(ngramContext("hello", apiKey)))
 
         assertTrue(ProviderRequestLog.entries().none { it -> it.toString().contains(apiKey) })
+    }
+
+    @Test
+    fun theApiKeyNeverReachesTheLog() = runBlocking {
+        val apiKey = "sk-secret-0123456789"
+        val logger = RecordingLogger()
+        // A refusal, a failure and the offline mode: every mode that writes a message.
+        val refused = RemoteProviderEngine(
+            FakeSettings(baseUrl = "http://example.com", apiKey = apiKey),
+            RecordingTransport(),
+            logger,
+        )
+        refused.suggest(request(ngramContext("hello")))
+        val failed = RemoteProviderEngine(
+            FakeSettings(apiKey = apiKey),
+            RecordingTransport(failure = IOException("network down")),
+            logger,
+        )
+        failed.suggest(request(ngramContext("hello")))
+        val offline = RemoteProviderEngine(
+            FakeSettings(offlineOnly = true, apiKey = apiKey), RecordingTransport(), logger
+        )
+        offline.suggest(request(ngramContext("hello")))
+
+        // The logger is a real collaborator: the messages of the engine are there.
+        assertTrue(logger.messages.isNotEmpty())
+        assertTrue(logger.messages.any { message -> message.contains("plain HTTP") })
+        assertTrue(logger.messages.any { message -> message.contains("offline") })
+        assertTrue(logger.messages.any { message -> message.contains("failed") })
+        // No message of the engine carries the key.
+        assertTrue(logger.messages.none { message -> message.contains(apiKey) })
     }
 
     // ------------------------------------------------ the helpers
@@ -363,6 +550,7 @@ class ProviderRequestLogTest {
     private class RecordingTransport(
         private val response: ProviderHttpResponse = ProviderHttpResponse(200, "{}"),
         private val delayMs: Long = 0L,
+        private val failure: Throwable? = null,
     ) : ProviderHttpTransport {
 
         var callCount: Int = 0
@@ -373,7 +561,24 @@ class ProviderRequestLogTest {
             if (delayMs > 0L) {
                 Thread.sleep(delayMs)
             }
+            failure?.let { throw it }
             return response
+        }
+    }
+
+    /**
+     * A transport that blocks until it is interrupted.
+     */
+    private class BlockingTransport(private val started: CountDownLatch) : ProviderHttpTransport {
+
+        var callCount: Int = 0
+            private set
+
+        override fun execute(request: ProviderHttpRequest): ProviderHttpResponse {
+            callCount++
+            started.countDown()
+            Thread.sleep(BLOCKING_SLEEP_MS)
+            return ProviderHttpResponse(200, "{}")
         }
     }
 
@@ -386,6 +591,7 @@ class ProviderRequestLogTest {
         private val maxContextTokens: Int = 32,
         private val timeoutMs: Int = 1500,
         private val type: String = "openai_compatible",
+        private val logWriteContent: Boolean = false,
     ) : ProviderSettingsSource {
 
         override fun read(): ProviderConfig = ProviderConfig(
@@ -397,6 +603,7 @@ class ProviderRequestLogTest {
             maxContextTokens = maxContextTokens,
             timeoutMs = timeoutMs,
             type = type,
+            logWriteContent = logWriteContent,
         )
     }
 
@@ -407,5 +614,9 @@ class ProviderRequestLogTest {
         override fun log(message: String) {
             messages.add(message)
         }
+    }
+
+    private companion object {
+        private const val BLOCKING_SLEEP_MS = 5_000L
     }
 }
