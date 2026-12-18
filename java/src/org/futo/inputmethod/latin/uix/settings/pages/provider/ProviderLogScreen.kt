@@ -17,11 +17,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
@@ -52,14 +55,28 @@ import java.util.Locale
  * journal is empty again when the application is restarted. It is erased by the button of the
  * screen.
  *
+ * The switch of the content reads and writes the setting `ai_provider_log_write_content`
+ * through the backend of the settings: the state that the screen shows is the one of the
+ * setting and the value that the user chose is the one that the engine reads.
+ *
  * The screen is exported but it is not registered in the navigation yet: the navigation of the
  * provider settings is the work of another task.
  */
 @Composable
 fun ProviderLogScreen(navController: NavHostController = rememberNavController()) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val backend = remember { ContextProviderSettingsBackend(context) }
+    val viewModel = remember(backend, scope) { ProviderLogViewModel(backend, scope) }
+    val state by viewModel.state.collectAsState()
     var entries by remember { mutableStateOf(ProviderRequestLog.entries().reversed()) }
-    var writeContent by remember { mutableStateOf(ProviderRequestLog.writeContent) }
     val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
+
+    // The state of the switch is the one of the setting: it is read when the screen
+    // opens, it is never a variable of the process.
+    LaunchedEffect(Unit) {
+        viewModel.load()
+    }
 
     // The journal is filled by the engine, in another thread: the screen refreshes it.
     LaunchedEffect(Unit) {
@@ -77,11 +94,10 @@ fun ProviderLogScreen(navController: NavHostController = rememberNavController()
         SettingToggleRaw(
             title = "Write the content of the requests and of the answers",
             subtitle = "Off by default. The content is the text of the last words that were sent.",
-            enabled = writeContent,
-            setValue = { value ->
-                writeContent = value
-                ProviderRequestLog.writeContent = value
-            },
+            enabled = state.writeContent,
+            // The switch writes the setting of the application: the engine reads it with
+            // the settings of the request and it decides what the journal writes.
+            setValue = { value -> viewModel.onWriteContentChanged(value) },
         )
 
         ScreenTitle("Entries")
