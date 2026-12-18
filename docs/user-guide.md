@@ -24,11 +24,12 @@ The constructor project adds three screens and one catalog screen:
 | The statistics of the quality of the suggestions | `QualityScreen` in `java/src/org/futo/inputmethod/latin/uix/settings/pages/quality/QualityScreen.kt` |
 | The catalog of the model packages | `CatalogScreen` in `java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogList.kt` |
 
-**In this build they are not reachable from the settings.** The navigation of the settings does
-not register them: the routes of `java/src/org/futo/inputmethod/latin/uix/settings/` cover the
-upstream screens only. Registering these four screens is the work of the task T23, which is not
-merged in this tree (the branch `agent/T23` has no commit of its own; it points at the same
-commit as `constructor/main`, `a626739`). The screens themselves are written and exported.
+**In this build they are reachable from the settings.** The group "Constructor"
+(`ConstructorMenu` in `java/src/org/futo/inputmethod/latin/uix/settings/pages/constructor/ConstructorMenu.kt`)
+is registered in the list `SettingsMenus` of `java/src/org/futo/inputmethod/latin/uix/settings/SettingsNavigator.kt`,
+so the four screens open from the settings (the group is in the search of the settings). The four
+routes are named in ONE place, `ConstructorRoutes`, and the menu and the graph of the navigator
+use the same constants. Every screen shows a title with the back arrow.
 
 Everything below describes the behaviour of the screens as they are written.
 
@@ -316,10 +317,9 @@ wiring, so that the reason of the refusal reaches the journal of the requests.
 These are the limits of this build. They are stated here so that nobody waits for a feature that
 is not there.
 
-1. **The screens of the constructor are not in the navigation.** The provider settings, the
-   journal of the requests, the statistics and the catalog of the model packages are written and
-   exported, but no entry of the settings opens them. The navigation is the task T23, which is not
-   merged in this tree.
+1. **The screens of the constructor are only in the search of the settings.** They are registered
+   in the navigation (the group "Constructor", the task T23), but the group is not yet a row of
+   the home screen of the settings: the user reaches the four screens through the search.
 2. **The built-in catalog of the packages is empty.** There is no asset `model-catalog.json` in
    the repository, so the source "Built in catalog" shows the empty list ("The catalog has no
    package yet.") and only the source "Your own url" works.

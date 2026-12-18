@@ -756,3 +756,42 @@ really catch the old defects.
 **Not verified by the review:** the native code was neither built nor executed (the NDK build is not part
 of the command); the behaviour on a device was not checked; the review covered `299fd7e`, not the later
 merges.
+### T23 merged (3de99b1): the four screens are in the navigation
+
+The four screens of the constructor are registered and reachable: the group "Constructor"
+(`ConstructorMenu`, a `UserSettingsMenu` with `registerNavPath = true`) is in the list `SettingsMenus`
+of `SettingsNavigator.kt`, and the four routes are named in ONE place, `ConstructorRoutes`
+(`constructor/provider`, `constructor/catalog`, `constructor/providerLog`, `constructor/quality`).
+The menu and the graph of the navigator use the same constants, and the graph is built from the list
+of the screens, so the registration cannot drift from the menu. The catalog screen got the title
+with the back arrow it did not have. Five new string keys were added at the end of
+`java/res/values/strings.xml` (no existing line was touched).
+
+**Where the user reaches them:** the home screen of the settings renders only `HomeScreenLite`, so
+the group is not a row of the home screen - the four screens open through the SEARCH of the
+settings. The group page itself has the back arrow of `UserSettingsMenu.render()`.
+
+323 tests, 0 failures in 21 suites on the merged tree (`e390c9c`).
+
+### T25 merged (7fa5696): the documentation of the constructor
+
+Three documents, 926 lines: `docs/architecture.md` (the layers, what each layer owns, where a new
+engine or a new provider is plugged in, the frozen contract, the points of extension),
+`docs/licensing.md` (the three groups of files, the SPDX header, the rule of the repository, the
+third-party parts and the state of `libs` in this checkout) and `docs/user-guide.md` (the four
+screens, what the user clicks and what happens, and what the user CANNOT do yet).
+
+The agent checked its own facts instead of trusting the notes: 50 paths with `Test-Path`, 192
+identifiers against the sources of 126 files, the list of the added files with the SPDX header
+(`git diff --diff-filter=A 0e47cda..constructor/main`: 59 files, 53 with the header, 6 without -
+3 working notes and 3 files of `tools/agent/`).
+
+**The guide was corrected after the merge:** it was written while T23 was not merged and it said that
+the four screens are not reachable from the settings. Now they are, through the search of the
+settings; the sentence was corrected in the merge.
+
+**What the guide states as a limit of this build (and the agent verified it by grep):** the counters
+of the quality (`recordAccepted|recordRejected|recordCorrected`) are called only from the tests,
+so the statistics screen shows zeros; `registerLocalLmEngine` and `registerRemoteEngine` have no
+call site in the product; the key `LogWriteContent` is declared but nobody reads it yet (that is
+T20F).
