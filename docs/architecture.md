@@ -25,6 +25,7 @@ The contracts that the layers depend on are frozen; see `docs/parallel/contracts
 | The fusion | `java/src/org/futo/inputmethod/latin/engine/fusion/` | The comparison of the scores of several sources and the merge of their candidates |
 | The policy | `java/src/org/futo/inputmethod/latin/engine/policy/` | The parameters of the correction and their passage into the native option vector |
 | The quality counters | `java/src/org/futo/inputmethod/latin/engine/quality/` | The counters of the decisions of the user about a suggestion |
+| The rewriting of a text | `java/src/org/futo/inputmethod/latin/engine/transform/` | The operation that rewrites a text the user hands over, apart from the suggestions |
 | The network guard | `java/src/org/futo/inputmethod/latin/network/` | The decision whether a request may leave the device, and the master switch of the process |
 | The wiring | `java/src/org/futo/inputmethod/latin/engine/EngineWiring.kt` and `java/src/org/futo/inputmethod/latin/DictionaryFacilitatorImpl.java` | The connection between the engines and the suggestion strip |
 
@@ -91,11 +92,37 @@ the external server.
   carries the API key, the request body or the response body.
 * `ProviderRequestLog.kt` - the journal of the requests: the value class
   `ProviderRequestLogEntry` and the object `ProviderRequestLog`. The journal is a ring buffer
-  in the memory of the process; `ProviderRequestLog.writeContent` decides whether the content of
-  the requests and of the answers is kept.
+  in the memory of the process; the setting `ai_provider_log_write_content` decides whether the
+  content of the requests and of the answers is kept: the engine reads it with the settings of the
+  request and hands it over to `ProviderRequestLog.record`. The copy of the setting in the process,
+  `ProviderRequestLog.writeContent`, decides nothing.
 
 The layer must not decide that a request is allowed: it asks the `NetworkPolicy` of the
 application. It must not write anything into the suggestion strip: it returns candidates.
+
+## The rewriting of a text
+
+The package `java/src/org/futo/inputmethod/latin/engine/transform/` owns the operation that rewrites
+a text the user hands over. It is a separate operation and not a suggestion: it never touches the
+suggestion strip and it never sees the context of the keyboard.
+
+* `TextTransformEngine.kt` - the interface `TextTransformEngine`: the id of the engine, whether it
+  needs the network and the call `transform`.
+* `TextTransformRequest.kt` - the value class `TextTransformRequest` and the enum `TransformKind`
+  (`FIX`, `REPHRASE`, `TRANSLATE`, `SHORTEN`, `EXPAND`, `CUSTOM`). The request carries the text of
+  the user, the kind of the operation and, when the kind needs them, the target language and the
+  instruction. There is no field for the context of the keyboard.
+* `TextTransformResult.kt` - the value class `TextTransformResult`: the original text, the text
+  after the operation, up to three alternatives, the id of the engine and the flag `changed`.
+* `RemoteTransformEngine.kt` - the class `RemoteTransformEngine`, the implementation over the
+  network. It reuses the transport, the JSON, the rule of the endpoint, the settings and the policy
+  of the provider: there is no second HTTP client and no second rule of the endpoint. The refusals
+  (the offline mode, a disabled provider, an unknown type of provider, a refused endpoint, a
+  custom rewriting without an instruction, a translation without a target language) happen before
+  the transport is called. An error, a timeout and an answer that cannot be read give the original
+  text back and no failure reaches the caller.
+
+Only the text of the user and the kind of the operation leave the device.
 
 ## The model packages
 
@@ -265,11 +292,15 @@ local dictionary with those values.
    source, merges the words that several sources propose and ranks the result. The words that the
    local suggestions do not have are taken from the fused list, at most `SuggestedWords.
    MAX_SUGGESTIONS` of them. The score of a new suggestion is the fused score, relative to the
-   greatest score of the local suggestions. The new suggestions are inserted into the order of the
-   strip where the ranking puts them; the local suggestions keep their order, their score, their
-   kind and their flags.
-7. **The result is returned.** The remote suggestions are added to `suggestionResults` and to
-   `suggestionResults.mRawSuggestions`.
+   greatest score of the local suggestions. The local suggestions keep their order, their score,
+   their kind and their flags: the merge never touches them.
+7. **The result is returned.** The product takes only the NEW words of the network
+   (`EngineWiring.mergeRemote`) and adds them to `suggestionResults` and to
+   `suggestionResults.mRawSuggestions`. The tree of the suggestions is sorted by the score and it
+   holds 40 words, so a new word takes the place that its score gives it. When the local
+   suggestions already fill the strip, the new words are dropped: a local word is never pushed out
+   of it. The function `EngineWiring.merge`, which would insert the new words into the order of
+   the strip, is not called by the product.
 
 The local candidates are never counted twice: the merge NEVER queries the local engines. The
 candidates of the local language model reach the merge through the local suggestions of the
