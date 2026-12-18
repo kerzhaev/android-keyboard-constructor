@@ -37,6 +37,7 @@ import java.security.MessageDigest
 import java.security.NoSuchAlgorithmException
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
 import kotlin.coroutines.CoroutineContext
 
 /**
@@ -252,6 +253,10 @@ sealed class ModelPackageDownloadResult {
  * matched the manifest, and the manifest is moved into the package directory last, so
  * that a directory without a manifest is never read as an installed package.
  *
+ * The files of a package key are written and removed under the lock of that key:
+ * a download and a deletion of the same package never work on the same files at the
+ * same time, therefore a deleted package leaves no leftover in the storage.
+ *
  * The class does not depend on the Android framework: the storage root is a plain
  * [File] and the network access goes through [ModelPackageTransport], so the whole
  * downloader can be tested on a plain JVM.
@@ -278,6 +283,22 @@ class ModelPackageDownloader(
      */
     private val runningDownloads =
         ConcurrentHashMap<String, CompletableDeferred<ModelPackageDownloadResult>>()
+
+    /**
+     * The lock of every package key that is in use.
+     *
+     * The lock of a key is held while the files of that key are written or removed.
+     * A download and a deletion of the same package therefore never touch the same
+     * files at the same time: a download that runs while the package is deleted
+     * waits for the deletion and cannot write its file back afterwards.
+     *
+     * The entries are removed when the last user of a key is gone, so that the map
+     * does not grow without bound.
+     */
+    private val packageLocks = HashMap<String, PackageLock>()
+
+    /** The monitor that guards [packageLocks]. */
+    private val packageLocksMonitor = Any()
 
     /** The root of the private package storage. */
     val root: File get() = storageRoot
@@ -426,19 +447,43 @@ class ModelPackageDownloader(
     fun installedPackage(key: String): ModelPackage? =
         installedPackages().firstOrNull { packageKey(it.manifest) == key }
 
-    /** Deletes the package with the given key. Returns true when something was removed. */
+    /**
+     * Deletes the package with the given key. Returns true when something was removed.
+     *
+     * The directory of the package and the temporary files of the key are removed:
+     * the temporary files live in the storage root, therefore they are removed even
+     * when the directory of the package is already gone. Every file is tried, so
+     * that a deleted package leaves no leftover in the storage.
+     *
+     * The lock of the key is held while the files are removed: a download of the
+     * same package that runs at the same time waits for the deletion and cannot
+     * write its file back afterwards.
+     *
+     * The call does not throw when the key does not exist: it returns false.
+     */
     fun deletePackage(key: String): Boolean {
         if (!isSafeDirectoryName(key)) {
             return false
         }
-        val dir = packageDir(key)
-        // The temporary files of the package live in the storage root: they are
-        // removed as well, so that a deleted package leaves no partial download
-        // behind.
-        val removed = (dir.isDirectory && dir.deleteRecursively()) ||
-            tempPayloadFile(key).delete() ||
-            tempManifestFile(key).delete()
-        return removed
+        val lock = takePackageLock(key)
+        try {
+            val dir = packageDir(key)
+            var removed = false
+            if (dir.isDirectory && dir.deleteRecursively()) {
+                removed = true
+            }
+            // The temporary files of the package live in the storage root: they
+            // are removed as well, whatever the state of the directory was.
+            if (tempPayloadFile(key).delete()) {
+                removed = true
+            }
+            if (tempManifestFile(key).delete()) {
+                removed = true
+            }
+            return removed
+        } finally {
+            releasePackageLock(key, lock)
+        }
     }
 
     /** Deletes the given package. Returns true when something was removed. */
@@ -465,6 +510,32 @@ class ModelPackageDownloader(
                 message = "the package key '" + key + "' cannot be used as a directory name",
             )
         }
+        // The lock of the key is held for the whole download: a deletion that
+        // runs at the same time waits for the download and removes its files
+        // afterwards, so that a download can never write its file back after the
+        // deletion.
+        val lock = takePackageLock(key)
+        try {
+            return installPackage(manifest, url, progress, context, key)
+        } finally {
+            releasePackageLock(key, lock)
+        }
+    }
+
+    /**
+     * Downloads the payload of [manifest] and installs it into the package
+     * directory of the [key].
+     *
+     * The caller holds the lock of the key: the files of the package are only
+     * written while no deletion of the same key is running.
+     */
+    private fun installPackage(
+        manifest: ModelPackageManifest,
+        url: String,
+        progress: ModelDownloadProgressListener?,
+        context: CoroutineContext,
+        key: String,
+    ): ModelPackageDownloadResult {
         if (!storageRoot.isDirectory && !storageRoot.mkdirs()) {
             return ModelPackageDownloadResult.Failed(
                 reason = ModelPackageDownloadResult.Reason.STORAGE,
@@ -810,6 +881,49 @@ class ModelPackageDownloader(
         return false
     }
 
+    /**
+     * Takes the lock of the package with the given key.
+     *
+     * The caller must release the lock with [releasePackageLock], on the same
+     * thread.
+     */
+    private fun takePackageLock(key: String): PackageLock {
+        val lock = synchronized(packageLocksMonitor) {
+            val existing = packageLocks[key]
+            if (existing != null) {
+                // The lock of the key is already known: the caller becomes a user
+                // of it, so that the lock is not removed while it waits.
+                existing.users++
+                existing
+            } else {
+                val created = PackageLock()
+                created.users = 1
+                packageLocks[key] = created
+                created
+            }
+        }
+        // The lock is taken outside of the monitor: a thread that waits for the
+        // lock must not keep the monitor of the map busy.
+        lock.mutex.lock()
+        return lock
+    }
+
+    /**
+     * Releases the lock of the package with the given key.
+     *
+     * The lock of a key is removed from the map when its last user is gone, so
+     * that the map does not grow without bound.
+     */
+    private fun releasePackageLock(key: String, lock: PackageLock) {
+        lock.mutex.unlock()
+        synchronized(packageLocksMonitor) {
+            lock.users--
+            if (lock.users <= 0 && packageLocks[key] === lock) {
+                packageLocks.remove(key)
+            }
+        }
+    }
+
     private companion object {
         const val MANIFEST_FILE_NAME = "manifest.json"
         const val PART_SUFFIX = ".part"
@@ -841,6 +955,18 @@ private sealed class FetchOutcome {
  * Raised when the private storage cannot be written.
  */
 private class StorageException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/**
+ * The lock of a package key.
+ *
+ * The number of the users counts the threads that hold the lock and the threads
+ * that wait for it: the lock of a key is removed from the registry when its last
+ * user is gone.
+ */
+private class PackageLock {
+    val mutex = ReentrantLock()
+    var users = 0
+}
 
 /**
  * Serializes [manifest] into the JSON format of the package manifest.

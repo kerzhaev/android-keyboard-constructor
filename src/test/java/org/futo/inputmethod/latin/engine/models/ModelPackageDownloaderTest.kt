@@ -32,6 +32,7 @@ import java.util.concurrent.CancellationException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Tests of the model package downloader.
@@ -646,6 +647,135 @@ class ModelPackageDownloaderTest {
             downloader.installedPackages().isEmpty(),
         )
         assertNull(downloader.installedPackage(KEY))
+    }
+
+    // ------------------------------------------------ the fixes of the review (T16G)
+
+    @Test
+    fun theDeletionOfAnInstalledPackageRemovesTheTemporaryFilesAsWell() = runBlocking {
+        val downloader = ModelPackageDownloader(root, FakeTransport(payload))
+        downloader.download(manifest())
+        assertEquals(1, downloader.installedPackages().size)
+        // The temporary files of a partial download of the same key live in the
+        // storage root.
+        val tempPayload = File(root, TEMP_NAME)
+        val tempManifest = File(root, KEY + ".json.part")
+        tempPayload.writeBytes(ByteArray(16))
+        tempManifest.writeText("{}")
+
+        assertTrue(downloader.deletePackage(KEY))
+
+        assertTrue("the package must be gone", downloader.installedPackages().isEmpty())
+        assertFalse("the directory must be gone", File(root, KEY).exists())
+        assertFalse("the temporary payload must be gone", tempPayload.exists())
+        assertFalse("the temporary manifest must be gone", tempManifest.exists())
+        assertEquals(
+            "the storage must not keep a leftover of the deleted package",
+            emptyList<String>(),
+            root.listFiles()?.map { it.name } ?: emptyList<String>(),
+        )
+    }
+
+    @Test
+    fun theDeletionOfAKeyThatWasNeverInstalledRemovesNothing() {
+        val downloader = ModelPackageDownloader(root, FakeTransport(payload))
+
+        assertFalse(
+            "the deletion must report that nothing was removed",
+            downloader.deletePackage("never@1"),
+        )
+
+        assertEquals(
+            "the storage root must stay empty",
+            emptyList<String>(),
+            root.listFiles()?.map { it.name } ?: emptyList<String>(),
+        )
+    }
+
+    @Test
+    fun theDeletionRefusesTheNamesDotAndDotDot() {
+        val downloader = ModelPackageDownloader(root, FakeTransport(payload))
+        val sentinel = File(root, "sentinel.txt")
+        sentinel.writeText("keep")
+
+        assertFalse("the name '.' must be refused", downloader.deletePackage("."))
+        assertFalse("the name '..' must be refused", downloader.deletePackage(".."))
+
+        assertTrue("the storage must not be touched", sentinel.isFile)
+        assertEquals(
+            "only the sentinel may stay",
+            listOf("sentinel.txt"),
+            root.listFiles()?.map { it.name } ?: emptyList<String>(),
+        )
+    }
+
+    @Test
+    fun theDeletionDoesNotTouchTheFilesOfAnotherPackage() = runBlocking {
+        val downloader = ModelPackageDownloader(root, FakeTransport(payload))
+        downloader.download(manifest())
+        val otherPayload = File(root, "other@1.part")
+        val otherManifest = File(root, "other@1.json.part")
+        otherPayload.writeBytes(ByteArray(8))
+        otherManifest.writeText("{}")
+
+        assertTrue(downloader.deletePackage(KEY))
+
+        assertTrue("the temporary payload of the other package must stay", otherPayload.isFile)
+        assertTrue("the temporary manifest of the other package must stay", otherManifest.isFile)
+        assertFalse("the directory of the package must be gone", File(root, KEY).exists())
+    }
+
+    @Test
+    fun aDownloadThatRunsWhileThePackageIsDeletedLeavesNoFileBehind() {
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val transport = FakeTransport(payload, gate = release, onOpen = { started.countDown() })
+        val downloader = ModelPackageDownloader(root, transport)
+
+        val downloadFinished = CountDownLatch(1)
+        val downloadThread = Thread {
+            try {
+                runBlocking { downloader.download(manifest()) }
+            } finally {
+                downloadFinished.countDown()
+            }
+        }
+        downloadThread.start()
+        assertTrue("the download must start", started.await(10, TimeUnit.SECONDS))
+
+        val deleted = AtomicBoolean(false)
+        val deletionFinished = CountDownLatch(1)
+        val deletionThread = Thread {
+            try {
+                deleted.set(downloader.deletePackage(KEY))
+            } finally {
+                deletionFinished.countDown()
+            }
+        }
+        deletionThread.start()
+
+        // The deletion waits for the download that holds the lock of the key: it
+        // cannot finish while the download is running.
+        assertFalse(
+            "the deletion must not finish while the download is running",
+            deletionFinished.await(500, TimeUnit.MILLISECONDS),
+        )
+
+        release.countDown()
+        assertTrue("the download must finish", downloadFinished.await(10, TimeUnit.SECONDS))
+        assertTrue("the deletion must finish", deletionFinished.await(10, TimeUnit.SECONDS))
+        downloadThread.join(10_000L)
+        deletionThread.join(10_000L)
+
+        assertTrue("the deletion must report the removal", deleted.get())
+        assertFalse("the directory must be gone", File(root, KEY).exists())
+        assertFalse("the temporary payload must be gone", File(root, TEMP_NAME).exists())
+        assertFalse("the temporary manifest must be gone", File(root, KEY + ".json.part").exists())
+        assertEquals(
+            "the storage must not keep a leftover of the deleted package",
+            emptyList<String>(),
+            root.listFiles()?.map { it.name } ?: emptyList<String>(),
+        )
     }
     // --------------------------------------------------------------- fakes
 
