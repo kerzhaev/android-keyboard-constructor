@@ -318,6 +318,107 @@ class SuggestionQualityStore(
 }
 
 /**
+ * The recorder of the quality of the suggestions: the bridge between the input
+ * logic of the keyboard and the [SuggestionQualityStore].
+ *
+ * The recorder holds the DECISIONS of the user and feeds the counter of the
+ * language of the request. It is the only writer of the store in the product:
+ * the input logic of the keyboard tells it what the user did, and nothing else.
+ *
+ * ## THE THREE DECISIONS
+ *
+ * - [recordAccepted]: the user TOOK a suggestion of the keyboard from the strip:
+ *   the suggestion became the word that was typed.
+ * - [recordRejectedIfNotOffered]: the user typed a word of his own and the
+ *   keyboard offered other words: the suggestions of the keyboard were refused.
+ * - [recordCorrected]: the user CHANGED a word that the keyboard had corrected
+ *   by itself.
+ *
+ * ## THE SAFETY
+ *
+ * The recorder NEVER throws: a failure of the counting must never reach the
+ * input path of the keyboard. It does no I/O, it takes no lock that can block
+ * and it never waits. The words of the user are only read to take the decision:
+ * the store receives the code of a language and nothing else.
+ */
+class SuggestionQualityRecorder(
+    private val store: SuggestionQualityStore?,
+) {
+
+    /**
+     * The user TOOK a suggestion of the keyboard from the strip.
+     *
+     * @param language the code of the language of the request.
+     */
+    fun recordAccepted(language: String) {
+        record { it.recordAccepted(language) }
+    }
+
+    /**
+     * The user REFUSED the suggestions of the keyboard: he typed a word that the
+     * keyboard did not offer.
+     *
+     * The decision is taken here, so that the input logic of the keyboard does
+     * not have to repeat it: the word of the user is compared with the words
+     * that the keyboard offered on the strip.
+     *
+     * @param language the code of the language of the request.
+     * @param typedWord the word that the user typed.
+     * @param offeredWords the words that the keyboard offered on the strip.
+     */
+    fun recordRejectedIfNotOffered(language: String, typedWord: String, offeredWords: List<String>) {
+        // The keyboard offered nothing: there is no suggestion to refuse.
+        if (offeredWords.isEmpty()) return
+        // The word of the user was one of the words that the keyboard offered:
+        // he typed the word that the keyboard proposed, he refused nothing. The case
+        // is ignored, because the keyboard capitalizes the words that it offers.
+        if (offeredWords.any { it.equals(typedWord, ignoreCase = true) }) return
+        recordRejected(language)
+    }
+
+    /**
+     * The user REFUSED the suggestions of the keyboard.
+     *
+     * @param language the code of the language of the request.
+     */
+    fun recordRejected(language: String) {
+        record { it.recordRejected(language) }
+    }
+
+    /**
+     * The user CORRECTED BY HAND a word that the keyboard had corrected by itself.
+     *
+     * @param language the code of the language of the request.
+     */
+    fun recordCorrected(language: String) {
+        record { it.recordCorrected(language) }
+    }
+
+    /**
+     * The counting of the quality: it never throws and it never blocks.
+     */
+    private inline fun record(action: (SuggestionQualityStore) -> Unit) {
+        val target = store ?: return
+        try {
+            action(target)
+        } catch (t: Throwable) {
+            // A failure of the counting never reaches the input path of the keyboard.
+        }
+    }
+
+    companion object {
+
+        /**
+         * The recorder that counts nothing: the counting of the quality is off.
+         */
+        @JvmStatic
+        fun disabled(): SuggestionQualityRecorder = DISABLED
+
+        private val DISABLED = SuggestionQualityRecorder(null)
+    }
+}
+
+/**
  * The JSON of a string: the quotes, the backslash and the control characters are
  * escaped, so that the export of the store is always a valid JSON.
  */
