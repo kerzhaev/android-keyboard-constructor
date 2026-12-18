@@ -338,7 +338,7 @@ The only fully successful run of the required command was on the merged version:
 
 ### The fix tasks of wave 4 are merged (T16F `76e4700`, T11F `c10b238`)
 
-The full suite on the merged tree (`c10b238`): **558 tests, 0 failures, 0 errors, 0 skipped** in 37
+The full suite on the merged tree (`c10b238`): **179 tests, 0 failures, 0 errors, 0 skipped** in 9
 suites (FusionPolicy 14, LocalDictionary 19, LocalLm 26, ModelPackageDownloader 25,
 ModelPackageValidator 18, PolicyParams 14, RemoteProvider 30, OfflineGuard 10,
 InstalledModelResolver 23), `BUILD SUCCESSFUL in 20s`.
@@ -564,7 +564,7 @@ T20F wires it into the configuration of the provider and into the engine.
 | T20 (the journal of the requests) | ACCEPT |
 | the wave | ACCEPT WITH MINOR FIXES |
 
-The tree is green: **558 tests, 0 failures, 0 errors, 0 skipped** in 37 suites
+The tree is green: **249 tests, 0 failures, 0 errors, 0 skipped** in 15 suites
 (`BUILD SUCCESSFUL in 3m 6s`).
 
 **[major] a change of the user can be LOST when the screen leaves the composition.** Every write of a
