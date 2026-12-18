@@ -51,6 +51,8 @@ import org.futo.inputmethod.latin.engine.models.ModelPackageTransport
 import org.futo.inputmethod.latin.engine.models.ModelPackageValidation
 import org.futo.inputmethod.latin.engine.models.ModelPackageValidator
 import org.futo.inputmethod.latin.engine.models.UrlConnectionModelPackageTransport
+import org.futo.inputmethod.latin.network.NetworkPolicy
+import org.futo.inputmethod.latin.network.NetworkSwitch
 import org.futo.inputmethod.latin.network.OfflineGuard
 import org.futo.inputmethod.latin.uix.getSetting
 import org.futo.inputmethod.latin.uix.setSetting
@@ -170,6 +172,12 @@ fun CatalogList(
  *
  * The model is built with the downloader of the application, the setting of the
  * model options and the catalog that is built into the application.
+ *
+ * The scope of the composition is given to the model for the reading of the catalog
+ * and for the downloads: a download is cancelled when the screen leaves the
+ * composition and the partial file is kept. The activation of a package does not
+ * run in that scope: the model carries it out in a scope that outlives the
+ * composition, so that it is never lost.
  */
 @Composable
 fun CatalogScreen(modifier: Modifier = Modifier) {
@@ -291,7 +299,12 @@ private fun createCatalogViewModel(context: Context, scope: CoroutineScope): Cat
     )
     return CatalogViewModel(
         gateway = DownloaderModelPackageGateway(downloader),
-        optionStore = DataStoreModelOptionStore(context),
+        optionStore = DataStoreModelOptionStore(
+            read = { withContext(Dispatchers.IO) { context.getSetting(MODEL_OPTION_KEY) } },
+            write = { options ->
+                withContext(Dispatchers.IO) { context.setSetting(MODEL_OPTION_KEY, options) }
+            },
+        ),
         scope = scope,
         catalogProvider = AssetsModelCatalogProvider(context),
         manifestFetcher = UrlModelManifestFetcher(),
@@ -301,8 +314,12 @@ private fun createCatalogViewModel(context: Context, scope: CoroutineScope): Cat
 /**
  * The gateway of the screen: the downloader of the application does the download,
  * the checksum, the resume and the atomic installation.
+ *
+ * The class is visible for the tests of the package: the tests build the real
+ * gateway with the real downloader and a fake transport, so that the download is
+ * proven to go through the downloader of the product.
  */
-private class DownloaderModelPackageGateway(
+internal class DownloaderModelPackageGateway(
     private val downloader: ModelPackageDownloader,
 ) : ModelPackageGateway {
 
@@ -336,18 +353,22 @@ private class DownloaderModelPackageGateway(
  * The model option setting of the product: `lmModelsByLanguage`.
  *
  * The setting keeps its format `<language>:<modelName>`.
+ *
+ * The access to the setting of the application is injected, so that the class can
+ * be built and tested without the Android framework. The reload of the models is
+ * signalled after every write: the keyboard has to pick the new model up.
  */
-private class DataStoreModelOptionStore(
-    private val context: Context,
+internal class DataStoreModelOptionStore(
+    private val read: suspend () -> Set<String>,
+    private val write: suspend (Set<String>) -> Unit,
+    private val signalReload: suspend () -> Unit = { ModelPaths.signalReloadModels() },
 ) : ModelOptionStore {
 
-    override suspend fun options(): Set<String> = withContext(Dispatchers.IO) {
-        context.getSetting(MODEL_OPTION_KEY)
-    }
+    override suspend fun options(): Set<String> = read()
 
     override suspend fun setOptions(options: Set<String>) {
-        context.setSetting(MODEL_OPTION_KEY, options)
-        ModelPaths.signalReloadModels()
+        write(options)
+        signalReload()
     }
 }
 
@@ -382,12 +403,21 @@ private class AssetsModelCatalogProvider(
  * The manifest is a small JSON document: it is read with a bounded read, so that a
  * wrong url cannot fill the memory of the device. The transport of the downloader
  * is used, so that the refusal of the offline mode is the same as for a payload.
+ *
+ * The policy is asked before the manifest is read: when the keyboard works offline
+ * the manifest of the user is not read at all.
  */
-private class UrlModelManifestFetcher(
+internal class UrlModelManifestFetcher(
     private val transport: ModelPackageTransport = UrlConnectionModelPackageTransport(),
+    private val policy: NetworkPolicy = NetworkSwitch.policy(),
 ) : ModelManifestFetcher {
 
     override suspend fun fetch(url: String): ModelPackageManifest {
+        if (!OfflineGuard.isAllowed(policy)) {
+            // The keyboard works offline: the manifest is not read at all, the
+            // transport is never called.
+            throw IOException("the keyboard works offline, the network is switched off")
+        }
         val response = transport.open(ModelDownloadRequest(url))
         try {
             if (response.statusCode != HTTP_OK) {

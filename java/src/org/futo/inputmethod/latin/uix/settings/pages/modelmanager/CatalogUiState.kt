@@ -84,7 +84,8 @@ data class CatalogPackage(
  * @property packages the packages of the catalog, with the state of their installation.
  * @property source where the packages come from.
  * @property customUrl the url that the user gave.
- * @property progress the progress of the download, by the key of the package.
+ * @property progress the progress of the downloads that are running, by the key of
+ *   the package. The entry of a package is removed when its download is over.
  * @property activeModels the model that is active for a language, by the language.
  * @property busy true while a download, a deletion or an activation is running.
  * @property errorMessage the message of the last failure, null when there is none.
