@@ -287,4 +287,41 @@ mobile devices. [CHAR LIMIT=25] -->
     <string name="constructor_provider_log_title">Provider requests</string>
     <!-- The menu of the constructor of the keyboard. The title of the item that opens the statistics of the quality of the suggestions. -->
     <string name="constructor_quality_title">Quality of the suggestions</string>
+    <!-- The screen of the transformation of a text. The title of the screen. -->
+    <string name="transform_settings_title">Text transformation</string>
+    <!-- The screen of the transformation of a text. The tip about what leaves the device. -->
+    <string name="transform_settings_tip">The transformation asks the provider you configured to rewrite the text you handed over. Only that text and the kind of the operation leave the device.</string>
+    <!-- The screen of the transformation of a text. The title of the group of the kind of the operation. -->
+    <string name="transform_kind_title">Kind of the operation</string>
+    <!-- The screen of the transformation of a text. The name of the kind of the operation. -->
+    <string name="transform_kind_fix">Fix the mistakes</string>
+    <string name="transform_kind_rephrase">Rephrase</string>
+    <string name="transform_kind_translate">Translate</string>
+    <string name="transform_kind_shorten">Shorten</string>
+    <string name="transform_kind_expand">Expand</string>
+    <string name="transform_kind_custom">Custom instruction</string>
+    <!-- The screen of the transformation of a text. The label of the field of the target language. -->
+    <string name="transform_target_language_label">Target language</string>
+    <!-- The screen of the transformation of a text. The label of the field of the instruction. -->
+    <string name="transform_instruction_label">Instruction</string>
+    <!-- The action of the transformation of a text. The title of the text the user handed over. -->
+    <string name="transform_action_original">Original</string>
+    <!-- The action of the transformation of a text. The title of the result. -->
+    <string name="transform_action_result">Result</string>
+    <!-- The action of the transformation of a text. The title of the other variants of the result. -->
+    <string name="transform_action_alternatives">Other variants</string>
+    <!-- The action of the transformation of a text. The button that applies the variant the user chose. -->
+    <string name="transform_action_apply">Apply</string>
+    <!-- The action of the transformation of a text. The button that gives up. -->
+    <string name="transform_action_cancel">Cancel</string>
+    <!-- The messages of the transformation of a text. -->
+    <string name="transform_error_missing_instruction">The instruction is empty: write what the text must become.</string>
+    <string name="transform_error_missing_target_language">The target language is empty: write the language of the answer.</string>
+    <string name="transform_error_empty_text">There is no text to transform.</string>
+    <string name="transform_error_nothing_happened">Nothing happened: the text was not changed.</string>
+    <string name="transform_error_provider_off">The provider is off: the text was not transformed.</string>
+    <string name="transform_error_provider_disabled">The provider is disabled: the text was not transformed.</string>
+    <string name="transform_error_offline_only">The keyboard works offline: the text was not transformed.</string>
+    <string name="transform_error_failed">The transformation failed: the text was not changed.</string>
+    <string name="transform_error_not_applied">The text could not be applied.</string>
 </resources>
