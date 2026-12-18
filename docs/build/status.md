@@ -23,7 +23,7 @@ Live status of the constructor project. Updated at every wave boundary by the or
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
 APK (54 975 773 bytes after wave 5) and compiles the native code for arm64-v8a, armeabi-v7a, x86 and
-x86_64. The unit tests of the whole repository run green: **558 tests, 0 failures, 0 errors, 0 skipped** in 37
+x86_64. The unit tests of the whole repository run green: **560 tests, 0 failures, 0 errors, 0 skipped** in 38
 suites. The last full run on the merged tree (`e4b3d41`, after the merge of T34) took 1m 33s; the APK
 was rebuilt on the same tree at the end of wave 5 (`BUILD SUCCESSFUL in 2m 5s`).
 
@@ -1091,20 +1091,26 @@ branch for a task, one commit for a task, the local placeholders are never commi
 | T34 | the transformation of a text is reachable | `agent/T34` | **merged** - `e4b3d41`. The route `constructor/transform` and the item of the menu of the constructor; the action `transform` in the registry of the actions, with the text that the user has selected in the editor |
 | T19H | the state of the master switch is published when the process starts | `agent/T19H` | **merged** - `d47ce43`. 7 tests; the mutation that publishes the inverted value breaks exactly the three tests that guard the publication. The stored `offline_only = true` now reaches `NetworkSwitch` before the first connection of the process |
 | T22H | the seams of the local engines belong to the request | `agent/T22H` | **merged** - `f435467`. 6 new tests; the mutation that puts the values of the request back into a global holder breaks exactly the four tests that guard the request. The global `EngineWiring.LocalSeams` is gone: the values travel in `EngineWiring.RequestContext` and the engine of the dictionary is built for its request |
+| T35 | the screens of the ASR model and of the synthesis are reachable | `agent/T35` | **merged** - `e156641`. The route `asrProvider` in the menu of the voice input, the route `constructor/tts` in the menu of the constructor, and the navigator of the settings is given to EVERY screen of the constructor, so the arrow "back" returns to the menu |
 
-**In work:** T35 (the screen of the ASR model in the menu of the voice input, the screen of the
-synthesis in the menu of the constructor, and the arrow "back" of the screens of the constructor).
+**The wave 7 is closed:** the six merges above are in `constructor/main`, and the tree is green.
+
+**In work:** T36 (the acceptance suite of the project covers the recognition, the synthesis and the
+rewriting), RV8 (the independent review of the waves 6 and 7).
 
 **The gaps that the tasks of the wave wrote down:**
 
 - T34 reuses the name of the settings screen for the label of the action (`transform_settings_title`)
   and the icon of the text editor (`edit_text`): the button of the action and the button of the
   text editor look the same on the panel of the actions;
-- the arrow "back" of the screens of the constructor did not work: every screen built its own
-  navigator and passed it to its own title, so the arrow moved inside a navigator that was not on
-  the screen; T35 passes the navigator of the settings to the screens of the constructor;
+- the screen of the speech reuses the icon `text_prediction` of the screen of the statistics, so two
+  items of the menu of the constructor have the same icon; a new drawable was not added on purpose;
 - the screen of the ASR model takes the navigator of the settings from `LocalNavController`, so its
   arrow "back" works as it is: it is the only screen that does not need a parameter;
+- the route `asrProvider` is a literal in two files: `VoiceInput.kt` (the item of the menu) and the
+  object `AsrProviderScreenRoute` in `SettingsNavigator.kt` (the registration). The object is separate
+  on purpose: the class `SettingsNavigatorKt` pulls the menus of the settings, which need a device,
+  so a test on a plain JVM cannot read the route out of it;
 - the wiring of T19H in `LatinIME.onCreate()` is verified by the compilation and by the reading of
   the code, not by a unit test: an `onCreate()` of Android cannot run on a plain JVM. A future
   change that deletes the call would not be caught by the suite of the tests;
