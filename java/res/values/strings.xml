@@ -277,4 +277,14 @@ mobile devices. [CHAR LIMIT=25] -->
          This resource is copied from packages/apps/Settings/res/values/strings.xml -->
     <!-- This resource is corresponding to msgid="5433275485499039199" -->
     <string name="user_dict_fast_scroll_alphabet">\u0020ABCDEFGHIJKLMNOPQRSTUVWXYZ</string>
+    <!-- The menu of the constructor of the keyboard. The title of the group of the constructor in the settings. -->
+    <string name="constructor_menu_title">Constructor</string>
+    <!-- The menu of the constructor of the keyboard. The title of the item that opens the settings of the network provider. -->
+    <string name="constructor_provider_title">Network provider</string>
+    <!-- The menu of the constructor of the keyboard. The title of the item that opens the catalog of the model packages. -->
+    <string name="constructor_catalog_title">Model packages</string>
+    <!-- The menu of the constructor of the keyboard. The title of the item that opens the journal of the requests to the provider. -->
+    <string name="constructor_provider_log_title">Provider requests</string>
+    <!-- The menu of the constructor of the keyboard. The title of the item that opens the statistics of the quality of the suggestions. -->
+    <string name="constructor_quality_title">Quality of the suggestions</string>
 </resources>

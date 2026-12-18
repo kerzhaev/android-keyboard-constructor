@@ -100,7 +100,7 @@ fun CatalogList(
     modifier: Modifier = Modifier,
 ) {
     ScrollableList(modifier = modifier) {
-        ScreenTitle("Model packages")
+        ScreenTitle("Model packages", showBack = true)
 
         Tip("A model package is downloaded into the private storage of the keyboard. The checksum of the package is always checked before it is installed.")
 
