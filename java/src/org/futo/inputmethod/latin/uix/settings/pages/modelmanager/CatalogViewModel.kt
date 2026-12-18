@@ -12,7 +12,9 @@ package org.futo.inputmethod.latin.uix.settings.pages.modelmanager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -126,6 +128,10 @@ object EmptyModelManifestFetcher : ModelManifestFetcher {
  * Every action runs in a coroutine of the injected scope and the heavy work runs on
  * the injected dispatcher, which is the IO dispatcher in the product: a download
  * never runs on the main thread.
+ *
+ * The activation of a package is the one exception: it runs in the scope that
+ * outlives the composition, because it must not be lost when the screen leaves
+ * the composition.
  */
 class CatalogViewModel(
     private val gateway: ModelPackageGateway,
@@ -134,6 +140,15 @@ class CatalogViewModel(
     private val catalogProvider: ModelCatalogProvider = EmptyModelCatalogProvider,
     private val manifestFetcher: ModelManifestFetcher = EmptyModelManifestFetcher,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /**
+     * The scope that carries the activation of a package.
+     *
+     * The activation must not be lost when the screen leaves the composition: the
+     * scope of the composition is cancelled at that moment and the body of a
+     * coroutine that is started in it may never run at all. This scope outlives
+     * the composition, therefore the activation always reaches the setting.
+     */
+    private val activationScope: CoroutineScope = CoroutineScope(SupervisorJob() + ioDispatcher),
 ) {
 
     private val _state = MutableStateFlow(CatalogUiState())
@@ -209,6 +224,11 @@ class CatalogViewModel(
                     message = e.message ?: e.javaClass.simpleName,
                 )
             }
+            // The progress belongs to the running download: it is removed when the
+            // download is over, so that the card does not keep the bytes of a
+            // finished download. A download that was cancelled keeps its progress,
+            // because the bytes that are on disk are resumed by the next attempt.
+            _state.update { it.copy(progress = it.progress - key) }
             if (result.installed) {
                 publish(catalogManifests)
                 _state.update { it.copy(busy = false, errorMessage = null) }
@@ -256,16 +276,35 @@ class CatalogViewModel(
      * is the name of the manifest. The value that the language had before is
      * replaced: the setting keeps one activation per language, so that the result
      * does not depend on the order of the values.
+     *
+     * The package must really be installed: a value that points to a package that
+     * is not installed cannot be read by the resolver of the models, therefore the
+     * language would fall out of the list of the models. The activation is refused
+     * and nothing is written when the package is not installed.
+     *
+     * The activation must not be lost when the screen leaves the composition: the
+     * scope of the composition is cancelled at that moment and the body of a
+     * coroutine that is started in it may never run at all. The activation therefore
+     * runs in the scope that outlives the composition and it starts at once, so that
+     * the write of the setting is on its way before the screen can disappear.
      */
     fun activate(language: String, manifest: ModelPackageManifest) {
-        scope.launch {
+        activationScope.launch(start = CoroutineStart.UNDISPATCHED) {
             _state.update { it.copy(busy = true, errorMessage = null) }
             try {
                 val value = InstalledModelResolver.format(language, manifest.name)
-                val current = withContext(ioDispatcher) { optionStore.options() }
-                val updated = current.filter { languageOf(it) != language }.toMutableSet()
-                updated.add(value)
-                withContext(ioDispatcher) { optionStore.setOptions(updated) }
+                val updated = withContext(ioDispatcher) {
+                    if (!isInstalled(manifest)) {
+                        throw IllegalStateException(
+                            "the package " + manifest.name + " is not installed"
+                        )
+                    }
+                    val current = optionStore.options()
+                    val values = current.filter { languageOf(it) != language }.toMutableSet()
+                    values.add(value)
+                    optionStore.setOptions(values)
+                    values
+                }
                 _state.update {
                     it.copy(busy = false, activeModels = activeModelsOf(updated))
                 }
@@ -282,6 +321,16 @@ class CatalogViewModel(
             }
         }
     }
+
+    /**
+     * True when the package is really installed in the private storage.
+     *
+     * The call reads the storage, therefore it must run on the IO dispatcher.
+     */
+    private fun isInstalled(manifest: ModelPackageManifest): Boolean =
+        gateway.installed().any { installed ->
+            gateway.packageKey(installed.manifest) == gateway.packageKey(manifest)
+        }
 
     /** Changes the source of the packages and reads the catalog of the new source. */
     fun setSource(source: CatalogSource) {
