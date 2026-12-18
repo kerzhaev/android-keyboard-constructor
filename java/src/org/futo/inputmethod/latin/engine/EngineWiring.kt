@@ -518,6 +518,13 @@ object EngineWiring {
             fusedByWord.putIfAbsent(entry.word, entry)
         }
 
+        // The strip of the keyboard has a fixed capacity and the local suggestions may
+        // already fill it. The tree of the suggestions drops its last word when it is full,
+        // so a word of the network that is better than the worst local word would push
+        // that local word out of the strip. The local suggestions are never lost: when
+        // there is no room for them, the words of the network are the ones that go away.
+        val room = (limit - localSuggestions.size).coerceAtLeast(0)
+
         // The words that only the network knows, in the order of the ranking.
         val newEntries = ArrayList<SuggestionCandidate>()
         val seen = HashSet<String>()
@@ -525,8 +532,8 @@ object EngineWiring {
             if (entry.word.isBlank()) continue
             if (localWords.contains(entry.word)) continue
             if (!seen.add(entry.word)) continue
+            if (newEntries.size >= room) break
             newEntries.add(entry)
-            if (newEntries.size >= limit) break
         }
 
         // The score of a new suggestion is the fused score, relative to the greatest score of
