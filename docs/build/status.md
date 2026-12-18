@@ -713,3 +713,46 @@ the worktrees, and the orchestrator finished it (see above). The review RV6 was 
 first minutes, before it read anything: **the review of the merged fixes is still missing.**
 
 The purchase of the package is the action of the owner in the application: the usage view only reads.
+
+### The review of the merged fixes (RV6): PASS
+
+The independent reviewer read the seven merged fixes (T19F, T16F, T11F, T14F, T17F, T24F, T17G) and
+returned **PASS**: no blocker, no major. The verdict per task: T11F ACCEPT, T14F ACCEPT, T19F ACCEPT
+WITH NOTES, T16F ACCEPT WITH NOTES, T17F ACCEPT WITH NOTES, T24F ACCEPT WITH NOTES, T17G ACCEPT
+WITH NOTES. The tree it checked was `299fd7e`: **273 tests, 0 failures** in 18 suites
+(`BUILD SUCCESSFUL in 3m 17s`).
+
+The reviewer did not take the claims of the status document for granted: it proved that the new tests
+really catch the old defects.
+
+- **T14F - differential run against the code before the fix:** the new `FusionPolicyTest` compiled against
+  `SuggestionFusion.kt` of `66ca222^1` gives `Tests run: 19, Failures: 2` (the source of a merged
+  candidate and the normalization over the kept candidates); against the merged code: `OK (19 tests)`.
+- **T16F - differential run against `76e4700^1`:** all five new tests fail on the old code; the full
+  class on the old code **hangs** (the known spin on zero bytes); against the merged code `OK (25 tests)`.
+- **T19F - mutation test:** with the guard `if (!OfflineGuard.isAllowed(policy))` replaced by `if (false)`,
+  `OfflineGuardTest` gives `run=10 failures=3` - the "the tests could not detect the defect" finding is
+  closed for real.
+- **T11F - mutation of the geometry:** with the seam forced to the composed data, the new test fails
+  (`expected:<3> but was:<0>`).
+- **T24F - mutations of the order and of the catch:** the two new tests fail on the mutated code.
+
+**Contract:** none of the seven merges touched `docs/parallel/contracts.md` or
+`engine/ProviderSettings.kt` (checked with `git diff --stat <merge>^1..<merge>` for all seven).
+
+### The minors of RV6 and what happens with them
+
+| Finding | Task | Decision |
+|---|---|---|
+| `deletePackage()` leaves the temporary files (the short circuit of the `||`) | T16F | fix task **T16G** (card to be written) |
+| the state of the master switch is published only by indirect paths | T19F | fix task **T19G** - started |
+| the test of the slider reads the source of the page | T17G | accepted as a temporary measure (a Compose page cannot be instantiated on a plain JVM); the reviewer names four ways to do better; to be closed in a task of its own |
+| the proof of the order of the calls is a scan of the source | T17F | accepted as a practical compromise (the native library cannot be loaded on this machine); the vector and its native decoding are proven against the real classes |
+| the value of the upstream threshold is not migrated | T17G | a consequence of the decision of the contract, not a defect of the fix: a one-time migration `lm_autocorrect_threshold` -> `policy_autocorrect_threshold` is needed, or a decision of the owner |
+| the model name of the setting value is not sanitized (the behaviour is delivered upstream) | T24F | fix task **T24G** (card to be written) |
+| `POLICY_MIN_CONTEXT_LEN` is carried into the vector and never used | T17F | known, recorded in this document |
+| `HttpUrlConnectionBuilder` has no caller in `java/src` | T19F | information: the check that was added there is not executed in the product |
+
+**Not verified by the review:** the native code was neither built nor executed (the NDK build is not part
+of the command); the behaviour on a device was not checked; the review covered `299fd7e`, not the later
+merges.
