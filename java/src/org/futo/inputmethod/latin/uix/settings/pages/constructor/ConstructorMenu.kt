@@ -22,6 +22,7 @@ import org.futo.inputmethod.latin.uix.settings.pages.provider.ProviderLogScreen
 import org.futo.inputmethod.latin.uix.settings.pages.provider.ProviderSettingsScreen
 import org.futo.inputmethod.latin.uix.settings.pages.quality.QualityScreen
 import org.futo.inputmethod.latin.uix.settings.pages.transform.TransformSettingsScreen
+import org.futo.inputmethod.latin.uix.settings.pages.tts.TtsSettingsScreen
 import org.futo.inputmethod.latin.uix.settings.userSettingNavigationItem
 
 /**
@@ -50,8 +51,11 @@ object ConstructorRoutes {
     /** The route of the settings of the transformation of a text. */
     const val TRANSFORM = "constructor/transform"
 
-    /** The five routes of the screens of the constructor, in the order of the menu. */
-    val ALL = listOf(PROVIDER, CATALOG, PROVIDER_LOG, QUALITY, TRANSFORM)
+    /** The settings of the synthesis of the speech. */
+    const val TTS = "constructor/tts"
+
+    /** The six routes of the screens of the constructor, in the order of the menu. */
+    val ALL = listOf(PROVIDER, CATALOG, PROVIDER_LOG, QUALITY, TRANSFORM, TTS)
 }
 
 /**
@@ -81,7 +85,7 @@ data class ConstructorScreen(
     )
 }
 
-/** The five screens of the constructor, in the order of the menu. */
+/** The six screens of the constructor, in the order of the menu. */
 val ConstructorScreens = listOf(
     ConstructorScreen(
         R.string.constructor_provider_title,
@@ -102,18 +106,23 @@ val ConstructorScreens = listOf(
         R.string.constructor_quality_title,
         ConstructorRoutes.QUALITY,
         R.drawable.text_prediction,
-    ) { nav -> QualityScreen() },
+    ) { nav -> QualityScreen(nav) },
     ConstructorScreen(
         R.string.constructor_transform_title,
         ConstructorRoutes.TRANSFORM,
         R.drawable.file_text,
-    ) { nav -> TransformSettingsScreen() },
+    ) { nav -> TransformSettingsScreen(nav) },
+    ConstructorScreen(
+        R.string.tts_menu_title,
+        ConstructorRoutes.TTS,
+        R.drawable.text_prediction,
+    ) { nav -> TtsSettingsScreen(nav) },
 )
 
 /**
  * The group of the constructor in the settings.
  *
- * The group holds the five items of the screens and it is registered in the
+ * The group holds the six items of the screens and it is registered in the
  * navigation of the settings, so that the user can come back to it with the arrow
  * of the title.
  */

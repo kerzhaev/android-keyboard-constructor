@@ -9,6 +9,7 @@
 
 package org.futo.inputmethod.latin.uix.settings.pages.constructor
 
+import org.futo.inputmethod.latin.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -22,24 +23,44 @@ import org.junit.Test
  */
 class ConstructorMenuTest {
 
-    /** The five routes of the constructor. */
-    private val routes = listOf(
-        ConstructorRoutes.PROVIDER,
-        ConstructorRoutes.CATALOG,
-        ConstructorRoutes.PROVIDER_LOG,
-        ConstructorRoutes.QUALITY,
-        ConstructorRoutes.TRANSFORM,
+    /**
+     * The six routes of the constructor, with the title of the screen that each of
+     * them opens.
+     *
+     * The table is written here and it is not taken from the production code: it
+     * is the expectation of the test, so a swap of two screens fails the test.
+     */
+    private val expectedScreens = listOf(
+        "constructor/provider" to R.string.constructor_provider_title,
+        "constructor/catalog" to R.string.constructor_catalog_title,
+        "constructor/providerLog" to R.string.constructor_provider_log_title,
+        "constructor/quality" to R.string.constructor_quality_title,
+        "constructor/transform" to R.string.constructor_transform_title,
+        "constructor/tts" to R.string.tts_menu_title,
     )
 
     @Test
-    fun theMenuHoldsExactlyTheFiveItemsOfTheConstructor() {
-        assertEquals(5, ConstructorScreens.size)
-        assertEquals(5, ConstructorMenu.settings.size)
+    fun theMenuHoldsExactlyTheSixItemsOfTheConstructor() {
+        assertEquals(6, ConstructorScreens.size)
+        assertEquals(6, ConstructorMenu.settings.size)
 
-        // The items of the menu are the items of the five screens, in the same order.
+        // The items of the menu are the items of the six screens, in the same order.
         assertEquals(ConstructorScreens.map { it.setting }, ConstructorMenu.settings)
         for (item in ConstructorMenu.settings) {
             assertTrue("an item of the menu has no title", item.name != 0)
+        }
+    }
+
+    @Test
+    fun theRoutesOfTheConstructorAreTheExpectedOnes() {
+        // The routes and their order are the expected ones.
+        assertEquals(expectedScreens.map { it.first }, ConstructorRoutes.ALL)
+
+        // Every route of the constructor is different and not empty.
+        val routes = ConstructorRoutes.ALL
+        assertEquals(routes.size, routes.toSet().size)
+        for (route in routes) {
+            assertTrue("a route of the constructor is empty", route.isNotEmpty())
         }
     }
 
@@ -63,56 +84,62 @@ class ConstructorMenuTest {
     }
 
     @Test
-    fun theFiveRoutesAreDifferentAndNotEmpty() {
-        assertEquals(5, routes.size)
-        assertEquals(5, routes.toSet().size)
-
-        for (route in routes) {
-            assertTrue("a route of the constructor is empty", route.isNotEmpty())
-        }
-
-        // The list of the routes holds the same routes, in the same order.
-        assertEquals(routes, ConstructorRoutes.ALL)
-    }
-
-    @Test
     fun everyRouteOpensItsOwnScreen() {
         // The graph of the navigator is built out of the list of the screens: the
         // binding of a route to its screen lives in ONE place, and this test pins it.
         // A swap of two screens would fail here.
         assertEquals(ConstructorScreens.size, ConstructorNavGraph.size)
-        for ((index, screen) in ConstructorScreens.withIndex()) {
-            assertEquals(screen.route, ConstructorNavGraph[index].first)
-            assertSame(screen.screen, ConstructorNavGraph[index].second)
+        assertEquals(ConstructorRoutes.ALL, ConstructorNavGraph.map { it.first })
+
+        for ((route, title) in expectedScreens) {
+            // The route is registered once.
+            val bound = ConstructorNavGraph.filter { it.first == route }
+            assertEquals("the route " + route + " is not registered once", 1, bound.size)
+
+            // The route opens the screen of its own title: the title is what tells
+            // the screens apart, and the table above is the expectation.
+            val screens = ConstructorScreens.filter { it.route == route }
+            assertEquals("the route " + route + " has not one screen", 1, screens.size)
+            assertEquals("the route " + route + " opens another screen", title, screens.first().title)
+
+            // The graph opens exactly that screen under that route.
+            assertSame(
+                "the route " + route + " opens another screen",
+                screens.first().screen,
+                bound.first().second
+            )
         }
     }
 
     @Test
-    fun theGraphOfTheNavigatorRegistersTheFiveRoutes() {
-        // The navigator registers the screens out of this list: the list is the
-        // registration, so the graph and the menu cannot disagree.
-        assertEquals(5, ConstructorNavGraph.size)
-        assertEquals(ConstructorRoutes.ALL, ConstructorNavGraph.map { it.first })
+    fun everyScreenOfTheConstructorIsItsOwn() {
+        // No route opens the screen of another one.
+        val screens = ConstructorScreens.map { it.screen }
+        assertEquals(screens.size, screens.toSet().size)
+
+        // No screen of the constructor carries the title of another one.
+        val titles = ConstructorScreens.map { it.title }
+        assertEquals(titles.size, titles.toSet().size)
     }
 
     @Test
-    fun theScreenOfTheTransformationIsRegisteredUnderItsOwnRoute() {
-        // The route of the transformation of a text is its own.
-        assertEquals("constructor/transform", ConstructorRoutes.TRANSFORM)
+    fun theScreenOfTheSpeechIsRegisteredUnderItsOwnRoute() {
+        // The route of the synthesis of the speech is its own.
+        assertEquals("constructor/tts", ConstructorRoutes.TTS)
 
         // One screen only carries it.
-        val screens = ConstructorScreens.filter { it.route == ConstructorRoutes.TRANSFORM }
+        val screens = ConstructorScreens.filter { it.route == ConstructorRoutes.TTS }
         assertEquals(1, screens.size)
         val screen = screens.first()
 
         // Its title is the title of its item of the menu, and it is its own title.
+        assertEquals(R.string.tts_menu_title, screen.title)
         assertEquals(screen.title, screen.setting.name)
-        assertTrue("the item of the transformation has no title", screen.title != 0)
         assertEquals(1, ConstructorScreens.count { it.title == screen.title })
 
-        // The graph of the navigator opens the screen of the transformation under
-        // the route of the transformation, and under no other route.
-        val bound = ConstructorNavGraph.filter { it.first == ConstructorRoutes.TRANSFORM }
+        // The graph of the navigator opens the screen of the speech under the
+        // route of the speech, and under no other route.
+        val bound = ConstructorNavGraph.filter { it.first == ConstructorRoutes.TTS }
         assertEquals(1, bound.size)
         assertSame(screen.screen, bound.first().second)
     }
