@@ -1,0 +1,312 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Keyboard Constructor project - additions to FUTO Keyboard.
+ * The upstream FUTO Keyboard code in this repository is licensed under the
+ * FUTO Source First License 1.1-kb (see LICENSE.md); these new files are ours
+ * and are licensed under Apache-2.0.
+ */
+
+package org.futo.inputmethod.latin.tts
+
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URI
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.futo.inputmethod.latin.engine.provider.ProviderEndpoint
+
+/**
+ * One request of the synthesis.
+ *
+ * The body is BINARY: the answer of the speech service is an audio stream, so the
+ * transport of the provider (which carries a text body) cannot be reused here.
+ */
+class TtsHttpRequest(
+    val url: String,
+    val method: String,
+    val headers: Map<String, String>,
+    val body: ByteArray,
+    val timeoutMs: Int,
+)
+
+/**
+ * One answer of the synthesis.
+ *
+ * The class is not a data class on purpose: the equality of two byte arrays is the
+ * equality of their references, and a data class would hide it.
+ */
+class TtsHttpResponse(
+    val statusCode: Int,
+    val body: ByteArray,
+    val headers: Map<String, String> = emptyMap(),
+) {
+
+    /** Whether the answer is a success. */
+    val isSuccessful: Boolean get() = statusCode in 200..299
+}
+
+/**
+ * The transport of the synthesis.
+ *
+ * The engine depends on this interface only, so a test can substitute a fake and no real
+ * network access happens in the test suite.
+ */
+fun interface TtsHttpTransport {
+
+    /**
+     * Executes [request] and returns the answer.
+     *
+     * @throws IOException when the request could not be delivered or the answer could
+     * not be read.
+     */
+    @Throws(IOException::class)
+    fun execute(request: TtsHttpRequest): TtsHttpResponse
+}
+
+/**
+ * The transport of the production: HTTP over [HttpURLConnection].
+ *
+ * The redirects are not followed: the key of the user must never be forwarded to a host
+ * chosen by the service.
+ */
+class UrlConnectionTtsTransport : TtsHttpTransport {
+
+    override fun execute(request: TtsHttpRequest): TtsHttpResponse {
+        val connection = URI(request.url).toURL().openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = request.method
+            connection.connectTimeout = request.timeoutMs
+            connection.readTimeout = request.timeoutMs
+            connection.useCaches = false
+            connection.instanceFollowRedirects = false
+            for ((name, value) in request.headers) {
+                connection.setRequestProperty(name, value)
+            }
+            connection.doOutput = true
+            connection.outputStream.use { stream -> stream.write(request.body) }
+            val statusCode = connection.responseCode
+            val stream = if (statusCode in 200..299) {
+                connection.inputStream
+            } else {
+                connection.errorStream
+            }
+            val bytes = stream?.use { input -> input.readBytes() } ?: ByteArray(0)
+            return TtsHttpResponse(statusCode, bytes, readHeaders(connection))
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    /** The headers of the answer, one value per name. */
+    private fun readHeaders(connection: HttpURLConnection): Map<String, String> {
+        val headers = LinkedHashMap<String, String>()
+        connection.headerFields?.forEach { entry ->
+            val name = entry.key ?: return@forEach
+            val value = entry.value?.firstOrNull() ?: return@forEach
+            headers[name] = value
+        }
+        return headers
+    }
+}
+
+/**
+ * The body of a request of the speech.
+ *
+ * It carries the model of the user, the text and the name of the voice, and NOTHING
+ * ELSE: no history, no context of the keyboard, no other data of the user.
+ */
+object TtsJson {
+
+    /**
+     * The body of a request of the speech, as bytes.
+     *
+     * The name of the voice is the name that the service knows, and not its local
+     * identifier: the identifier is a handle of the settings, the name is the contract
+     * with the service.
+     */
+    fun buildSpeechBody(model: String, text: String, voice: TtsVoice?): ByteArray {
+        val body = buildJsonObject {
+            put("model", model)
+            put("input", text)
+            if (voice != null) {
+                put("voice", voice.name)
+            }
+        }
+        return body.toString().toByteArray(Charsets.UTF_8)
+    }
+}
+
+/**
+ * The external engine of the synthesis: a service that speaks the text through the
+ * OpenAI-compatible endpoint `/v1/audio/speech`.
+ *
+ * The rules implemented here:
+ *  - the engine is off by default and it needs an address and a key: without them no
+ *    request is ever sent;
+ *  - in the offline mode nothing leaves the device: the transport is not called at all;
+ *  - the rule of the endpoint has ONE implementation, in [ProviderEndpoint]: the engine
+ *    asks it and does not decide on its own whether a request may be sent;
+ *  - the key of the user only travels in the `Authorization` header: it is never in the
+ *    body, never in the url and never in the text of a failure;
+ *  - a failure, a timeout, an answer outside of the 2xx range and an answer that cannot
+ *    be read are all a result with the error set: no exception reaches the caller.
+ */
+class RemoteTtsEngine(
+    private val config: TtsConfig,
+    private val transport: TtsHttpTransport = UrlConnectionTtsTransport(),
+) : TtsEngine {
+
+    override val id: String = ID
+
+    override val kind: TtsEngineKind = TtsEngineKind.REMOTE
+
+    override val requiresNetwork: Boolean = true
+
+    override suspend fun synthesize(request: TtsRequest): TtsResult {
+        // The guards come first: nothing leaves the device when the user did not ask
+        // for it.
+        if (!config.enabled) {
+            return failure(REASON_DISABLED)
+        }
+        if (config.offlineOnly) {
+            return failure(REASON_OFFLINE)
+        }
+        if (config.baseUrl.isBlank()) {
+            return failure(REASON_NO_ADDRESS)
+        }
+        if (config.apiKey.isBlank()) {
+            return failure(REASON_NO_KEY)
+        }
+        // The rule of the endpoint has ONE implementation, in [ProviderEndpoint]: a
+        // refused endpoint never reaches the transport.
+        if (ProviderEndpoint.check(config.baseUrl) != ProviderEndpoint.Verdict.ALLOWED) {
+            return failure(REASON_ENDPOINT)
+        }
+        val timeoutMs = config.timeoutMs.coerceAtLeast(1)
+        val httpRequest = TtsHttpRequest(
+            url = ProviderEndpoint.v1Url(config.baseUrl) + SPEECH_PATH,
+            method = "POST",
+            headers = buildHeaders(config.apiKey),
+            body = TtsJson.buildSpeechBody(config.model, request.text, request.voice),
+            timeoutMs = timeoutMs,
+        )
+        val response = try {
+            withContext(Dispatchers.IO) {
+                withTimeout(timeoutMs.toLong()) {
+                    // The transport is blocking: runInterruptible lets the deadline of
+                    // the request interrupt the read of the network.
+                    runInterruptible { transport.execute(httpRequest) }
+                }
+            }
+        } catch (e: TimeoutCancellationException) {
+            return failure(REASON_TIMEOUT)
+        } catch (e: CancellationException) {
+            // The caller went away: the cancellation is not a failure of the engine and
+            // it is propagated. A deadline that expires without its own exception is a
+            // timeout all the same.
+            if (currentCoroutineContext().isActive) {
+                return failure(REASON_TIMEOUT)
+            }
+            throw e
+        } catch (e: Exception) {
+            // The message of a failure may carry the details of the request, so it is
+            // NOT propagated: only the type of the failure is kept.
+            return failure(REASON_FAILED, e)
+        }
+        if (!response.isSuccessful) {
+            return failure(REASON_STATUS + response.statusCode)
+        }
+        val audio = response.body
+        if (audio.isEmpty()) {
+            return failure(REASON_NO_AUDIO)
+        }
+        return TtsResult(audio = audio, format = formatOf(response), engineId = id)
+    }
+
+    /**
+     * The API key only travels in the `Authorization` header, never in the body and
+     * never in the url.
+     */
+    private fun buildHeaders(apiKey: String): Map<String, String> {
+        val headers = LinkedHashMap<String, String>()
+        headers["Content-Type"] = "application/json; charset=utf-8"
+        headers["Accept"] = "audio/mpeg"
+        headers["Authorization"] = "Bearer $apiKey"
+        return headers
+    }
+
+    /**
+     * The format of the audio that came back.
+     *
+     * The service answers with an mp3 unless it says otherwise, but the engine does not
+     * guess: the content type and the first bytes of the stream decide.
+     */
+    private fun formatOf(response: TtsHttpResponse): TtsAudioFormat {
+        val contentType = response.headers.entries
+            .firstOrNull { entry -> entry.key.equals("Content-Type", ignoreCase = true) }
+            ?.value?.lowercase() ?: ""
+        if (contentType.contains("mpeg") || contentType.contains("mp3")) {
+            return TtsAudioFormat.MP3
+        }
+        val body = response.body
+        if (body.size >= 3 &&
+            body[0] == 'I'.code.toByte() &&
+            body[1] == 'D'.code.toByte() &&
+            body[2] == '3'.code.toByte()
+        ) {
+            return TtsAudioFormat.MP3
+        }
+        if (body.size >= 2) {
+            val first = body[0].toInt() and 0xFF
+            val second = body[1].toInt() and 0xFF
+            if (first == 0xFF && (second and 0xE0) == 0xE0) {
+                return TtsAudioFormat.MP3
+            }
+        }
+        return TtsAudioFormat.UNKNOWN
+    }
+
+    /**
+     * A failure of the engine: a result and not an exception.
+     *
+     * The text of the failure never carries the key of the user and never carries the
+     * body of the request.
+     */
+    private fun failure(reason: String, cause: Throwable? = null): TtsResult {
+        val type = cause?.javaClass?.simpleName?.takeIf { it.isNotEmpty() }
+        val detail = if (type == null) "" else " ($type)"
+        return TtsResult(
+            audio = null,
+            format = TtsAudioFormat.UNKNOWN,
+            engineId = id,
+            error = reason + detail,
+        )
+    }
+
+    companion object {
+        /** Stable identifier of the engine. */
+        const val ID: String = "remote"
+
+        /** The path of the speech, after the segment `/v1` of the endpoint. */
+        private const val SPEECH_PATH = "/audio/speech"
+
+        private const val REASON_DISABLED = "the external speech engine is turned off"
+        private const val REASON_OFFLINE = "the keyboard works offline, no speech request is sent"
+        private const val REASON_NO_ADDRESS = "the external speech engine has no address"
+        private const val REASON_NO_KEY = "the external speech engine has no key"
+        private const val REASON_ENDPOINT = "the address of the external speech engine is not usable"
+        private const val REASON_TIMEOUT = "the external speech engine did not answer in time"
+        private const val REASON_FAILED = "the external speech engine failed"
+        private const val REASON_STATUS = "the external speech engine answered with the status "
+        private const val REASON_NO_AUDIO = "the external speech engine answered with no audio"
+    }
+}
