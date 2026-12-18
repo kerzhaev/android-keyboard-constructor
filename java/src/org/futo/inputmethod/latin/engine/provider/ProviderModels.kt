@@ -52,7 +52,27 @@ data class ProviderConfig(
      * the user typed is never written unless the user allowed it.
      */
     val logWriteContent: Boolean = false,
-)
+) {
+
+    /**
+     * The API key never appears in the printed snapshot.
+     *
+     * The generated `toString()` of a data class prints every field: the key would end
+     * up in a crash report or in a log line. The snapshot prints the key masked, the
+     * way the state of the screen does.
+     */
+    override fun toString(): String = "ProviderConfig(" +
+        "enabled=$enabled, " +
+        "offlineOnly=$offlineOnly, " +
+        "baseUrl=$baseUrl, " +
+        "apiKey=***, " +
+        "model=$model, " +
+        "maxContextTokens=$maxContextTokens, " +
+        "timeoutMs=$timeoutMs, " +
+        "type=$type, " +
+        "logWriteContent=$logWriteContent" +
+        ")"
+}
 
 /**
  * Reads the provider settings.

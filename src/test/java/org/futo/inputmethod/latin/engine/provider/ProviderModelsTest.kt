@@ -53,11 +53,28 @@ class ProviderModelsTest {
         assertTrue(config.logWriteContent)
     }
 
-    private fun config(logWriteContent: Boolean = false): ProviderConfig = ProviderConfig(
+    @Test
+    fun thePrintedSnapshotDoesNotShowTheKey() {
+        val config = config(apiKey = "sk-secret-0123456789")
+
+        // The generated `toString()` of a data class prints every field: the snapshot
+        // prints the key masked, so that it never reaches a log or a crash report.
+        val printed = config.toString()
+        assertFalse(printed.contains("sk-secret-0123456789"))
+        assertTrue(printed.contains("apiKey=***"))
+        // The other values are still there: the snapshot is useful in a report.
+        assertTrue(printed.contains("test-model"))
+        assertTrue(printed.contains("openai_compatible"))
+    }
+
+    private fun config(
+        logWriteContent: Boolean = false,
+        apiKey: String = "",
+    ): ProviderConfig = ProviderConfig(
         enabled = true,
         offlineOnly = false,
         baseUrl = "http://127.0.0.1:11434",
-        apiKey = "",
+        apiKey = apiKey,
         model = "test-model",
         maxContextTokens = 32,
         timeoutMs = 1500,
