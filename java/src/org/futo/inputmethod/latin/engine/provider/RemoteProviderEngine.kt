@@ -39,6 +39,9 @@ import org.futo.inputmethod.latin.network.OfflineOnlyNetworkPolicy
  *  - only the last `ai_provider_max_context_tokens` words of the n-gram context are sent;
  *  - the API key only travels in the `Authorization` header of the user provided URL;
  *  - plain HTTP is only allowed towards a loopback server, the key never travels unencrypted;
+ *    the rule of the endpoint has one implementation, in [ProviderEndpoint];
+ *  - the content of the request and of the answer only reaches the journal when the
+ *    option `ai_provider_log_write_content` is on, and the API key is redacted from it;
  *  - the effective deadline is `min(deadline of the caller, configured timeout)` and it is
  *    held in time: the blocking transport call is interruptible;
  *  - a disabled provider, offline-only mode, a timeout or any failure degrade to an empty list,
@@ -94,7 +97,9 @@ class RemoteProviderEngine(
             emptyList()
         } finally {
             // One entry per request: the refusals, the failures and the answers alike.
-            ProviderRequestLog.record(state.toEntry())
+            // The option of the journal is the one of the settings of the request: it
+            // says whether the content of the request and of the answer may be written.
+            ProviderRequestLog.record(state.toEntry(), state.writeContent)
         }
     }
 
@@ -105,6 +110,9 @@ class RemoteProviderEngine(
         val config = settingsSource.read()
         state.provider = config.type
         state.model = config.model
+        // The option of the journal comes from the settings: it survives a restart of
+        // the application and it is off unless the user allowed it.
+        state.writeContent = config.logWriteContent
         // The state of the master switch is published for the whole process: the other
         // network paths of the application (the model package download, the upstream
         // network stack) have no settings source and refuse their requests on this state.
@@ -133,14 +141,26 @@ class RemoteProviderEngine(
             state.reason = ProviderRequestLog.REASON_CONFIG
             return emptyList()
         }
-        val url = buildUrl(config.baseUrl)
-        if (!isTransportAllowed(url)) {
-            // Plain HTTP is only allowed towards a local server: the API key would travel in
-            // clear text. The message carries neither the key nor the URL.
-            logger.log("remote provider: plain HTTP is only allowed for a local server, no request is sent")
-            state.reason = ProviderRequestLog.REASON_INSECURE
-            return emptyList()
+        // The rule of the endpoint has ONE implementation, in [ProviderEndpoint]: the engine asks
+        // it and does not decide on its own whether a request may be sent.
+        when (ProviderEndpoint.check(config.baseUrl)) {
+            ProviderEndpoint.Verdict.ALLOWED -> Unit
+            ProviderEndpoint.Verdict.INSECURE -> {
+                // Plain HTTP is only allowed towards a local server: the API key would travel in
+                // clear text. The message carries neither the key nor the URL.
+                logger.log("remote provider: plain HTTP is only allowed for a local server, no request is sent")
+                state.reason = ProviderRequestLog.REASON_INSECURE
+                return emptyList()
+            }
+            else -> {
+                // The endpoint is not usable: it has no scheme, no host, or a scheme that is
+                // neither http nor https. The configuration of the provider is refused.
+                logger.log("remote provider: the endpoint of the provider is not usable, no request is sent")
+                state.reason = ProviderRequestLog.REASON_CONFIG
+                return emptyList()
+            }
         }
+        val url = ProviderEndpoint.v1Url(config.baseUrl) + CHAT_COMPLETIONS_PATH
         val timeoutMs = effectiveTimeoutMs(request.deadlineMs, config.timeoutMs)
         val words = contextWords(request.ngramContext, config.maxContextTokens)
         if (words.isEmpty()) {
@@ -152,8 +172,9 @@ class RemoteProviderEngine(
         state.requestWords = words.size
         state.requestChars = requestText.length
         // The content is only prepared when the option of the journal is on, and the API key is
-        // removed from it: the key never reaches the journal.
-        state.requestContent = if (ProviderRequestLog.writeContent) {
+        // removed from it: the key never reaches the journal. With the option off the
+        // content is not even prepared.
+        state.requestContent = if (config.logWriteContent) {
             ProviderRequestLog.redact(requestText, config.apiKey)
         } else {
             null
@@ -192,7 +213,7 @@ class RemoteProviderEngine(
             throw ProviderTimeoutException(timeoutMs)
         }
         state.httpStatus = response.statusCode
-        state.responseContent = if (ProviderRequestLog.writeContent) {
+        state.responseContent = if (config.logWriteContent) {
             ProviderRequestLog.redact(response.body, config.apiKey)
         } else {
             null
@@ -204,7 +225,7 @@ class RemoteProviderEngine(
         val content = ProviderJson.parseChatCompletionContent(response.body)
             ?: throw ProviderResponseException()
         // The answer of the model is kept instead of the raw body when it could be read.
-        state.responseContent = if (ProviderRequestLog.writeContent) {
+        state.responseContent = if (config.logWriteContent) {
             ProviderRequestLog.redact(content, config.apiKey)
         } else {
             null
@@ -252,77 +273,6 @@ class RemoteProviderEngine(
             .filter { word -> word.isNotEmpty() && word != NgramContext.BEGINNING_OF_SENTENCE_TAG }
         if (words.size <= maxContextTokens) return words
         return words.subList(words.size - maxContextTokens, words.size)
-    }
-
-    /**
-     * Builds the chat completions URL.
-     *
-     * The base URL may already contain the `/v1` segment (`https://api.openai.com/v1`) or
-     * not (`https://api.openai.com`): the segment is never duplicated.
-     */
-    private fun buildUrl(baseUrl: String): String {
-        val trimmed = baseUrl.trim().trimEnd('/')
-        if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
-            throw ProviderConfigurationException(
-                "The provider base URL must start with http:// or https://"
-            )
-        }
-        val base = if (pathOf(trimmed).trimEnd('/').endsWith(V1_SEGMENT)) {
-            trimmed
-        } else {
-            trimmed + V1_SEGMENT
-        }
-        return base + CHAT_COMPLETIONS_PATH
-    }
-
-    /**
-     * The path of [url], without the query string and without the fragment.
-     */
-    private fun pathOf(url: String): String {
-        val schemeEnd = url.indexOf(SCHEME_SEPARATOR)
-        if (schemeEnd < 0) return ""
-        val afterScheme = url.substring(schemeEnd + SCHEME_SEPARATOR.length)
-        val pathStart = afterScheme.indexOf('/')
-        if (pathStart < 0) return ""
-        val path = afterScheme.substring(pathStart)
-        val cut = path.indexOfFirst { character -> character == '?' || character == '#' }
-        return if (cut >= 0) path.substring(0, cut) else path
-    }
-
-    /**
-     * The host of [url], in lower case and without the brackets of an IPv6 literal.
-     */
-    private fun hostOf(url: String): String {
-        val schemeEnd = url.indexOf(SCHEME_SEPARATOR)
-        if (schemeEnd < 0) return ""
-        val afterScheme = url.substring(schemeEnd + SCHEME_SEPARATOR.length)
-        val authorityEnd = afterScheme.indexOfFirst { character ->
-            character == '/' || character == '?' || character == '#'
-        }
-        val authority = if (authorityEnd < 0) afterScheme else afterScheme.substring(0, authorityEnd)
-        val hostAndPort = authority.substringAfterLast('@')
-        val host = if (hostAndPort.startsWith("[")) {
-            val closing = hostAndPort.indexOf(']')
-            if (closing < 0) hostAndPort else hostAndPort.substring(0, closing + 1)
-        } else {
-            hostAndPort.substringBefore(':')
-        }
-        return host.trim('[', ']').lowercase()
-    }
-
-    /**
-     * True when the request may be sent.
-     *
-     * Plain HTTP is only allowed towards a loopback server (a local Ollama or llama.cpp
-     * server): any other host would receive the API key in clear text.
-     */
-    private fun isTransportAllowed(url: String): Boolean {
-        val schemeEnd = url.indexOf(SCHEME_SEPARATOR)
-        if (schemeEnd < 0) return false
-        val scheme = url.substring(0, schemeEnd).lowercase()
-        if (scheme == HTTPS_SCHEME) return true
-        if (scheme != HTTP_SCHEME) return false
-        return hostOf(url) in LOOPBACK_HOSTS
     }
 
     /**
@@ -395,15 +345,8 @@ class RemoteProviderEngine(
             ProviderType.CUSTOM,
         )
 
-        /** Hosts for which plain HTTP is allowed, because they are local. */
-        private val LOOPBACK_HOSTS: Set<String> = setOf("localhost", "127.0.0.1", "::1")
-
         private const val MIN_TIMEOUT_MS = 1
-        private const val V1_SEGMENT = "/v1"
         private const val CHAT_COMPLETIONS_PATH = "/chat/completions"
-        private const val HTTP_SCHEME = "http"
-        private const val HTTPS_SCHEME = "https"
-        private const val SCHEME_SEPARATOR = "://"
         private const val CONFIDENCE_STEP = 0.05f
         private const val TRIM_CHARS = ".,;:!?\"'()[]{}*`…"
     }
@@ -438,6 +381,15 @@ private class ProviderRequestState {
 
     /** The reason of the outcome; empty while the outcome is unknown. */
     var reason: String = ""
+
+    /**
+     * Whether the journal may write the content of the request and of the answer.
+     *
+     * It is the value of the option of the settings, read with the snapshot of the
+     * request: it survives a restart of the application and it is off unless the user
+     * allowed it.
+     */
+    var writeContent: Boolean = false
 
     /** The content of the request; only there when the option of the journal is on. */
     var requestContent: String? = null

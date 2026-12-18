@@ -60,8 +60,9 @@ data class ProviderRequestLogEntry(
  *
  * The rules of the journal:
  *  - the content of the request and the content of the answer are NOT written by default: the
- *    option `writeContent` is off, and the journal drops the content of an entry when it is
- *    off, whatever the caller passes;
+ *    caller tells the journal whether they may be written (the value of the option of the
+ *    settings, read with the request), and the journal drops the content of an entry when
+ *    they may not;
  *  - the API key never reaches the journal: the object has no field for it, the engine never
  *    gives it, and the helper [redact] removes the key from a content before it is stored;
  *  - the journal never breaks the suggestion: every failure of the journal is swallowed.
@@ -113,10 +114,12 @@ object ProviderRequestLog {
     const val REASON_CANCELLED: String = "cancelled"
 
     /**
-     * Whether the content of the requests and of the answers is written in the journal.
+     * The in-memory copy of the option "write the content", the one the screen shows.
      *
-     * It is off by default: the journal keeps the metadata of the requests, not what the user
-     * typed. The option lives in the memory of the process, like the journal itself.
+     * It is off by default. The value that decides what the journal writes is the one of the
+     * setting `ai_provider_log_write_content`: the engine reads it with the snapshot of the
+     * request and hands it over to [record]. This variable decides nothing by itself, it
+     * only holds the state that the screen shows; the screen reads and writes the setting.
      */
     @Volatile
     var writeContent: Boolean = false
@@ -158,13 +161,15 @@ object ProviderRequestLog {
     /**
      * Records one entry.
      *
-     * The content of the entry is dropped when the option "write the content" is off: the
-     * journal never keeps the content of a request by accident. The oldest entry falls out when
-     * the journal is full.
+     * [writeContent] is the value of the option "write the content" of the request that is
+     * recorded: it comes from the setting `ai_provider_log_write_content`, so it survives a
+     * restart of the application. The content of the entry is dropped when it is off: the
+     * journal never keeps the content of a request by accident. The oldest entry falls out
+     * when the journal is full.
      *
      * The function never throws: a failure of the journal must not break the suggestion.
      */
-    fun record(entry: ProviderRequestLogEntry) {
+    fun record(entry: ProviderRequestLogEntry, writeContent: Boolean = false) {
         try {
             val stored = if (writeContent) entry.truncated() else entry.withoutContent()
             synchronized(lock) {
@@ -198,6 +203,10 @@ object ProviderRequestLog {
      * The function is pure: the journal never keeps a secret, not even for a moment. The engine
      * calls it on the content of a request and on the content of an answer before it hands them
      * over, so that the key of the provider cannot reach the journal.
+     *
+     * The bearer token is removed in both spellings, `Bearer <token>` and `bearer: <token>`:
+     * a server may echo the header it received in either way. An ordinary text that only
+     * mentions a bearer ("bearer of bad news") is kept as it is.
      */
     fun redact(text: String?, secret: String): String? {
         if (text == null) return null
@@ -205,7 +214,11 @@ object ProviderRequestLog {
         if (secret.isNotBlank()) {
             result = result.replace(secret, REDACTED)
         }
-        return BEARER_TOKEN.replace(result, REDACTED)
+        return BEARER_TOKEN.replace(result) { match ->
+            // The token is only a token when it looks like a credential: an ordinary word
+            // that follows the word "bearer" is not a secret and is kept.
+            if (isCredential(match.groupValues[1])) REDACTED else match.value
+        }
     }
 
     /**
@@ -249,6 +262,27 @@ object ProviderRequestLog {
         responseContent = responseContent?.take(MAX_CONTENT_CHARS),
     )
 
-    /** A bearer token of an answer, whatever the server echoed back. */
-    private val BEARER_TOKEN = Regex("(?i)bearer\\s+[^\\s\"',;}]+")
+    /**
+     * A bearer token, in both spellings: `Bearer <token>` and `bearer: <token>`.
+     *
+     * The colon is optional: a server may echo the header it received in either way.
+     */
+    private val BEARER_TOKEN = Regex("(?i)bearer\\s*:?\\s*([^\\s\"',;}]+)")
+
+    /**
+     * True when [token] looks like a credential and not like an ordinary word.
+     *
+     * A bearer token is an opaque string: it holds a digit, a dash or an underscore, or it
+     * is long. An ordinary word ("bearer of bad news") holds none of them and is kept.
+     */
+    private fun isCredential(token: String): Boolean {
+        val clean = token.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}', '"', '\'')
+        if (clean.isEmpty()) return false
+        if (clean.any { character -> character.isDigit() }) return true
+        if (clean.contains('-') || clean.contains('_')) return true
+        return clean.length >= LONG_TOKEN_CHARS
+    }
+
+    /** The length from which a token is long enough to be a credential. */
+    private const val LONG_TOKEN_CHARS: Int = 24
 }

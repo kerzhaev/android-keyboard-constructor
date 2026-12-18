@@ -43,6 +43,15 @@ data class ProviderConfig(
      * `enabled` flag says, so that no context ever leaves the device.
      */
     val type: String = ProviderType.OFF.id,
+    /**
+     * Whether the journal of the provider writes the content of the requests and of the
+     * answers.
+     *
+     * It is read from the frozen key `ai_provider_log_write_content`, so the option
+     * survives a restart of the application. It is off by default: the content of what
+     * the user typed is never written unless the user allowed it.
+     */
+    val logWriteContent: Boolean = false,
 )
 
 /**
@@ -69,6 +78,7 @@ class ContextProviderSettingsSource(private val context: Context) : ProviderSett
         maxContextTokens = context.getSetting(ProviderSettings.MaxContextTokens),
         timeoutMs = context.getSetting(ProviderSettings.TimeoutMs),
         type = context.getSetting(ProviderSettings.Type),
+        logWriteContent = context.getSetting(ProviderSettings.LogWriteContent),
     )
 }
 
