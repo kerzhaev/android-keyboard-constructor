@@ -795,3 +795,24 @@ of the quality (`recordAccepted|recordRejected|recordCorrected`) are called only
 so the statistics screen shows zeros; `registerLocalLmEngine` and `registerRemoteEngine` have no
 call site in the product; the key `LogWriteContent` is declared but nobody reads it yet (that is
 T20F).
+### T20F merged (8bc515f): the option "write the content" of the journal is a setting
+
+The frozen key `ai_provider_log_write_content` is read now: `ProviderConfig` got the field
+`logWriteContent` (default false) and `ContextProviderSettingsSource.read()` reads it with
+`ProviderSettings.LogWriteContent`. The engine passes the value of the request to the journal
+(`ProviderRequestLog.record(entry, writeContent)`), and the content of the request and of the answer
+is PREPARED only when the option is on - with the default the content does not even exist.
+
+The three minors of the review of wave 4B are closed at the same time:
+
+- **the rule of the bearer token** now takes both spellings (`Bearer <token>` and `bearer: <token>`)
+  and only treats the word as a token when it looks like a credential (a digit, a dash, an
+  underscore or a length of 24 and more); the ordinary text "bearer of bad news" stays untouched;
+- **the reason of a refused endpoint** is now `config` and not `error`: the engine asks the ONE
+  implementation of the rule, `ProviderEndpoint.check()` (the file of T13F), and its own copies of
+  the rule (`buildUrl`, `pathOf`, `hostOf`, `isTransportAllowed`) are deleted;
+- **the dead fixture** of the test file is gone: the messages of the logger are asserted now, and
+  the reasons `config`, `insecure`, `no-context` and `cancelled` and the truncation of the content
+  have their own tests.
+
+The merged tree after T20F: **338 tests, 0 failures, 0 errors, 0 skipped in 22 suites**.
