@@ -35,6 +35,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -106,6 +107,9 @@ class CatalogViewModelTest {
         catalogProvider = FakeCatalogProvider(catalog),
         manifestFetcher = FakeManifestFetcher(),
         ioDispatcher = ioDispatcher,
+        // The activation runs in the scope of the process in the product; the tests
+        // give it a scope of their own, so that the activation is synchronous.
+        activationScope = CoroutineScope(Job() + ioDispatcher),
     )
 
     private fun tempRoot(): File {
@@ -277,6 +281,49 @@ class CatalogViewModelTest {
 
         assertEquals(setOf("en:ml4_q6_k-en"), optionStore.written)
         assertEquals("ml4_q6_k-en", model.state.value.activeModels["en"])
+    }
+
+    @Test
+    fun theActivationOfAModelThatIsInstalledInAnotherVersionIsAccepted() {
+        // The storage holds the model in the version 1, the catalog carries the
+        // version 2 of the same model.
+        val installed = manifestOf("ml4_q6_k-en", version = 1)
+        val catalog = manifestOf("ml4_q6_k-en", version = 2)
+        val gateway = FakeGateway(mutableListOf(packageOf(installed)))
+        val optionStore = FakeOptionStore()
+
+        val model = modelOf(gateway, optionStore, catalog = listOf(catalog))
+        model.activate("en", catalog)
+
+        // The value of the setting names a MODEL, not a file: the resolver of the
+        // models finds the installed package by its name and takes the newest
+        // version of them, so the activation of the newer version of the catalog
+        // must not be refused.
+        assertEquals(setOf("en:ml4_q6_k-en"), optionStore.written)
+        assertNull(model.state.value.errorMessage)
+    }
+
+    @Test
+    fun theActivationOfAModelOfAnotherLanguageIsRefused() {
+        // The model is installed, but it does not serve the language of the value:
+        // the resolver would not find it for that language.
+        val manifest = manifestOf("ml4_q6_k-en")
+        val gateway = FakeGateway(mutableListOf(packageOf(manifest)))
+        val optionStore = FakeOptionStore()
+
+        val model = modelOf(gateway, optionStore)
+        model.activate("fr", manifest)
+
+        assertNull("nothing must be written", optionStore.written)
+        assertNotNull("the refusal must be reported", model.state.value.errorMessage)
+    }
+
+    @Test
+    fun theActivationScopeIsTheOneOfTheProcess() {
+        val model = modelOf(FakeGateway(), FakeOptionStore())
+
+        // One scope for the whole process: no job and no dispatcher leak per screen.
+        assertSame(CatalogActivationScope.scope, model.activationScope)
     }
 
     @Test

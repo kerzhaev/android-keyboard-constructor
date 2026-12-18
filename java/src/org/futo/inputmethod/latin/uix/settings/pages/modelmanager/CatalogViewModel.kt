@@ -147,8 +147,11 @@ class CatalogViewModel(
      * scope of the composition is cancelled at that moment and the body of a
      * coroutine that is started in it may never run at all. This scope outlives
      * the composition, therefore the activation always reaches the setting.
+     *
+     * It is the scope of the PROCESS: a scope that was created for every screen
+     * would leak a job and a dispatcher every time the screen was opened.
      */
-    private val activationScope: CoroutineScope = CoroutineScope(SupervisorJob() + ioDispatcher),
+    internal val activationScope: CoroutineScope = CatalogActivationScope.scope,
 ) {
 
     private val _state = MutableStateFlow(CatalogUiState())
@@ -294,7 +297,7 @@ class CatalogViewModel(
             try {
                 val value = InstalledModelResolver.format(language, manifest.name)
                 val updated = withContext(ioDispatcher) {
-                    if (!isInstalled(manifest)) {
+                    if (!isInstalled(language, manifest)) {
                         throw IllegalStateException(
                             "the package " + manifest.name + " is not installed"
                         )
@@ -323,14 +326,32 @@ class CatalogViewModel(
     }
 
     /**
-     * True when the package is really installed in the private storage.
+     * True when the model of the manifest is really installed in the private storage.
+     *
+     * The rule is the rule of the contract: the value of the setting names a MODEL,
+     * not a file. The resolver of the models looks for an installed package with
+     * that NAME, that serves the language, and it takes the newest version of them.
+     * The refusal of the activation therefore compares the name and the language and
+     * NOT the storage key `name@version`: a catalog that carries a newer version of a
+     * model that is already installed must be able to activate it.
      *
      * The call reads the storage, therefore it must run on the IO dispatcher.
      */
-    private fun isInstalled(manifest: ModelPackageManifest): Boolean =
-        gateway.installed().any { installed ->
-            gateway.packageKey(installed.manifest) == gateway.packageKey(manifest)
+    private fun isInstalled(language: String, manifest: ModelPackageManifest): Boolean {
+        val wanted = primaryLanguage(language)
+        return gateway.installed().any { installed ->
+            installed.manifest.name == manifest.name &&
+                installed.manifest.languages.any { declared ->
+                    primaryLanguage(declared) == wanted
+                }
         }
+    }
+
+    /**
+     * The language of a language tag, without the region: `en-US` is `en`.
+     */
+    private fun primaryLanguage(language: String): String =
+        language.trim().lowercase().substringBefore('-').substringBefore('_')
 
     /** Changes the source of the packages and reads the catalog of the new source. */
     fun setSource(source: CatalogSource) {
@@ -439,4 +460,18 @@ class CatalogViewModel(
     private fun fail(message: String) {
         _state.update { it.copy(busy = false, errorMessage = message) }
     }
+}
+
+/**
+ * The scope that carries the activation of a package in the whole process.
+ *
+ * The activation must survive the closing of the screen, so its scope cannot be the
+ * scope of the composition. A scope that was created for every screen would leak a job
+ * and a dispatcher every time the screen was opened: one scope for the whole process
+ * is enough, and it has nothing to cancel.
+ */
+internal object CatalogActivationScope {
+
+    /** The scope of the activations of the whole process. */
+    val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 }
