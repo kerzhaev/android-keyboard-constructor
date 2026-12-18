@@ -22,20 +22,21 @@ import org.junit.Test
  */
 class ConstructorMenuTest {
 
-    /** The four routes of the constructor. */
+    /** The five routes of the constructor. */
     private val routes = listOf(
         ConstructorRoutes.PROVIDER,
         ConstructorRoutes.CATALOG,
         ConstructorRoutes.PROVIDER_LOG,
         ConstructorRoutes.QUALITY,
+        ConstructorRoutes.TRANSFORM,
     )
 
     @Test
-    fun theMenuHoldsExactlyTheFourItemsOfTheConstructor() {
-        assertEquals(4, ConstructorScreens.size)
-        assertEquals(4, ConstructorMenu.settings.size)
+    fun theMenuHoldsExactlyTheFiveItemsOfTheConstructor() {
+        assertEquals(5, ConstructorScreens.size)
+        assertEquals(5, ConstructorMenu.settings.size)
 
-        // The items of the menu are the items of the four screens, in the same order.
+        // The items of the menu are the items of the five screens, in the same order.
         assertEquals(ConstructorScreens.map { it.setting }, ConstructorMenu.settings)
         for (item in ConstructorMenu.settings) {
             assertTrue("an item of the menu has no title", item.name != 0)
@@ -62,9 +63,9 @@ class ConstructorMenuTest {
     }
 
     @Test
-    fun theFourRoutesAreDifferentAndNotEmpty() {
-        assertEquals(4, routes.size)
-        assertEquals(4, routes.toSet().size)
+    fun theFiveRoutesAreDifferentAndNotEmpty() {
+        assertEquals(5, routes.size)
+        assertEquals(5, routes.toSet().size)
 
         for (route in routes) {
             assertTrue("a route of the constructor is empty", route.isNotEmpty())
@@ -87,10 +88,32 @@ class ConstructorMenuTest {
     }
 
     @Test
-    fun theGraphOfTheNavigatorRegistersTheFourRoutes() {
+    fun theGraphOfTheNavigatorRegistersTheFiveRoutes() {
         // The navigator registers the screens out of this list: the list is the
         // registration, so the graph and the menu cannot disagree.
-        assertEquals(4, ConstructorNavGraph.size)
+        assertEquals(5, ConstructorNavGraph.size)
         assertEquals(ConstructorRoutes.ALL, ConstructorNavGraph.map { it.first })
+    }
+
+    @Test
+    fun theScreenOfTheTransformationIsRegisteredUnderItsOwnRoute() {
+        // The route of the transformation of a text is its own.
+        assertEquals("constructor/transform", ConstructorRoutes.TRANSFORM)
+
+        // One screen only carries it.
+        val screens = ConstructorScreens.filter { it.route == ConstructorRoutes.TRANSFORM }
+        assertEquals(1, screens.size)
+        val screen = screens.first()
+
+        // Its title is the title of its item of the menu, and it is its own title.
+        assertEquals(screen.title, screen.setting.name)
+        assertTrue("the item of the transformation has no title", screen.title != 0)
+        assertEquals(1, ConstructorScreens.count { it.title == screen.title })
+
+        // The graph of the navigator opens the screen of the transformation under
+        // the route of the transformation, and under no other route.
+        val bound = ConstructorNavGraph.filter { it.first == ConstructorRoutes.TRANSFORM }
+        assertEquals(1, bound.size)
+        assertSame(screen.screen, bound.first().second)
     }
 }

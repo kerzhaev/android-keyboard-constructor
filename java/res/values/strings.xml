@@ -287,6 +287,8 @@ mobile devices. [CHAR LIMIT=25] -->
     <string name="constructor_provider_log_title">Provider requests</string>
     <!-- The menu of the constructor of the keyboard. The title of the item that opens the statistics of the quality of the suggestions. -->
     <string name="constructor_quality_title">Quality of the suggestions</string>
+    <!-- The menu of the constructor of the keyboard. The title of the item that opens the settings of the transformation of a text. -->
+    <string name="constructor_transform_title">Text transformation</string>
     <!-- The screen of the transformation of a text. The title of the screen. -->
     <string name="transform_settings_title">Text transformation</string>
     <!-- The screen of the transformation of a text. The tip about what leaves the device. -->
