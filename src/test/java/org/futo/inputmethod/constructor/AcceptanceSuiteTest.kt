@@ -68,6 +68,7 @@ import java.io.InputStream
 import java.io.InputStreamReader
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.URLDecoder
 import java.net.Socket
 import java.security.MessageDigest
 import java.util.Locale
@@ -876,18 +877,34 @@ class AcceptanceSuiteTest {
 
     /**
      * The root of the repository, the one the sources of the product live in.
+     *
+     * The root is searched from the working directory of the test and from the place of the
+     * classes of the test: the test must not depend on the directory it is started from.
      */
     private fun repoRoot(): File {
-        var dir: File? = File("").absoluteFile
-        while (dir != null) {
-            if (File(dir, "NOTICE").isFile &&
-                File(dir, "java/src/org/futo/inputmethod/latin/engine").isDirectory
-            ) {
-                return dir
+        val starts = listOf(File("").absoluteFile, codeLocation())
+        for (start in starts) {
+            var dir: File? = start
+            while (dir != null) {
+                if (File(dir, "NOTICE").isFile &&
+                    File(dir, "java/src/org/futo/inputmethod/latin/engine").isDirectory
+                ) {
+                    return dir
+                }
+                dir = dir.parentFile
             }
-            dir = dir.parentFile
         }
         throw AssertionError("the root of the repository was not found")
+    }
+
+    /**
+     * The place of the classes of the test, the directory of the build of the tree.
+     */
+    private fun codeLocation(): File? = try {
+        val location = AcceptanceSuiteTest::class.java.protectionDomain.codeSource?.location
+        if (location == null) null else File(URLDecoder.decode(location.path, "UTF-8"))
+    } catch (e: Exception) {
+        null
     }
 
     private fun relative(root: File, file: File): String =
