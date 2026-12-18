@@ -20,13 +20,25 @@ What this fork changes:
   (OpenAI-compatible), **disabled by default**;
 - an "offline only" switch that blocks every outbound network request the app would otherwise make.
 
+What this fork does not change: the name of the project, the application id
+(`org.futo.inputmethod.latin`) and the name of the repository (`android-keyboard`) stay the ones of the
+upstream project. The fork is developed on the branch `constructor/main` of that repository, and no
+public repository was created for it, so the issue tracker, the clone instructions and the build
+commands below are the ones of the upstream project.
+
 Licensing of this fork:
 
 - everything inherited from FUTO Keyboard stays under the [FUTO Source First License 1.1](LICENSE.md),
   which permits modification and distribution for **non-commercial purposes only**;
 - the original AOSP LatinIME code, up to commit `d847619a2b48945465f840b8d81644fa455cc115`, stays under
   Apache-2.0, as recorded in [NOTICE](NOTICE);
-- the modules added by this fork (`java/src/org/futo/inputmethod/latin/engine/**`, `tools/agent/**`,
+- the modules added by this fork (`java/src/org/futo/inputmethod/latin/engine/**`,
+  `java/src/org/futo/inputmethod/latin/network/**`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/constructor/**`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/**`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/**`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/quality/**`,
+  `java/src/org/futo/inputmethod/latin/xlm/InstalledModelResolver.kt`, `src/test/**`, `tools/agent/**`,
   `docs/**`) are released under Apache-2.0 and carry SPDX headers.
 
 See [NOTICE](NOTICE) for the component-by-component breakdown.
