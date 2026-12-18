@@ -12,6 +12,7 @@ package org.futo.inputmethod.latin.xlm
 import org.futo.inputmethod.latin.engine.ModelPackageManifest
 import org.futo.inputmethod.latin.engine.models.ModelPackage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -193,5 +194,94 @@ class ModelOptionsResolverTest {
         resolve(listOf("en:modelA", "de:modelB", "fr:modelA"), packages)
 
         assertEquals(1, scans)
+    }
+
+    // ------------------------------- the name of the setting cannot leave the directory
+
+    @Test
+    fun refusesANameThatPointsOutsideOfTheModelDirectory() {
+        // The file is outside of the model directory, but a name that walks up the
+        // tree of the model directory would find it.
+        val outside = File(temporaryFolder.root, "outside.gguf")
+            .apply { writeBytes(byteArrayOf(7, 8, 9)) }
+
+        val resolved = resolve(setOf("en:../outside"))
+
+        assertTrue(resolved.isEmpty())
+        assertEquals(1, warnings.size)
+        assertTrue(warnings[0].contains("en"))
+        assertFalse(warnings[0].contains(outside.absolutePath))
+        assertFalse(warnings[0].contains(outside.name))
+        assertFalse(warnings[0].contains(".."))
+    }
+
+    @Test
+    fun refusesANameWithAPathInItWithoutShowingAPath() {
+        val resolved = resolve(setOf("en:../../x"))
+
+        assertTrue(resolved.isEmpty())
+        assertEquals(1, warnings.size)
+        assertTrue(warnings[0].contains("en"))
+        assertFalse(warnings[0].contains(".."))
+        assertFalse(warnings[0].contains("/"))
+        assertFalse(warnings[0].contains("\\"))
+    }
+
+    @Test
+    fun resolvesTheFileOfTheBuiltInDirectoryForAnOrdinaryName() {
+        val builtIn = builtInFileOf("ml4_q6_k-en")
+
+        val resolved = resolve(setOf("en:ml4_q6_k-en"))
+
+        assertNotNull(resolved["en"])
+        assertEquals(builtIn.absolutePath, resolved["en"]!!.file.absolutePath)
+        assertEquals("ml4_q6_k-en", resolved["en"]!!.name)
+        assertTrue(warnings.isEmpty())
+    }
+
+    @Test
+    fun resolvesTheInstalledPackageForAnOrdinaryName() {
+        val payload = payloadOf("ml4_q6_k-en")
+        val packages = listOf(packageOf("ml4_q6_k-en", payloadPath = payload.absolutePath))
+
+        val resolved = resolve(setOf("en:ml4_q6_k-en"), packages)
+
+        assertNotNull(resolved["en"])
+        assertEquals(payload.absolutePath, resolved["en"]!!.file.absolutePath)
+        assertTrue(warnings.isEmpty())
+    }
+
+    @Test
+    fun skipsARefusedNameWithoutAffectingTheOtherValues() {
+        val builtIn = builtInFileOf("modelB")
+
+        val resolved = resolve(setOf("en:../outside", "de:modelB"))
+
+        assertEquals(1, resolved.size)
+        assertEquals(builtIn.absolutePath, resolved["de"]!!.file.absolutePath)
+        assertEquals(1, warnings.size)
+    }
+
+    @Test
+    fun givesTheSameResultWhateverTheOrderOfTheValuesWithARefusedName() {
+        val builtIn = builtInFileOf("modelB")
+
+        val first = resolve(listOf("en:../outside", "de:modelB"))
+        val second = resolve(listOf("de:modelB", "en:../outside"))
+
+        assertEquals(first, second)
+        assertEquals(builtIn.absolutePath, first["de"]!!.file.absolutePath)
+    }
+
+    @Test
+    fun skipsAMalformedValueAndKeepsTheBuiltInFileOfTheOtherValues() {
+        val builtIn = builtInFileOf("modelB")
+
+        val resolved = resolve(setOf("en:modelB", "broken-value"))
+
+        assertEquals(1, resolved.size)
+        assertEquals(builtIn.absolutePath, resolved["en"]!!.file.absolutePath)
+        assertEquals(1, warnings.size)
+        assertTrue(warnings[0].contains("broken-value"))
     }
 }
