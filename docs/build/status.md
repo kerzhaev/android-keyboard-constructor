@@ -23,9 +23,9 @@ Live status of the constructor project. Updated at every wave boundary by the or
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
 APK (54 975 773 bytes after wave 5) and compiles the native code for arm64-v8a, armeabi-v7a, x86 and
-x86_64. The unit tests of the whole repository run green: **319 tests, 0 failures** in 20 suites.
-The last full run on the merged tree (`7b2723b`) took 1m 42s; the APK was rebuilt on the same tree
-(`BUILD SUCCESSFUL in 2m 5s`).
+x86_64. The unit tests of the whole repository run green: **369 tests, 0 failures, 0 errors, 0 skipped** in 23
+suites. The last full run on the merged tree (`7e35035`, after the merge of T21F) took 1m 14s; the APK
+was rebuilt on the same tree at the end of wave 5 (`BUILD SUCCESSFUL in 2m 5s`).
 
 The tracked sources are now **pristine**: the temporary stubs of `EmojiAction.kt` and
 `xlm/ModelPaths.kt` were replaced by local placeholder resources (`java/res/raw/emoji_i18n.bin` and
@@ -895,3 +895,31 @@ The merged tree after T24G: **360 tests, 0 failures, 0 errors, 0 skipped in 22 s
 The NOTICE claims that every file that the fork added carries the SPDX header. Three working notes
 (`docs/build/baseline.md`, `docs/build/status.md`, `docs/parallel/contracts.md`) did not carry it -
 the orchestrator added it to them. The three files of `tools/agent/` are the task T27 (in work).
+
+### T21F merged (7e35035): the counters of the quality are fed by the flow of the suggestions
+
+The screen of the statistics showed zeros because nothing called the counters: the store was a dead
+class, exactly like the offline guard was before the task T19F. The three events are now hooked in
+the real input flow of the keyboard:
+
+- accepted - `InputLogic.java:533` in `onPickSuggestionManually`: the user takes a word of the strip.
+  The hook is after the early exits of the punctuation, of the undo and of the application words, so
+  only the words of the keyboard are counted.
+- rejected - `InputLogic.java:2842` in `commitTyped` and `InputLogic.java:2921` in
+  `commitCurrentAutoCorrection`: the user commits a word that the strip did not offer. The list of
+  the offered words is taken BEFORE the commit, so a race with the strip cannot produce a false
+  count.
+- corrected - `InputLogic.java:2239` in `revertCommit`: the user undoes the correction of the
+  keyboard with a backspace. The path is only reached when the committed word is not the typed one.
+
+The store is reached from the product code through `EngineWiring.qualityStore()`, the same holder
+that the screen of the statistics reads. The counting is a side effect: no word of the strip
+changes, there is no I/O, no lock on the hot path and no exception of the counter ever reaches the
+input path - the input logic falls back to a disabled recorder when the store is not reachable.
+
+**What is deliberately NOT counted:** the replacement of a correction by the user inside a word (the
+move of the cursor erases the only record of the correction), the autocorrection that the user left
+alone, the swipe path and the words of the applications. A counter that stays at zero is better than
+a counter that lies.
+
+The merged tree after T21F: **369 tests, 0 failures, 0 errors, 0 skipped in 23 suites**.
