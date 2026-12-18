@@ -287,4 +287,40 @@ mobile devices. [CHAR LIMIT=25] -->
     <string name="constructor_provider_log_title">Provider requests</string>
     <!-- The menu of the constructor of the keyboard. The title of the item that opens the statistics of the quality of the suggestions. -->
     <string name="constructor_quality_title">Quality of the suggestions</string>
+    <!-- The screen of the choice of the ASR model of the voice input. The title of the screen. -->
+    <string name="asr_settings_title">Voice input model</string>
+    <!-- The screen of the choice of the ASR model of the voice input. The text that explains the choice. -->
+    <string name="asr_settings_tip">The speech is recognized either on the device, with the model that is built into the keyboard or with a model package that you installed, or on a server of your own.</string>
+    <!-- The screen of the choice of the ASR model of the voice input. The title of the group of the mode of the recognition. -->
+    <string name="asr_mode_title">Where the speech is recognized</string>
+    <!-- The screen of the choice of the ASR model of the voice input. The name of the mode that recognizes the speech on the device. -->
+    <string name="asr_mode_local">On the device</string>
+    <!-- The screen of the choice of the ASR model of the voice input. The name of the mode that recognizes the speech on a server. -->
+    <string name="asr_mode_server">On your server</string>
+    <!-- The screen of the choice of the ASR model of the voice input. The title of the group of the model on the device. -->
+    <string name="asr_local_title">The model on the device</string>
+    <!-- The screen of the choice of the ASR model of the voice input. The name of the model that is built into the keyboard. -->
+    <string name="asr_local_builtin">The built in model</string>
+    <!-- The screen of the choice of the ASR model of the voice input. The name of an installed model package: the name and the version. -->
+    <string name="asr_local_package_label">%1$s %2$d</string>
+    <!-- The screen of the choice of the ASR model of the voice input. The name of a model package that is chosen but that is not installed. -->
+    <string name="asr_local_package_missing">%1$s (not installed)</string>
+    <!-- The screen of the choice of the ASR model of the voice input. The text that is shown when no model package is installed. -->
+    <string name="asr_local_none">No model package is installed: the built in model is used.</string>
+    <!-- The screen of the choice of the ASR model of the voice input. The title of the group of the server. -->
+    <string name="asr_server_title">The server</string>
+    <!-- The screen of the choice of the ASR model of the voice input. The label of the field of the endpoint of the server. -->
+    <string name="asr_server_base_url">Endpoint (URL)</string>
+    <!-- The screen of the choice of the ASR model of the voice input. The label of the field of the key of the server. -->
+    <string name="asr_server_api_key">API key</string>
+    <!-- The screen of the choice of the ASR model of the voice input. The label of the field of the model of the server. -->
+    <string name="asr_server_model">Model</string>
+    <!-- The screen of the choice of the ASR model of the voice input. The warning of the server when the keyboard works offline. -->
+    <string name="asr_warning_offline_server">The keyboard works offline: the server cannot be used, the model on the device is used instead.</string>
+    <!-- The screen of the choice of the ASR model of the voice input. The warning of the server that is not configured completely. -->
+    <string name="asr_warning_server_incomplete">The server is not configured completely: the model on the device is used instead.</string>
+    <!-- The screen of the choice of the ASR model of the voice input. The warning of the endpoint of the server that is refused. -->
+    <string name="asr_warning_server_endpoint_refused">The endpoint of the server is refused: the model on the device is used instead.</string>
+    <!-- The screen of the choice of the ASR model of the voice input. The warning of the model package that is not installed. -->
+    <string name="asr_warning_local_package_missing">The chosen model package is not installed: the built in model is used instead.</string>
 </resources>
