@@ -10,12 +10,18 @@
 package org.futo.inputmethod.latin.uix.settings.pages.provider
 
 import android.content.Context
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import org.futo.inputmethod.latin.engine.ProviderSettings
 import org.futo.inputmethod.latin.engine.ProviderType
+import org.futo.inputmethod.latin.engine.provider.ProviderEndpoint
+import org.futo.inputmethod.latin.uix.SettingsKey
 import org.futo.inputmethod.latin.uix.getSetting
 import org.futo.inputmethod.latin.uix.setSetting
 
@@ -34,7 +40,26 @@ data class ProviderSettingsSnapshot(
     val timeoutMs: Int = ProviderSettings.TimeoutMs.default,
     val enabled: Boolean = ProviderSettings.Enabled.default,
     val offlineOnly: Boolean = ProviderSettings.OfflineOnly.default,
-)
+) {
+
+    /**
+     * The API key never appears in the printed snapshot.
+     *
+     * The generated `toString()` of a data class prints every field: the key
+     * would end up in a crash report or in a log line. The snapshot prints the
+     * key masked, like the state of the screen does.
+     */
+    override fun toString(): String = "ProviderSettingsSnapshot(" +
+        "type=$type, " +
+        "baseUrl=$baseUrl, " +
+        "apiKey=***, " +
+        "model=$model, " +
+        "maxContextTokens=$maxContextTokens, " +
+        "timeoutMs=$timeoutMs, " +
+        "enabled=$enabled, " +
+        "offlineOnly=$offlineOnly" +
+        ")"
+}
 
 /**
  * Reads the provider settings.
@@ -54,14 +79,44 @@ interface ProviderSettingsWriter {
 }
 
 /**
+ * The place where the values of the provider settings really live.
+ *
+ * The production implementation writes to the datastore of the application; the
+ * tests use a map, so that the rule of the writes can be checked on a plain JVM,
+ * without Android.
+ */
+interface ProviderSettingsBackend {
+
+    /** The value of [key], or its default when it was never written. */
+    fun <T> get(key: SettingsKey<T>): T
+
+    /** Writes [value] into [key]. */
+    suspend fun <T> set(key: SettingsKey<T>, value: T)
+}
+
+/**
+ * The production backend: the datastore of the application.
+ *
+ * It reads and writes the frozen keys with `getSetting` and `setSetting`,
+ * nothing else.
+ */
+class ContextProviderSettingsBackend(
+    private val context: Context,
+) : ProviderSettingsBackend {
+
+    override fun <T> get(key: SettingsKey<T>): T = context.getSetting(key)
+
+    override suspend fun <T> set(key: SettingsKey<T>, value: T) = context.setSetting(key, value)
+}
+
+/**
  * The production store: the only place that touches the settings.
  *
- * It reads and writes the frozen keys with `getSetting` and `setSetting`, nothing
- * else. Only the values that changed are written, so that the API key is written
- * once, when the user changes it.
+ * It reads and writes the frozen keys, nothing else. Only the values that changed
+ * are written, so that the API key is written once, when the user changes it.
  */
 class ContextProviderSettingsStore(
-    private val context: Context,
+    private val backend: ProviderSettingsBackend,
 ) : ProviderSettingsReader, ProviderSettingsWriter {
 
     /** The last known values, used to write only what changed. */
@@ -69,65 +124,67 @@ class ContextProviderSettingsStore(
 
     override fun read(): ProviderSettingsSnapshot {
         val snapshot = ProviderSettingsSnapshot(
-            type = context.getSetting(ProviderSettings.Type),
-            baseUrl = context.getSetting(ProviderSettings.BaseUrl),
-            apiKey = context.getSetting(ProviderSettings.ApiKey),
-            model = context.getSetting(ProviderSettings.Model),
-            maxContextTokens = context.getSetting(ProviderSettings.MaxContextTokens),
-            timeoutMs = context.getSetting(ProviderSettings.TimeoutMs),
-            enabled = context.getSetting(ProviderSettings.Enabled),
-            offlineOnly = context.getSetting(ProviderSettings.OfflineOnly),
+            type = backend.get(ProviderSettings.Type),
+            baseUrl = backend.get(ProviderSettings.BaseUrl),
+            apiKey = backend.get(ProviderSettings.ApiKey),
+            model = backend.get(ProviderSettings.Model),
+            maxContextTokens = backend.get(ProviderSettings.MaxContextTokens),
+            timeoutMs = backend.get(ProviderSettings.TimeoutMs),
+            enabled = backend.get(ProviderSettings.Enabled),
+            offlineOnly = backend.get(ProviderSettings.OfflineOnly),
         )
         lastSnapshot = snapshot
         return snapshot
     }
 
     override suspend fun write(snapshot: ProviderSettingsSnapshot) {
-        val previous = lastSnapshot
-        if (previous == null) {
-            writeAll(snapshot)
-        } else {
-            if (previous.type != snapshot.type) {
-                context.setSetting(ProviderSettings.Type, snapshot.type)
-            }
-            if (previous.baseUrl != snapshot.baseUrl) {
-                context.setSetting(ProviderSettings.BaseUrl, snapshot.baseUrl)
-            }
-            if (previous.apiKey != snapshot.apiKey) {
-                context.setSetting(ProviderSettings.ApiKey, snapshot.apiKey)
-            }
-            if (previous.model != snapshot.model) {
-                context.setSetting(ProviderSettings.Model, snapshot.model)
-            }
-            if (previous.maxContextTokens != snapshot.maxContextTokens) {
-                context.setSetting(ProviderSettings.MaxContextTokens, snapshot.maxContextTokens)
-            }
-            if (previous.timeoutMs != snapshot.timeoutMs) {
-                context.setSetting(ProviderSettings.TimeoutMs, snapshot.timeoutMs)
-            }
-            if (previous.enabled != snapshot.enabled) {
-                context.setSetting(ProviderSettings.Enabled, snapshot.enabled)
-            }
-            if (previous.offlineOnly != snapshot.offlineOnly) {
-                context.setSetting(ProviderSettings.OfflineOnly, snapshot.offlineOnly)
-            }
+        // The first write compares with the values that are stored, so that only
+        // the values that really changed are written.
+        val previous = lastSnapshot ?: read()
+        if (previous.type != snapshot.type) {
+            backend.set(ProviderSettings.Type, snapshot.type)
+        }
+        if (previous.baseUrl != snapshot.baseUrl) {
+            backend.set(ProviderSettings.BaseUrl, snapshot.baseUrl)
+        }
+        if (previous.apiKey != snapshot.apiKey) {
+            backend.set(ProviderSettings.ApiKey, snapshot.apiKey)
+        }
+        if (previous.model != snapshot.model) {
+            backend.set(ProviderSettings.Model, snapshot.model)
+        }
+        if (previous.maxContextTokens != snapshot.maxContextTokens) {
+            backend.set(ProviderSettings.MaxContextTokens, snapshot.maxContextTokens)
+        }
+        if (previous.timeoutMs != snapshot.timeoutMs) {
+            backend.set(ProviderSettings.TimeoutMs, snapshot.timeoutMs)
+        }
+        if (previous.enabled != snapshot.enabled) {
+            backend.set(ProviderSettings.Enabled, snapshot.enabled)
+        }
+        if (previous.offlineOnly != snapshot.offlineOnly) {
+            backend.set(ProviderSettings.OfflineOnly, snapshot.offlineOnly)
         }
         // The values are only forgotten once they are written: a failed write is
         // written again with the next change.
         lastSnapshot = snapshot
     }
-
-    private suspend fun writeAll(snapshot: ProviderSettingsSnapshot) {
-        context.setSetting(ProviderSettings.Type, snapshot.type)
-        context.setSetting(ProviderSettings.BaseUrl, snapshot.baseUrl)
-        context.setSetting(ProviderSettings.ApiKey, snapshot.apiKey)
-        context.setSetting(ProviderSettings.Model, snapshot.model)
-        context.setSetting(ProviderSettings.MaxContextTokens, snapshot.maxContextTokens)
-        context.setSetting(ProviderSettings.TimeoutMs, snapshot.timeoutMs)
-        context.setSetting(ProviderSettings.Enabled, snapshot.enabled)
-        context.setSetting(ProviderSettings.OfflineOnly, snapshot.offlineOnly)
-    }
 }
+
+/**
+ * Starts the write of a value of the screen.
+ *
+ * The coroutine starts UNDISPATCHED: its body runs right away, in the handler of
+ * the user, until the first real suspension - that is, until the write has
+ * reached the datastore. The scope of the composition is cancelled when the
+ * screen leaves it, and a write that was only queued would be lost: the user
+ * would believe that the endpoint or the API key was saved, and it was not.
+ *
+ * The datastore applies a write that reached it, even when the caller is
+ * cancelled afterwards: the loss was only possible before the body had started.
+ */
+fun CoroutineScope.launchProviderWrite(block: suspend () -> Unit): Job =
+    launch(start = CoroutineStart.UNDISPATCHED) { block() }
 
 /**
  * The view model of the provider screen.
@@ -210,35 +267,25 @@ class ProviderViewModel(
          */
         const val API_KEY_IS_MASKED: Boolean = true
 
-        /** The hosts for which a plain HTTP endpoint is allowed: they are local. */
-        private val LOOPBACK_HOSTS: Set<String> = setOf("localhost", "127.0.0.1", "::1")
-
         /**
          * True when the endpoint may be used.
          *
-         * HTTPS is allowed anywhere; a plain HTTP only towards a local server,
-         * because the API key would travel in clear text otherwise. The `/v1`
-         * segment is optional: the endpoint is accepted with and without it.
+         * The rule lives in [ProviderEndpoint], the only implementation of it: the
+         * screen and the engine cannot disagree.
          */
-        fun isEndpointAllowed(url: String): Boolean {
-            val trimmed = url.trim()
-            if (trimmed.isEmpty()) return false
-            return when (schemeOf(trimmed)) {
-                "https" -> true
-                "http" -> isLoopbackHost(hostOf(trimmed))
-                else -> false
-            }
-        }
+        fun isEndpointAllowed(url: String): Boolean = ProviderEndpoint.isAllowed(url)
 
         /** True when the host is a local one. */
-        fun isLoopbackHost(host: String): Boolean =
-            host.trim('[', ']').lowercase() in LOOPBACK_HOSTS
+        fun isLoopbackHost(host: String): Boolean = ProviderEndpoint.isLoopbackHost(host)
 
         /**
          * The warnings of these values.
          *
-         * The configuration is only checked when the user means to use the provider:
-         * a provider that is off does not need an endpoint.
+         * The validity of the configuration does not depend on the switch of the
+         * provider: the warnings of the endpoint are computed always, so that the
+         * user sees the problem of what he typed before he switches the provider
+         * on. The fact that the provider does not work is reported apart, by
+         * [ProviderWarning.PROVIDER_DISABLED] and its neighbours.
          */
         fun warningsFor(state: ProviderUiState): List<ProviderWarning> {
             val warnings = mutableListOf<ProviderWarning>()
@@ -251,21 +298,19 @@ class ProviderViewModel(
             if (state.type == ProviderType.OFF) {
                 warnings.add(ProviderWarning.TYPE_IS_OFF)
             }
-            if (state.enabled && state.type != ProviderType.OFF) {
-                if (state.baseUrl.isBlank()) {
-                    warnings.add(ProviderWarning.MISSING_ENDPOINT)
-                } else if (!isEndpointAllowed(state.baseUrl)) {
-                    warnings.add(ProviderWarning.INSECURE_ENDPOINT)
-                }
-                if (state.model.isBlank()) {
-                    warnings.add(ProviderWarning.MISSING_MODEL)
-                }
-                if (state.maxContextTokens <= 0) {
-                    warnings.add(ProviderWarning.INVALID_CONTEXT_LIMIT)
-                }
-                if (state.timeoutMs <= 0) {
-                    warnings.add(ProviderWarning.INVALID_TIMEOUT)
-                }
+            if (state.baseUrl.isBlank()) {
+                warnings.add(ProviderWarning.MISSING_ENDPOINT)
+            } else if (!isEndpointAllowed(state.baseUrl)) {
+                warnings.add(ProviderWarning.INSECURE_ENDPOINT)
+            }
+            if (state.model.isBlank()) {
+                warnings.add(ProviderWarning.MISSING_MODEL)
+            }
+            if (state.maxContextTokens <= 0) {
+                warnings.add(ProviderWarning.INVALID_CONTEXT_LIMIT)
+            }
+            if (state.timeoutMs <= 0) {
+                warnings.add(ProviderWarning.INVALID_TIMEOUT)
             }
             return warnings
         }
@@ -312,27 +357,5 @@ class ProviderViewModel(
             enabled = snapshot.enabled,
             offlineOnly = snapshot.offlineOnly,
         )
-
-        /** The scheme of the url, in lower case, or null when there is none. */
-        private fun schemeOf(url: String): String? {
-            val index = url.indexOf("://")
-            if (index <= 0) return null
-            return url.substring(0, index).lowercase()
-        }
-
-        /** The host of the url, in lower case and without the brackets of an IPv6 literal. */
-        private fun hostOf(url: String): String {
-            val afterScheme = url.substringAfter("://", url)
-            val authority = afterScheme.substringBefore('/')
-                .substringBefore('?')
-                .substringBefore('#')
-            val hostAndPort = authority.substringAfterLast('@')
-            return if (hostAndPort.startsWith("[")) {
-                val closing = hostAndPort.indexOf(']')
-                if (closing < 0) hostAndPort else hostAndPort.substring(0, closing + 1)
-            } else {
-                hostAndPort.substringBefore(':')
-            }
-        }
     }
 }

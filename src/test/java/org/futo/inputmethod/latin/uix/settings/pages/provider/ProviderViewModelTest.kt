@@ -9,9 +9,18 @@
 
 package org.futo.inputmethod.latin.uix.settings.pages.provider
 
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.futo.inputmethod.latin.engine.ProviderSettings
 import org.futo.inputmethod.latin.engine.ProviderType
+import org.futo.inputmethod.latin.uix.SettingsKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -50,19 +59,19 @@ class ProviderViewModelTest {
     }
 
     @Test
-    fun theDefaultsDoNotWarnAboutTheConfiguration() = runBlocking {
+    fun theConfigurationIsCheckedEvenWhenTheProviderIsOff() = runBlocking {
         val store = FakeStore()
         val viewModel = ProviderViewModel(store, store)
 
         viewModel.load()
 
-        // The provider is off by default: the user is not told that the endpoint is
-        // missing, but that the provider does not work.
+        // The provider is off by default: the fact that it does not work is
+        // reported apart, and the configuration is checked all the same.
         val warnings = viewModel.state.value.warnings
         assertTrue(warnings.contains(ProviderWarning.PROVIDER_DISABLED))
         assertTrue(warnings.contains(ProviderWarning.TYPE_IS_OFF))
-        assertFalse(warnings.contains(ProviderWarning.MISSING_ENDPOINT))
-        assertFalse(warnings.contains(ProviderWarning.MISSING_MODEL))
+        assertTrue(warnings.contains(ProviderWarning.MISSING_ENDPOINT))
+        assertTrue(warnings.contains(ProviderWarning.MISSING_MODEL))
     }
 
     // ------------------------------------------------------------ the offline mode
@@ -165,6 +174,64 @@ class ProviderViewModelTest {
         assertFalse(ProviderViewModel.isEndpointAllowed(""))
     }
 
+    @Test
+    fun anEndpointWithoutAHostIsRefused() = runBlocking {
+        assertFalse(ProviderViewModel.isEndpointAllowed("https://"))
+        assertFalse(ProviderViewModel.isEndpointAllowed("http://"))
+
+        val store = FakeStore()
+        val viewModel = ProviderViewModel(store, store)
+        viewModel.load()
+        viewModel.onEnabledChanged(true)
+        viewModel.onTypeSelected(ProviderType.OPENAI_COMPATIBLE)
+        viewModel.onModelChanged("gpt-4o-mini")
+
+        // The host is empty: the request would be impossible.
+        viewModel.onBaseUrlChanged("https://")
+
+        val state = viewModel.state.value
+        assertTrue(state.warnings.contains(ProviderWarning.INSECURE_ENDPOINT))
+        assertFalse(state.usable)
+    }
+
+    // -------------------------------------------------- the warnings of the screen
+
+    @Test
+    fun theWarningsOfTheEndpointAreShownWhileTheProviderIsOff() = runBlocking {
+        val store = FakeStore()
+        val viewModel = ProviderViewModel(store, store)
+        viewModel.load()
+
+        // The provider is still off: the user typed an endpoint that is refused
+        // and he must see it right away.
+        viewModel.onBaseUrlChanged("http://api.openai.com")
+
+        val warnings = viewModel.state.value.warnings
+        assertTrue(warnings.contains(ProviderWarning.INSECURE_ENDPOINT))
+        // The fact that the provider does not work is reported apart.
+        assertTrue(warnings.contains(ProviderWarning.PROVIDER_DISABLED))
+        assertFalse(viewModel.state.value.usable)
+    }
+
+    @Test
+    fun theWarningsOfTheEndpointAreTheSameWhileTheProviderIsOffAndOn() = runBlocking {
+        val store = FakeStore()
+        val viewModel = ProviderViewModel(store, store)
+        viewModel.load()
+        viewModel.onTypeSelected(ProviderType.OPENAI_COMPATIBLE)
+        viewModel.onModelChanged("gpt-4o-mini")
+        viewModel.onBaseUrlChanged("http://api.openai.com")
+
+        val off = viewModel.state.value.warnings
+        viewModel.onEnabledChanged(true)
+        val on = viewModel.state.value.warnings
+
+        assertTrue(off.contains(ProviderWarning.INSECURE_ENDPOINT))
+        assertTrue(on.contains(ProviderWarning.INSECURE_ENDPOINT))
+        assertTrue(off.contains(ProviderWarning.PROVIDER_DISABLED))
+        assertFalse(on.contains(ProviderWarning.PROVIDER_DISABLED))
+    }
+
     // ----------------------------------------------------------------- the API key
 
     @Test
@@ -179,6 +246,28 @@ class ProviderViewModelTest {
         assertTrue(state.apiKeyMasked)
         assertFalse(state.toString().contains("s3cr3t-key"))
         assertTrue(state.toString().contains("apiKey=***"))
+    }
+
+    @Test
+    fun theSnapshotNeverPrintsTheApiKey() {
+        val snapshot = ProviderSettingsSnapshot(
+            type = ProviderType.OPENAI_COMPATIBLE.id,
+            baseUrl = "https://api.openai.com",
+            apiKey = "sk-SECRET-123456",
+            model = "gpt-4o-mini",
+            maxContextTokens = 16,
+            timeoutMs = 900,
+            enabled = true,
+            offlineOnly = false,
+        )
+
+        val printed = snapshot.toString()
+
+        assertFalse(printed.contains("sk-SECRET-123456"))
+        assertTrue(printed.contains("apiKey=***"))
+        // The values that are not secrets are still printed.
+        assertTrue(printed.contains("https://api.openai.com"))
+        assertTrue(printed.contains("gpt-4o-mini"))
     }
 
     // -------------------------------------------------------------------- the writes
@@ -237,6 +326,59 @@ class ProviderViewModelTest {
         assertTrue(state.usable)
     }
 
+    @Test
+    fun theStoreIsWrittenOnlyWhenTheValueChanged() = runBlocking {
+        val backend = RecordingBackend()
+        val store = ContextProviderSettingsStore(backend)
+        val viewModel = ProviderViewModel(store, store)
+        viewModel.load()
+        backend.writes.clear()
+
+        // The value changed: it is written, and only it.
+        viewModel.onApiKeyChanged("sk-written-once")
+        assertEquals(1, backend.writes.size)
+        assertEquals(ProviderSettings.ApiKey, backend.writes[0].first)
+        assertEquals("sk-written-once", backend.writes[0].second)
+
+        // The value did not change: the store is not written at all.
+        viewModel.onApiKeyChanged("sk-written-once")
+        assertEquals(1, backend.writes.size)
+
+        // Another value changed: it is written too.
+        viewModel.onModelChanged("gpt-4o-mini")
+        assertEquals(2, backend.writes.size)
+        assertEquals(ProviderSettings.Model, backend.writes[1].first)
+        assertEquals("gpt-4o-mini", backend.writes[1].second)
+    }
+
+    // ------------------------------------------- the write is never lost by the screen
+
+    @Test
+    fun aChangeReachesTheStoreWhenTheScreenLeavesTheCompositionRightAfter() = runBlocking {
+        val backend = SlowBackend()
+        val store = ContextProviderSettingsStore(backend)
+        val viewModel = ProviderViewModel(store, store)
+        viewModel.load()
+
+        val dispatcher = ManualDispatcher()
+        val scope = CoroutineScope(dispatcher + Job())
+
+        // The user typed a value: the write starts right away, in the handler.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            viewModel.onApiKeyChanged("sk-written-before-the-screen-left")
+        }
+        // The screen leaves the composition in the same frame: its scope dies.
+        scope.cancel()
+        dispatcher.runPending()
+
+        // The value reached the store, even though the caller was cancelled.
+        assertTrue(
+            backend.writes.any { (key, value) ->
+                key == ProviderSettings.ApiKey && value == "sk-written-before-the-screen-left"
+            }
+        )
+    }
+
     // --------------------------------------------------------------------- helper
 
     /**
@@ -253,6 +395,75 @@ class ProviderViewModelTest {
         override suspend fun write(snapshot: ProviderSettingsSnapshot) {
             this.snapshot = snapshot
             writes.add(snapshot)
+        }
+    }
+
+    /**
+     * The datastore of the tests: it keeps the values and it records every write.
+     */
+    private class RecordingBackend : ProviderSettingsBackend {
+
+        private val values: MutableMap<SettingsKey<*>, Any?> = mutableMapOf()
+
+        /** Every write, in the order it happened. */
+        val writes: MutableList<Pair<SettingsKey<*>, Any?>> = mutableListOf()
+
+        @Suppress("UNCHECKED_CAST")
+        override fun <T> get(key: SettingsKey<T>): T {
+            val stored = values[key] ?: return key.default
+            return stored as T
+        }
+
+        override suspend fun <T> set(key: SettingsKey<T>, value: T) {
+            values[key] = value
+            writes.add(key to value)
+        }
+    }
+
+    /**
+     * A datastore that answers late, like the real one: the value is written at
+     * once and the caller waits for the answer of the datastore.
+     */
+    private class SlowBackend : ProviderSettingsBackend {
+
+        private val values: MutableMap<SettingsKey<*>, Any?> = mutableMapOf()
+
+        /** Every write, in the order it happened. */
+        val writes: MutableList<Pair<SettingsKey<*>, Any?>> = mutableListOf()
+
+        @Suppress("UNCHECKED_CAST")
+        override fun <T> get(key: SettingsKey<T>): T {
+            val stored = values[key] ?: return key.default
+            return stored as T
+        }
+
+        override suspend fun <T> set(key: SettingsKey<T>, value: T) {
+            values[key] = value
+            writes.add(key to value)
+            // The datastore answers later: the caller waits for the answer.
+            awaitCancellation()
+        }
+    }
+
+    /**
+     * A dispatcher that does nothing until it is told to.
+     *
+     * It is the model of the dispatcher of the composition: the body of a
+     * coroutine is queued and only runs when the thread comes back to it.
+     */
+    private class ManualDispatcher : CoroutineDispatcher() {
+
+        private val tasks: MutableList<Runnable> = mutableListOf()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            tasks.add(block)
+        }
+
+        /** Runs everything that was queued. */
+        fun runPending() {
+            while (tasks.isNotEmpty()) {
+                tasks.removeAt(0).run()
+            }
         }
     }
 }

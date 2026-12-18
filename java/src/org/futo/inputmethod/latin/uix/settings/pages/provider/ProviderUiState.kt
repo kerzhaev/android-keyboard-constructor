@@ -33,7 +33,7 @@ enum class ProviderWarning {
     /** The model is missing. */
     MISSING_MODEL,
 
-    /** The endpoint would be refused: it is not https and it is not a local server. */
+    /** The endpoint would be refused: it has no host, or it is not https and it is not local. */
     INSECURE_ENDPOINT,
 
     /** The limit of the context is not usable. */
@@ -57,12 +57,13 @@ enum class ProviderWarning {
         TYPE_IS_OFF ->
             "The type of the provider is off: it does not work at all."
         MISSING_ENDPOINT ->
-            "The endpoint is missing: the provider does not work."
+            "The endpoint is missing."
         MISSING_MODEL ->
-            "The model is missing: the provider does not work."
+            "The model is missing."
         INSECURE_ENDPOINT ->
-            "The endpoint is refused: it must start with https://; a plain http:// is only " +
-                "allowed for a local server (localhost, 127.0.0.1, ::1)."
+            "The endpoint is refused: it must be an absolute url with a host and with " +
+                "https://; a plain http:// is only allowed for a local server " +
+                "(localhost, 127.0.0.1, ::1)."
         INVALID_CONTEXT_LIMIT ->
             "The limit of the context must be at least 1 word."
         INVALID_TIMEOUT ->
