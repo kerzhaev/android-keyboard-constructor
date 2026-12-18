@@ -79,56 +79,117 @@ header. The header is the block that opens the file:
 
 The full text of the Apache-2.0 license is in `NOTICE`, after the notice of the modification.
 
-### The files that carry the header
-
-The constructor project added 59 files to the tree. 53 of them carry the SPDX header:
-
-* the engine layer, 22 files:
-  `java/src/org/futo/inputmethod/latin/engine/EngineRegistry.kt`,
-  `EngineWiring.kt`, `ModelPackageManifest.kt`, `ProviderSettings.kt`, `SuggestEngine.kt`,
-  `SuggestRequest.kt`, `SuggestionCandidate.kt`,
-  `engine/fusion/FusionPolicy.kt`, `engine/fusion/SuggestionFusion.kt`,
-  `engine/impl/LocalDictionaryEngine.kt`, `engine/impl/LocalLmEngine.kt`,
-  `engine/models/ModelPackage.kt`, `engine/models/ModelPackageDownloader.kt`,
-  `engine/models/ModelPackageValidator.kt`, `engine/policy/PolicyParams.kt`,
-  `engine/provider/ProviderEndpoint.kt`, `engine/provider/ProviderExceptions.kt`,
-  `engine/provider/ProviderHttpClient.kt`, `engine/provider/ProviderModels.kt`,
-  `engine/provider/ProviderRequestLog.kt`, `engine/provider/RemoteProviderEngine.kt`,
-  `engine/quality/SuggestionQualityStore.kt`;
-* the network guard, 2 files: `java/src/org/futo/inputmethod/latin/network/NetworkPolicy.kt` and
-  `java/src/org/futo/inputmethod/latin/network/OfflineGuard.kt`;
-* the screens, 8 files:
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogList.kt`,
-  `CatalogUiState.kt`, `CatalogViewModel.kt`,
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderLogScreen.kt`,
-  `ProviderSettingsScreen.kt`, `ProviderUiState.kt`, `ProviderViewModel.kt` and
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/quality/QualityScreen.kt`;
-* the resolver of the model options, 1 file:
-  `java/src/org/futo/inputmethod/latin/xlm/InstalledModelResolver.kt`;
-* the unit tests, 20 files under `src/test/java/org/futo/inputmethod/latin/`.
-
-### The files where the header is missing
-
-Six of the files that the fork added do NOT carry the SPDX header, although `NOTICE` lists
-`docs/**` and `tools/agent/**` among the modules that are released under Apache-2.0 and
-"carry the SPDX-License-Identifier: Apache-2.0 header":
-
-* `docs/build/baseline.md`
-* `docs/build/status.md`
-* `docs/parallel/contracts.md`
-* `tools/agent/README.md`
-* `tools/agent/prompt-template.md`
-* `tools/agent/wt.ps1`
-
-The three documents of `docs/architecture.md`, `docs/licensing.md` and `docs/user-guide.md`
-carry the header, in the form that a markdown file can hold:
-
-```
-<!--
-SPDX-License-Identifier: Apache-2.0
-...
--->
-```
+### The files that carry the header
+
+The constructor project added 93 files to the tree and EVERY one of them carries the SPDX header:
+
+* the engine layer, 30 files:
+  `java/src/org/futo/inputmethod/latin/engine/EngineRegistry.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/EngineWiring.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/ModelPackageManifest.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/ProviderSettings.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/SuggestEngine.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/SuggestRequest.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/SuggestionCandidate.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/asr/AsrModelPackage.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/asr/AsrProvider.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/asr/AsrRegistry.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/asr/AsrServerClient.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/fusion/FusionPolicy.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/fusion/SuggestionFusion.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/impl/LocalDictionaryEngine.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/impl/LocalLmEngine.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/models/ModelPackage.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/models/ModelPackageDownloader.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/models/ModelPackageValidator.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/policy/PolicyParams.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/provider/ProviderEndpoint.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/provider/ProviderExceptions.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/provider/ProviderHttpClient.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/provider/ProviderModels.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/provider/ProviderRequestLog.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/provider/RemoteProviderEngine.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/quality/SuggestionQualityStore.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/transform/RemoteTransformEngine.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/transform/TextTransformEngine.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/transform/TextTransformRequest.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/transform/TextTransformResult.kt`,
+* the layer of the synthesis of the speech, 5 files:
+  `java/src/org/futo/inputmethod/latin/tts/AndroidTtsEngine.kt`,
+  `java/src/org/futo/inputmethod/latin/tts/RemoteTtsEngine.kt`,
+  `java/src/org/futo/inputmethod/latin/tts/TtsEngine.kt`,
+  `java/src/org/futo/inputmethod/latin/tts/TtsRequest.kt`,
+  `java/src/org/futo/inputmethod/latin/tts/TtsVoice.kt`,
+* the network guard, 2 files:
+  `java/src/org/futo/inputmethod/latin/network/NetworkPolicy.kt`,
+  `java/src/org/futo/inputmethod/latin/network/OfflineGuard.kt`,
+* the screens, 14 files:
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/constructor/ConstructorMenu.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogList.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogUiState.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogViewModel.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderLogScreen.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderLogViewModel.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderSettingsScreen.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderSettingsWrites.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderUiState.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderViewModel.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/quality/QualityScreen.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/transform/TransformSettings.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/transform/TransformUiState.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/transform/TransformViewModel.kt`,
+* the resolver of the model options, 1 file:
+  `java/src/org/futo/inputmethod/latin/xlm/InstalledModelResolver.kt`,
+* the unit tests, 32 files under `src/test/java/org/futo/inputmethod/latin/`:
+  `src/test/java/org/futo/inputmethod/constructor/AcceptanceSuiteTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/EngineWiringTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/asr/AsrProviderTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/fusion/FusionPolicyTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/impl/LocalDictionaryEngineTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/impl/LocalLmEngineTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/models/ModelPackageDownloaderTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/models/ModelPackageValidatorTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/policy/PolicyOptionsContractTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/policy/PolicyParamsTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/provider/ProviderEndpointTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/provider/ProviderModelsTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/provider/ProviderRequestLogTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/provider/RemoteProviderEngineTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/quality/SuggestionQualityRecorderTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/quality/SuggestionQualityStoreTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/transform/RemoteTransformEngineTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/network/OfflineGuardTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/tts/RemoteTtsEngineTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/tts/TtsEngineSelectorTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/AdvancedParametersThresholdKeyTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/constructor/ConstructorMenuTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogViewModelTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderLogContentTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderViewModelTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderWriteScopeTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/quality/QualityScreenTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/transform/TransformViewModelTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/xlm/InstalledModelResolverTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/xlm/LanguageModelPolicyTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/xlm/ModelOptionsResolverTest.kt`,
+  `src/test/java/org/futo/inputmethod/licenses/NoticeComponentsTest.kt`,
+* the documents, 6 files under `docs/`:
+  `docs/architecture.md`,
+  `docs/build/baseline.md`,
+  `docs/build/status.md`,
+  `docs/licensing.md`,
+  `docs/parallel/contracts.md`,
+  `docs/user-guide.md`,
+* the tools of the agents, 3 files under `tools/agent/`:
+  `tools/agent/README.md`,
+  `tools/agent/prompt-template.md`,
+  `tools/agent/wt.ps1`,
+
+### The files where the header is missing
+
+There is no such file. Every file that this fork added carries the header, the documents
+included: the markdown files of `docs/` carry it in the HTML comment form, and the three
+files of `tools/agent/` carry it as well.
 
 ## The rule of the repository
 
@@ -148,9 +209,9 @@ LatinIME code up to commit `d847619a2b48945465f840b8d81644fa455cc115` stays unde
 and the modules added by the fork are released under Apache-2.0 with the SPDX header. The list of
 the modules in `NOTICE` is `java/src/org/futo/inputmethod/latin/engine/**`, `tools/agent/**` and
 `docs/**`. The files that this fork added OUTSIDE of that list, and that carry the header anyway,
-are the two files of `java/src/org/futo/inputmethod/latin/network/`, the eight screens under
+are the 2 files of `java/src/org/futo/inputmethod/latin/network/`, the 14 screens under
 `java/src/org/futo/inputmethod/latin/uix/settings/pages/`, the file
-`java/src/org/futo/inputmethod/latin/xlm/InstalledModelResolver.kt` and the 20 unit tests.
+`java/src/org/futo/inputmethod/latin/xlm/InstalledModelResolver.kt` and the 32 unit tests.
 
 The last line of `NOTICE` is a separate attribution: "Includes Dictionaries © Lexiteria LLC.
 Used by permission."

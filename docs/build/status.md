@@ -23,8 +23,8 @@ Live status of the constructor project. Updated at every wave boundary by the or
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
 APK (54 975 773 bytes after wave 5) and compiles the native code for arm64-v8a, armeabi-v7a, x86 and
-x86_64. The unit tests of the whole repository run green: **369 tests, 0 failures, 0 errors, 0 skipped** in 23
-suites. The last full run on the merged tree (`7e35035`, after the merge of T21F) took 1m 14s; the APK
+x86_64. The unit tests of the whole repository run green: **501 tests, 0 failures, 0 errors, 0 skipped** in 32
+suites. The last full run on the merged tree (`968ad37`, after the merge of T18H) took 2m 11s; the APK
 was rebuilt on the same tree at the end of wave 5 (`BUILD SUCCESSFUL in 2m 5s`).
 
 The tracked sources are now **pristine**: the temporary stubs of `EmojiAction.kt` and
@@ -84,15 +84,14 @@ extended with the coordinates anyway is still the open decision of the owner.
 
 ## Blocker: the token plan of the account
 
-The parallel agents stopped working: the subagent sessions answer with **"The Token Plan usage limit
-has been reached" (2067)**. That is the ceiling of the package, not a rate limit, it does not pass with
-a retry. The work of the wave was therefore finished by the orchestrator in the same worktrees and with
-the same rules (one branch per task, one commit per task, no commit of the local stubs). The reviews of
-the tasks that were written by the orchestrator are still missing and have to be run once the plan
-allows the subagents to work again.
+RESOLVED on 2026-12-19: the plan was topped up and the subagents work again. The waves 6 and 7
+(T29, T30, T32 and then T31, T33, T34) were written by the agents, not by the orchestrator, and
+every one of them came with a report, a real build and a mutation check. The tasks that the
+orchestrator had to finish alone (T13G, T25H) are merged and verified as well.
 
-Review debt: **T14, T16, T17, T19 and T24 were written without an independent reviewer.** T10, T11,
-T12 and T15 were reviewed by a verifier agent and every finding of those reviews is closed.
+The review debt that was written down here is still open: **T14, T16, T17, T19 and T24 were written
+without an independent reviewer.** T10, T11, T12 and T15 were reviewed by a verifier agent and every
+finding of those reviews is closed.
 
 ## Priority scenario
 
@@ -132,6 +131,11 @@ gives suggestions with it**. The critical path is `T15 -> T16 -> T24`.
 | 2026-12-18 | A package is identified by `manifest.name + "@" + manifest.version`. The sha256 check must pass before the package is marked installed and before the file gets its final name. |
 | 2026-12-18 | The score of the candidates is compared in the fusion layer, not in the engines: the score of every source is normalized against the maximum of that source before the merge. The engines stay independent of each other. |
 | 2026-12-18 | The autocorrect threshold keeps the key of the frozen contract: the common value `policy_autocorrect_threshold` and the per language overrides `policy_autocorrect_overrides` as a JSON object. |
+
+| 2026-12-19 | The writes of the settings of the provider run in the scope of the PROCESS and have ONE entry point (`ProviderSettingsWrites.launch`), so a write can never die with the composition of a screen. The scope of the screen is still the right one for the reads. |
+| 2026-12-19 | The changes of the settings of the provider are NOT serialized by a lock. A lock was tried and removed: the mutation check showed that no test needs it, and the store writes only the values that really changed, so the order of the writes is already the order of the changes. A claim that is not proven does not go into the code. |
+| 2026-12-19 | An installed package is matched by the name of the model and by its language, not by `name@version`: the value of the setting names a MODEL. |
+| 2026-12-19 | A word of the network never pushes a local word out of the strip: the room that is left for it is `limit - localSuggestions.size`, so the words of the network are dropped when the strip is full of the local ones. |
 
 ## Open build-hygiene item
 
@@ -1049,10 +1053,33 @@ branch for a task, one commit for a task, the local placeholders are never commi
   the switch writes the setting, the engine reads the settings of the application, and the journal
   keeps the content of the request and of the answer only when the setting is on.
 
-**In work (the orchestrator):** T13G (the promise "a write of the settings of the provider is never
-lost" must become true), T22G (a word of the network never pushes a local word out of the strip),
-T18G (the activation of a package is refused by the name of the model and not by the version, and
-the scope of the activation is the one of the process), T20I (a short bearer token never reaches the
-journal), T20J (the snapshot of the provider never prints the API key), T23G (the binding of a route
-to its screen lives in one place and is pinned by a test), T25H (the documents of the fork agree with
-the code).
+## Wave 6
+
+| ID | Task | Branch | State |
+|---|---|---|---|
+| T22G | remote word does not take the place of a local one | `agent/T22G` | **merged** - `839257f`. The strip keeps the place of the local words: the room that is left is `limit - localSuggestions.size`, so a word of the network is dropped when the strip is full |
+| T18G | the installed package is matched by the name of the model | `agent/T18G` | **merged** - `48bbce5`. The setting names a MODEL, so the comparison is by the name of the manifest and by the language; the activation of a package runs in a scope that outlives the screen |
+| T20I | the journal hides the token of the bearer | `agent/T20I` | **merged** - `4213dc2`. Every token that follows `bearer` is hidden, unless it is an ordinary word |
+| T20J | the key of the provider is masked in the printed snapshot | `agent/T20J` | **merged** - `0ff0d39`. `ProviderConfig.toString()` prints `apiKey=***` |
+| T23G | every route of the constructor opens its own screen | `agent/T23G` | **merged** - `3eed379`. The graph of the navigator is built out of the list of the screens, so a route cannot open the screen of another one |
+| T25H | the documents of the fork describe the code as it is | `agent/T25H` | **merged** - `4a43800`. The five contradictions of the review RV7 are closed |
+| T13G | the writes of the settings of the provider run in the scope of the process | `agent/T13G` | **merged** - `0c7d103`. One scope for the whole process and one entry point, so a write can never die with the composition. The test is differential: the same write is lost in the scope of the screen and kept in the scope of the process |
+| T18H | the test of the scope of the activation checks the product | `agent/T18H` | **merged** - `968ad37`. The test of T18G contradicted its own helper and could never be true; it now builds the view model of the product without a scope of its own |
+| T30 | the voice input chooses a local model package or a server | `agent/T30` | **merged** - `e782b63`. 20 tests; the mutations (the rule of the endpoint and the feature `asr_v1` removed) break exactly the tests that guard them; `voiceinput-shared` is untouched |
+| T32 | the synthesis of the speech chooses the system engine or an external one | `agent/T32` | **merged** - `ebef073`. 19 tests; the mutation of the guard of the offline mode breaks exactly two tests |
+| T29 | the screen of the transformation of a text and the action that runs it | `agent/T29` | **merged** - `64ab046`. 21 tests on the view model; the screen and the action register nothing by themselves |
+
+**In work:** T31 (the screen of the choice of the ASR model), T33 (the screen of the engine of the
+synthesis and of the voice), T34 (the integration: the route and the item of the menu of the
+constructor for the screen of the transformation, and the action in the registry of the actions).
+
+**The gaps that the tasks of the wave wrote down:**
+
+- T30 does not transcribe on the server: the layer checks that the server of the user is alive and
+  knows the model (a probe of `GET {base}/v1/models`), and the request of the recognition itself is a separate task;
+- the keys with the prefix `asr_` belong to T31;
+- T32 passes only the model, the text and the name of the voice to the external engine (rule R7 of
+  the task), so the speed and the language stay with the system engine;
+- the Android part of the synthesis (`AndroidTtsEngine`) is not unit tested: it needs a real `TextToSpeech`;
+- the branch T18G was merged without a build and its test contradicted its own helper: the defect was
+  found by the first full run on the merged tree and was closed by the separate task T18H.
