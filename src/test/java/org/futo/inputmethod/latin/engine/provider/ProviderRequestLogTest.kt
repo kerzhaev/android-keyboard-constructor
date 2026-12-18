@@ -181,6 +181,20 @@ class ProviderRequestLogTest {
     }
 
     @Test
+    fun theRedactionRemovesAShortBearerToken() {
+        // A short token of letters only is a credential: it cannot be told from an
+        // ordinary word by its signs, and the cost of hiding it is much lower than the
+        // cost of keeping a secret in the journal.
+        val secret = ""
+
+        val redacted = ProviderRequestLog.redact("Bearer abcdefgh", secret)
+
+        assertNotNull(redacted)
+        assertFalse(redacted!!.contains("abcdefgh"))
+        assertTrue(redacted.contains(ProviderRequestLog.REDACTED))
+    }
+
+    @Test
     fun theRedactionKeepsTheOrdinaryTextWithAColon() {
         val secret = "sk-secret-0123456789"
 
