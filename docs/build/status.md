@@ -837,3 +837,26 @@ the datastore storage moved into a private nested class; the secondary construct
 Context)` keeps the production wiring, so the screen did not change.
 
 The merged tree after T19G: **344 tests, 0 failures, 0 errors, 0 skipped in 22 suites**.
+### T16G merged (af6d16f): the deletion of a package removes its temporary files
+
+The finding of RV6 is closed: `deletePackage()` tries ALL three targets without the short circuit -
+the directory of the package, the temporary payload `<key>.part` and the temporary manifest
+`<key>.json.part` in the root of the storage. The result of the method still says whether something
+was removed, the call does not throw when the key does not exist, and the names `.` and `..` are
+still refused.
+
+**What the agent added beyond the short circuit:** the files of a package key are now written and
+removed under a lock of that key (`PackageLock`, a `ReentrantLock` with a count of the users), so
+a download that runs at the same time as the deletion cannot write its file back after the deletion.
+The lock is taken outside the monitor of the map, the entry is removed when the last user is gone,
+and the download holds it inside `withContext(Dispatchers.IO)` - the lock is taken and released by
+the same thread, because the part between them is a blocking function and does not suspend.
+
+**Note for the next review (this is an observation of the orchestrator, not a finding of the agent):**
+the downloader now carries TWO synchronisation mechanisms for the same key: the registry
+`runningDownloads` (serializes the downloads of one key) and the new `PackageLock` (serializes the
+writing and the removal of the files of the key). They are complementary and not duplicates, but the
+next independent review has to judge whether the second one is needed and whether the deletion, which
+now waits for a running download of the same key, is the right behaviour for the user.
+
+The merged tree after T16G: **349 tests, 0 failures, 0 errors, 0 skipped in 22 suites**.
