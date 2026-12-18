@@ -61,6 +61,8 @@ import org.futo.inputmethod.latin.uix.settings.pages.TypingSettingsMenu
 import org.futo.inputmethod.latin.uix.settings.pages.VoiceInputMenu
 import org.futo.inputmethod.latin.uix.settings.pages.addModelManagerNavigation
 import org.futo.inputmethod.latin.uix.settings.pages.buggyeditors.BuggyTextEditVariations
+import org.futo.inputmethod.latin.uix.settings.pages.constructor.ConstructorMenu
+import org.futo.inputmethod.latin.uix.settings.pages.constructor.ConstructorNavGraph
 import org.futo.inputmethod.latin.uix.settings.pages.pdict.ConfirmDeleteExtraDictFileDialog
 import org.futo.inputmethod.latin.uix.settings.pages.pdict.PersonalDictionaryLanguageList
 import org.futo.inputmethod.latin.uix.settings.pages.pdict.PersonalDictionaryLanguageListForLocale
@@ -106,6 +108,7 @@ val SettingsMenus = listOf(
     PredictiveTextMenu,
     BlacklistScreenLite,
     VoiceInputMenu,
+    ConstructorMenu,
     ActionsScreen,
     HelpMenu,
     MiscMenu,
@@ -168,6 +171,9 @@ fun SettingsNavigator(
             composable("actionEdit") { ActionEditorScreen(navController) }
             SettingsMenus.forEach { menu ->
                 if(menu.registerNavPath) composable(menu.navPath) { UserSettingsMenuScreen(menu) }
+            }
+            ConstructorNavGraph.forEach { (route, screen) ->
+                composable(route) { screen(navController) }
             }
             composable("keyboardAndTyping") { KeyboardAndTypingScreen(navController) }
             composable("resize") { ResizeScreen(navController) }
