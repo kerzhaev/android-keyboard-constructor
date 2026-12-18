@@ -320,21 +320,14 @@ class CatalogViewModelTest {
         val model = modelOf(gateway, FakeOptionStore(), catalog = listOf(manifest))
 
         model.install(manifest)
-        awaitUntil {
-            if (!model.state.value.busy && transport.requests.isNotEmpty()) {
-                true
-            } else {
-                val error = model.state.value.errorMessage
-                if (error != null) {
-                    fail("the download failed: " + error)
-                }
-                false
-            }
-        }
+        // The download runs on the IO dispatcher of the product: the test waits
+        // for the state of the screen, which is published with a volatile write.
+        awaitUntil(60_000) { !model.state.value.busy }
+        assertNull("the download must not fail", model.state.value.errorMessage)
 
         // The transport was asked for the payload of the package.
-        assertEquals(1, transport.requests.size)
-        assertEquals(manifest.url, transport.requests[0].url)
+        assertEquals(1, transport.requestCount())
+        assertEquals(manifest.url, transport.lastRequest()?.url)
         // The downloader wrote the payload into the private storage and installed it.
         val payloadFile = File(File(root, "ml4_q6_k-en@1"), "ml4_q6_k-en.gguf")
         assertTrue("the payload must be on disk", payloadFile.isFile)
@@ -386,7 +379,7 @@ class CatalogViewModelTest {
         }.exceptionOrNull()
 
         assertTrue("the manifest must not be read", failure is IOException)
-        assertEquals(0, transport.requests.size)
+        assertEquals(0, transport.requestCount())
     }
 
     /**
@@ -571,10 +564,18 @@ class CatalogViewModelTest {
         private val payload: ByteArray,
     ) : ModelPackageTransport {
 
-        val requests: MutableList<ModelDownloadRequest> = mutableListOf()
+        private val lock = Object()
+        private val received: MutableList<ModelDownloadRequest> = ArrayList()
+
+        /** The number of the requests that the transport received. */
+        fun requestCount(): Int = synchronized(lock) { received.size }
+
+        /** The last request that the transport received. */
+        fun lastRequest(): ModelDownloadRequest? =
+            synchronized(lock) { received.lastOrNull() }
 
         override fun open(request: ModelDownloadRequest): ModelDownloadResponse {
-            requests.add(request)
+            synchronized(lock) { received.add(request) }
             return object : ModelDownloadResponse {
                 override val statusCode: Int = 200
                 override val contentLength: Long? = payload.size.toLong()
