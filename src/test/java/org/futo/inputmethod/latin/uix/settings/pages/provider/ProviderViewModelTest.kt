@@ -18,10 +18,13 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.futo.inputmethod.latin.engine.ProviderSettings
 import org.futo.inputmethod.latin.engine.ProviderType
+import org.futo.inputmethod.latin.network.NetworkSwitch
 import org.futo.inputmethod.latin.uix.SettingsKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 
 /**
@@ -375,6 +378,105 @@ class ProviderViewModelTest {
                 key == ProviderSettings.ApiKey && value == "sk-written-before-the-screen-left"
             }
         )
+    }
+
+    // ------------------------------------------- the master switch of the network
+
+    /**
+     * The state of the switch of the network is process wide: every test that
+     * touches it puts the state back, so that the other suites of the repository
+     * are not affected.
+     */
+    private var theNetworkWasAllowed = true
+
+    @Before
+    fun rememberTheStateOfTheSwitch() {
+        theNetworkWasAllowed = NetworkSwitch.isNetworkAllowed()
+    }
+
+    @After
+    fun restoreTheStateOfTheSwitch() {
+        NetworkSwitch.setOfflineOnly(!theNetworkWasAllowed)
+    }
+
+    @Test
+    fun theOfflineModeIsPublishedWhenTheSettingIsWritten() = runBlocking {
+        val backend = ContextProviderSettingsBackend(RecordingBackend())
+
+        backend.set(ProviderSettings.OfflineOnly, true)
+
+        // The switch of the network follows the setting at once: nothing may
+        // leave the device any more.
+        assertFalse(NetworkSwitch.isNetworkAllowed())
+    }
+
+    @Test
+    fun theNetworkIsAllowedAgainWhenTheSettingIsWrittenBack() = runBlocking {
+        val backend = ContextProviderSettingsBackend(RecordingBackend())
+
+        backend.set(ProviderSettings.OfflineOnly, true)
+        assertFalse(NetworkSwitch.isNetworkAllowed())
+
+        backend.set(ProviderSettings.OfflineOnly, false)
+
+        assertTrue(NetworkSwitch.isNetworkAllowed())
+    }
+
+    @Test
+    fun anotherKeyOfTheProviderDoesNotTouchTheStateOfTheSwitch() = runBlocking {
+        val backend = ContextProviderSettingsBackend(RecordingBackend())
+        backend.set(ProviderSettings.OfflineOnly, true)
+
+        // The model says nothing about the network: the state of the switch is
+        // the one of the offline mode and it does not move.
+        backend.set(ProviderSettings.Model, "gpt-4o-mini")
+        assertFalse(NetworkSwitch.isNetworkAllowed())
+
+        // The same the other way around: the network stays allowed.
+        NetworkSwitch.setOfflineOnly(false)
+        backend.set(ProviderSettings.Model, "gpt-4o-mini")
+        assertTrue(NetworkSwitch.isNetworkAllowed())
+    }
+
+    @Test
+    fun theStateOfTheSwitchIsPublishedWhenTheSettingsAreRead() = runBlocking {
+        val storage = RecordingBackend()
+        storage.set(ProviderSettings.OfflineOnly, true)
+        val backend = ContextProviderSettingsBackend(storage)
+
+        val store = ContextProviderSettingsStore(backend)
+        store.read()
+
+        // The value that is stored is the value that is published.
+        assertFalse(NetworkSwitch.isNetworkAllowed())
+    }
+
+    @Test
+    fun theOfflineModeIsPublishedWhenTheUserSwitchesIt() = runBlocking {
+        val store = ContextProviderSettingsStore(
+            ContextProviderSettingsBackend(RecordingBackend())
+        )
+        val viewModel = ProviderViewModel(store, store)
+        viewModel.load()
+
+        // The default of the setting is false: a fresh installation stays online.
+        assertTrue(NetworkSwitch.isNetworkAllowed())
+
+        viewModel.onOfflineOnlyChanged(true)
+
+        assertFalse(NetworkSwitch.isNetworkAllowed())
+    }
+
+    @Test
+    fun theStateOfTheSwitchIsPublishedWhenTheScreenIsLoaded() = runBlocking {
+        val storage = RecordingBackend()
+        storage.set(ProviderSettings.OfflineOnly, true)
+        val store = ContextProviderSettingsStore(ContextProviderSettingsBackend(storage))
+        val viewModel = ProviderViewModel(store, store)
+
+        viewModel.load()
+
+        assertFalse(NetworkSwitch.isNetworkAllowed())
     }
 
     // --------------------------------------------------------------------- helper
