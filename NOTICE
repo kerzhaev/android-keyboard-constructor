@@ -18,9 +18,21 @@ License split
 * The modules added by this fork are licensed under the Apache License, Version 2.0 and carry the
   SPDX-License-Identifier: Apache-2.0 header:
 
-    java/src/org/futo/inputmethod/latin/engine/**   suggestion-engine contract and implementations
-    tools/agent/**                                 worktree harness for parallel task agents
-    docs/**                                        architecture, licensing and user documentation
+    java/src/org/futo/inputmethod/latin/engine/**            suggestion-engine contract and implementations
+    java/src/org/futo/inputmethod/latin/network/**           the offline-only switch and the network policy
+    java/src/org/futo/inputmethod/latin/uix/settings/pages/constructor/**
+                                                           the entry point of the constructor in the settings
+    java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/**
+                                                           the manager of the model packages
+    java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/**
+                                                           the settings of the external LLM provider
+    java/src/org/futo/inputmethod/latin/uix/settings/pages/quality/**
+                                                           the screen of the quality of the suggestions
+    java/src/org/futo/inputmethod/latin/xlm/InstalledModelResolver.kt
+                                                           the resolver of the installed model packages
+    src/test/**                                             the tests of the modules above
+    tools/agent/**                                          worktree harness for parallel task agents
+    docs/**                                                 architecture, licensing and user documentation
 
   The Apache-2.0 text below applies to those files as well.
 
@@ -32,16 +44,48 @@ Third-party components vendored in native/jni/src/third_party (license text bund
     protobuf-lite   BSD 3-Clause        native/jni/src/third_party/protobuf-lite/LICENSE
 
 Vendored under native/jni/src/ggml: llama.cpp and ggml, MIT upstream and modified by FUTO to carry
-model metadata; the upstream project does not ship a separate LICENSE file inside this tree.
+model metadata; the upstream project does not ship a separate LICENSE file inside this tree. The
+modifications of FUTO that this fork inherits are the ones that carry the model metadata: llama.h
+includes ModelMeta.h for save_llama_model_file, and ModelMeta.h and ModelMeta.cpp hold the metadata
+of the model. The upstream license is the MIT license of llama.cpp and ggml, published at
+https://github.com/ggerganov/llama.cpp/blob/master/LICENSE, reproduced below:
 
-Prebuilt binary libraries loaded from libs/ (binary artifacts, not source in this repository):
+   MIT License
 
-    rime-release.aar        RimeJni           gitlab.futo.org/keyboard/RimeJni
-    mozc-release.aar        mozc-lib          gitlab.futo.org/keyboard/mozc-lib
-    futo-swipe-release.aar  swipe-library     gitlab.futo.org/keyboard/swipe-library
-    pocketfft-release.aar   pocketfft-jni     gitlab.futo.org/alex/pocketfft-jni
-    vad-release.aar         android-vad       github.com/abb128/android-vad
-    tensorflow-lite*.aar    TensorFlow Lite   github.com/tensorflow/tensorflow
+   Copyright (c) 2023-2026 The ggml authors
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy
+   of this software and associated documentation files (the "Software"), to deal
+   in the Software without restriction, including without limitation the rights
+   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   copies of the Software, and to permit persons to whom the Software is
+   furnished to do so, subject to the following conditions:
+
+   The above copyright notice and this permission notice shall be included in all
+   copies or substantial portions of the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE.
+
+Prebuilt binary libraries in libs/ (binary artifacts, not source in this repository):
+
+    rime-release.aar                 RimeJni                     gitlab.futo.org/keyboard/RimeJni
+    mozc-release.aar                 mozc-lib                    gitlab.futo.org/keyboard/mozc-lib
+    futo-swipe-release.aar           swipe-library               gitlab.futo.org/keyboard/swipe-library
+    pocketfft-release.aar            pocketfft-jni               gitlab.futo.org/alex/pocketfft-jni
+    vad-release.aar                  android-vad                 github.com/abb128/android-vad
+    tensorflow-lite.aar              TensorFlow Lite             github.com/tensorflow/tensorflow
+    tensorflow-lite-support.aar      TensorFlow Lite Support     github.com/tensorflow/tensorflow
+    tensorflow-lite-support-api.aar  TensorFlow Lite Support API github.com/tensorflow/tensorflow
+
+The libs directory is the git submodule of https://gitlab.futo.org/keyboard/android-libs.git. The
+Gradle build resolves these artifacts from it: `flatDir { dirs 'libs' }` in settings.gradle and the
+explicit `files('libs/...')` entries in build.gradle.
 
 The Apache License, Version 2.0 that follows covers the AOSP-derived code and the modules added by
 this fork. It does not cover the components under the FUTO Source First License 1.1, whose terms are
