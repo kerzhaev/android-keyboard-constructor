@@ -71,6 +71,7 @@ import org.futo.inputmethod.latin.uix.settings.pages.themes.CustomThemeDialog
 import org.futo.inputmethod.latin.uix.settings.pages.themes.CustomThemeScreen
 import org.futo.inputmethod.latin.uix.settings.pages.themes.DeleteCustomThemeDialog
 import org.futo.inputmethod.latin.uix.settings.pages.themes.ThemeScreen
+import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrProviderSettingsScreen
 
 // Utility function for quick error messages
 fun NavHostController.navigateToError(title: String, body: String) {
@@ -93,6 +94,30 @@ object Route {
     @Serializable data class CustomTheme(val uri: String)
     @Serializable data class DeleteTheme(val name: String)
     @Serializable data class ThirdPartyInfo(val idx: Int)
+}
+
+
+/**
+ * The screen of the ASR model of the voice input, under its route.
+ *
+ * The route and the screen live together: the graph of the navigator registers
+ * the screen under this route, so a route cannot open the screen of another one.
+ *
+ * The name of the screen tells the screens apart: it is what tells the route of
+ * this screen from the route of another one.
+ *
+ * The registration lives in an object of its own, so that it can be read without
+ * the menus of the settings, which need a device.
+ */
+object AsrProviderScreenRoute {
+    /** The route that opens the screen of the ASR model. */
+    const val route = "asrProvider"
+
+    /** The name of the screen that the route opens. */
+    const val screenName = "AsrProviderSettingsScreen"
+
+    /** The screen of the ASR model of the voice input. */
+    val screen: @Composable () -> Unit = { AsrProviderSettingsScreen() }
 }
 
 
@@ -163,6 +188,7 @@ fun SettingsNavigator(
             composable("home") { HomeScreen(navController) }
             composable("search") { SearchScreen(navController) }
             composable("languages") { LanguagesScreen(navController) }
+            composable(AsrProviderScreenRoute.route) { AsrProviderScreenRoute.screen() }
             composable("addLanguage") { SelectLanguageScreen(navController) }
             composable("pdict") {
                 PersonalDictionaryLanguageList()

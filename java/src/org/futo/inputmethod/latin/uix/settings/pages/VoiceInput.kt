@@ -178,6 +178,13 @@ val VoiceInputMenu = UserSettingsMenu(
             style = NavigationItemStyle.Misc,
             navigateTo = "languages"
         ).copy(visibilityCheck = visibilityCheckNotSystemVoiceInput),
+
+        userSettingNavigationItem(
+            title = R.string.asr_settings_title,
+            subtitle = R.string.asr_settings_tip,
+            style = NavigationItemStyle.Misc,
+            navigateTo = "asrProvider"
+        ).copy(visibilityCheck = visibilityCheckNotSystemVoiceInput),
         //}
     )
 )
