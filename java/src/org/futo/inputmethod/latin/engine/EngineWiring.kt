@@ -161,89 +161,47 @@ object EngineWiring {
     private var scope: CoroutineScope = newScope()
 
     /**
-     * The seams of the local engines, filled with the real values of the caller.
+     * Publishes the engine of the local dictionary for the request of the caller.
      *
-     * The caller (the facilitator of the dictionary) owns the composed data, the settings of the
-     * suggestion, the session and the weight of the dictionary of the locale. The holder is
-     * volatile, because the registration and the request do not have to happen on the same
-     * thread.
-     */
-    class LocalSeams {
-
-        /** The composed data of the request, with its input pointers. */
-        @Volatile
-        var composedData: ComposedData? = null
-
-        /** The settings of the suggestion of the request. */
-        @Volatile
-        var settingsValuesForSuggestion: SettingsValuesForSuggestion =
-            SettingsValuesForSuggestion(
-                false /* blockPotentiallyOffensive */,
-                false /* useTransformerLM */,
-            )
-
-        /** The session of the request. */
-        @Volatile
-        var sessionId: Int = 0
-
-        /** The weight of the dictionary of the locale of the request. */
-        @Volatile
-        var weightForLocale: Float = LocalDictionaryEngine.WEIGHT_FOR_MOST_PROBABLE_LANGUAGE
-
-        /** The language of the locale of the request. */
-        @Volatile
-        var primaryLanguage: String = ""
-
-        /**
-         * The provider of the composed data of the local engines.
-         *
-         * The provider reads the composed data of the request that is being served, so that the
-         * engine never works with an approximation of it.
-         */
-        fun composedDataProvider(): (SuggestRequest) -> ComposedData? = { composedData }
-
-        /**
-         * The provider of the weight of the dictionary.
-         *
-         * The dictionary of the locale of the request gets the weight of the request, the
-         * dictionaries of the other locales get the weight of a locale that is not the most
-         * probable one, the way the facilitator does it.
-         */
-        fun weightForLocaleProvider(): (String) -> Float = { language ->
-            if (language.isNotEmpty() && language == primaryLanguage) {
-                weightForLocale
-            } else {
-                WEIGHT_FOR_TYPING_IN_NOT_MOST_PROBABLE_LANGUAGE
-            }
-        }
-    }
-
-    private val seams = LocalSeams()
-
-    /**
-     * The seams of the local engines. The caller fills them before it asks for the suggestions.
-     */
-    @JvmStatic
-    fun localSeams(): LocalSeams = seams
-
-    /**
-     * Publishes the engine of the local dictionary with the real values of the caller.
+     * The engine is built FOR the request: it captures the values of the request (the composed
+     * data with its input pointers, the settings of the suggestion, the session and the weight
+     * of the dictionary of the locale) and it keeps them. The values of a request live with the
+     * request, so two overlapping requests never read the values of each other.
      *
      * The engine is published again with every request, because the composed data, the settings
-     * and the session of the request change.
+     * and the session of the request change. The registry keeps one engine per id: the engine
+     * of the previous request is replaced, not kept.
+     *
+     * @param dictionary the dictionary of the most probable locale of the request.
+     * @param context the values of the request, built by the caller.
      */
     @JvmStatic
-    fun registerLocalEngines(dictionary: Dictionary?) {
+    fun registerLocalEngines(dictionary: Dictionary?, context: RequestContext) {
         if (dictionary == null) return
         registerEngine(
             LocalDictionaryEngine(
                 dictionary = dictionary,
-                composedDataProvider = seams.composedDataProvider(),
-                settingsValuesForSuggestion = seams.settingsValuesForSuggestion,
-                sessionId = seams.sessionId,
-                weightForLocaleProvider = seams.weightForLocaleProvider(),
+                composedDataProvider = { context.composedData },
+                settingsValuesForSuggestion = context.settingsValuesForSuggestion,
+                sessionId = context.sessionId,
+                weightForLocaleProvider = { language -> weightOfLocale(context, language) },
             )
         )
+    }
+
+    /**
+     * The weight of the dictionary of a language, for the request of the caller.
+     *
+     * The dictionary of the locale of the request gets the weight of the request, the
+     * dictionaries of the other locales get the weight of a locale that is not the most
+     * probable one, the way the facilitator does it. The locale and the weight come from the
+     * context of the request, so they are the ones of that request.
+     */
+    private fun weightOfLocale(context: RequestContext, language: String): Float {
+        if (language.isNotEmpty() && language == context.primaryLanguage) {
+            return context.weightForLocale
+        }
+        return WEIGHT_FOR_TYPING_IN_NOT_MOST_PROBABLE_LANGUAGE
     }
 
     /**
@@ -258,6 +216,7 @@ object EngineWiring {
         source: LmSuggestionSource,
         userDictionarySource: UserDictionarySource,
         autocorrectThresholdProvider: () -> Float,
+        context: RequestContext,
         bannedWordsProvider: () -> Array<String> = { arrayOf() },
     ) {
         registerEngine(
@@ -266,7 +225,7 @@ object EngineWiring {
                 userDictionarySource = userDictionarySource,
                 autocorrectThresholdProvider = autocorrectThresholdProvider,
                 bannedWordsProvider = bannedWordsProvider,
-                composedDataProvider = seams.composedDataProvider(),
+                composedDataProvider = { context.composedData },
             )
         )
     }
@@ -371,6 +330,12 @@ object EngineWiring {
      *
      * The composed data is the real one of the request, with its input pointers, and the
      * settings are the real ones of the user profile.
+     *
+     * The context is the carrier of the values of the request: it is immutable and the caller
+     * builds it for its own request. The engines of the request are built from it and they
+     * keep the values of it, so a request never reads the values of another one. There is no
+     * global holder of these values: the context of a request is the only place where they
+     * live.
      */
     data class RequestContext(
         val composedData: ComposedData,
@@ -380,7 +345,16 @@ object EngineWiring {
         val sessionId: Int,
         val locale: Locale,
         val weightForLocale: Float,
-    )
+    ) {
+
+        /**
+         * The language of the locale of the request, the primary language of the request.
+         *
+         * The dictionary of this language gets the weight of the request, the dictionaries of
+         * the other languages get the weight of a locale that is not the most probable one.
+         */
+        val primaryLanguage: String get() = locale.language
+    }
 
     /**
      * The request of the suggestion engines, built from the real values of the caller.
