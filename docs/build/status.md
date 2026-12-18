@@ -670,3 +670,39 @@ The cards of the next tasks are written and ready: `tmp-dl/prompt-T23.md` (the n
 `tmp-dl/prompt-RV6.md` (the review of the merged fixes). The slot limit of four parallel agents is
 the reason the queue moves in this order: the fixes of the screens first, then the navigation that
 registers them, then the follow-up of the journal that reuses the endpoint rule.
+
+### The wave of the fixes is merged: T13F, T18F and T22 (bedb3df)
+
+Three tasks were written by the agents and finished by the orchestrator: the agents of the wave died
+when the Token Plan of the account reached its ceiling (2067), with their work uncommitted in the
+worktrees. The orchestrator took over the same worktrees, under the same rules (one branch per task,
+one commit per task, no commit of the local stubs), fixed what the death had broken and committed.
+
+| Task | Commit | What it closes |
+|---|---|---|
+| T13F | `a44e6bc`, merged as `0c725a2` | the write of the screen is never lost (`launchProviderWrite` starts the coroutine UNDISPATCHED), the api key never appears in `toString()` of the snapshot, the warnings of the endpoint are computed even when the provider is off, an endpoint without a host is refused, the rule of the endpoint lives in ONE place (`engine/provider/ProviderEndpoint.kt`) |
+| T18F | `49a3d40`, merged as `4586ff8` | the activation of a package is not lost (a scope that outlives the composition, UNDISPATCHED), the progress of a finished download is cleared, the activation of a package that is not installed is refused, the production seams (the real gateway with the real downloader, the bounded read of the manifest, the offline refusal, the reload of the models) are covered |
+| T22 | `252ff05`, merged as `bedb3df` | the engines are wired into the suggestions: the network engine is consulted only when it is allowed, the local suggestions are never touched, the state of the master switch is published when the wiring is configured, the geometry of the gesture reaches the request |
+
+**What the orchestrator had to repair after the death of the agents** (the agents were cut off in the
+middle of their work):
+
+- T13F: the import `kotlinx.coroutines.launch` was missing in `ProviderViewModel.kt` (the helper
+  `launchProviderWrite` did not compile) and `kotlinx.coroutines.CoroutineStart` was missing in
+  `ProviderViewModelTest.kt`.
+- T18F: the helper `sha256Of` of the test hashed the PAYLOAD instead of the DIGEST, so the hex string
+  was 4096 characters long and the validator of the manifest refused it - the test of the production
+  gateway failed. The helper now hashes the digest, and the test reports the error of the state when
+  the download fails instead of waiting for 30 seconds.
+
+**The merged tree is green:** 319 tests, 0 failures, 0 errors, 0 skipped in 20 suites
+(`BUILD SUCCESSFUL in 1m 42s` on `bedb3df`).
+
+### The Token Plan of the account reached its ceiling again
+
+At 03:29 all four agents of the wave died at once with **"The Token Plan usage limit has been reached
+(2067)"**: T13F, T18F, T22 and the reviewer RV6. The work of the three tasks was not lost - it was in
+the worktrees, and the orchestrator finished it (see above). The review RV6 was started and died in the
+first minutes, before it read anything: **the review of the merged fixes is still missing.**
+
+The purchase of the package is the action of the owner in the application: the usage view only reads.
