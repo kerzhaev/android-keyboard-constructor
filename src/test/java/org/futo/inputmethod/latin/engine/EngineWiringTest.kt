@@ -494,10 +494,7 @@ class EngineWiringTest {
 
     @Test
     fun theLocalDictionaryEngineIsPublishedInTheRegistry() {
-        EngineWiring.localSeams().primaryLanguage = "en"
-        EngineWiring.localSeams().weightForLocale = 0.8f
-
-        EngineWiring.registerLocalEngines(FakeDictionary())
+        EngineWiring.registerLocalEngines(FakeDictionary(), context())
 
         val engine = EngineWiring.registeredEngines().firstOrNull { it.id == "local_dictionary" }
         assertNotNull(engine)

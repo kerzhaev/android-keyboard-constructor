@@ -926,24 +926,22 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
         // the keyboard works offline, nothing is added at all and the result is the result of
         // the local path.
         final float weightForPrimaryLocale = weightForPrimaryLocale(composedData);
-        final EngineWiring.LocalSeams localSeams = EngineWiring.localSeams();
-        localSeams.setComposedData(composedData);
-        localSeams.setSettingsValuesForSuggestion(settingsValuesForSuggestion);
-        localSeams.setSessionId(sessionId);
-        localSeams.setWeightForLocale(weightForPrimaryLocale);
-        localSeams.setPrimaryLanguage(getPrimaryLocale().getLanguage());
-        EngineWiring.registerLocalEngines(mainDictionary());
+        // The values of the request travel with the request: the context carries them and the
+        // engines of the local engines are built from it, so an overlapping request never reads
+        // the values of another one.
+        final EngineWiring.RequestContext requestContext = new EngineWiring.RequestContext(
+                composedData,
+                ngramContext,
+                proximityInfoHandle,
+                settingsValuesForSuggestion,
+                sessionId,
+                getPrimaryLocale(),
+                weightForPrimaryLocale);
+        EngineWiring.registerLocalEngines(mainDictionary(), requestContext);
 
         final List<SuggestedWordInfo> remoteSuggestions = EngineWiring.remoteSuggestions(
                 new ArrayList<SuggestedWordInfo>(suggestionResults),
-                new EngineWiring.RequestContext(
-                        composedData,
-                        ngramContext,
-                        proximityInfoHandle,
-                        settingsValuesForSuggestion,
-                        sessionId,
-                        getPrimaryLocale(),
-                        weightForPrimaryLocale));
+                requestContext);
         if (!remoteSuggestions.isEmpty()) {
             suggestionResults.addAll(remoteSuggestions);
             if (null != suggestionResults.mRawSuggestions) {
