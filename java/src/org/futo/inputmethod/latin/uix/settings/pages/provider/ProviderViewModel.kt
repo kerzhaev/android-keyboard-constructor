@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.update
 import org.futo.inputmethod.latin.engine.ProviderSettings
 import org.futo.inputmethod.latin.engine.ProviderType
 import org.futo.inputmethod.latin.engine.provider.ProviderEndpoint
+import org.futo.inputmethod.latin.network.NetworkSwitch
 import org.futo.inputmethod.latin.uix.SettingsKey
 import org.futo.inputmethod.latin.uix.getSetting
 import org.futo.inputmethod.latin.uix.setSetting
@@ -98,15 +99,64 @@ interface ProviderSettingsBackend {
  * The production backend: the datastore of the application.
  *
  * It reads and writes the frozen keys with `getSetting` and `setSetting`,
- * nothing else.
+ * nothing else, and it publishes the state of the master switch of the network.
+ *
+ * The setting of the offline mode IS the master switch of the network: the code
+ * that opens a connection has no Context and cannot read the settings itself, so
+ * the state is published here for the whole process - in the one place where the
+ * setting is written and in the one place where it is read. The published state
+ * therefore follows the stored value at once and never goes stale.
+ *
+ * The storage is injected, so that the rules can be checked on a plain JVM: the
+ * production storage is the datastore of the application, the storage of the
+ * tests is a map.
  */
 class ContextProviderSettingsBackend(
-    private val context: Context,
+    private val storage: ProviderSettingsBackend,
 ) : ProviderSettingsBackend {
 
-    override fun <T> get(key: SettingsKey<T>): T = context.getSetting(key)
+    /** The backend of the datastore of the application. */
+    constructor(context: Context) : this(DatastoreStorage(context))
 
-    override suspend fun <T> set(key: SettingsKey<T>, value: T) = context.setSetting(key, value)
+    override fun <T> get(key: SettingsKey<T>): T {
+        val value = storage.get(key)
+        // The settings are read: the published state follows the stored value.
+        publishNetworkState(key, value)
+        return value
+    }
+
+    override suspend fun <T> set(key: SettingsKey<T>, value: T) {
+        storage.set(key, value)
+        // The value reached the datastore: the state of the switch is published
+        // at the moment the setting is written.
+        publishNetworkState(key, value)
+    }
+
+    /**
+     * Publishes the state of the master switch of the network.
+     *
+     * Only the setting of the offline mode touches the state of the network: the
+     * other keys of the provider say nothing about the network.
+     */
+    private fun publishNetworkState(key: SettingsKey<*>, value: Any?) {
+        if (key != ProviderSettings.OfflineOnly) return
+        if (value !is Boolean) return
+        NetworkSwitch.setOfflineOnly(value)
+    }
+
+    /**
+     * The datastore of the application: where the values of the provider
+     * settings really live.
+     */
+    private class DatastoreStorage(
+        private val context: Context,
+    ) : ProviderSettingsBackend {
+
+        override fun <T> get(key: SettingsKey<T>): T = context.getSetting(key)
+
+        override suspend fun <T> set(key: SettingsKey<T>, value: T) =
+            context.setSetting(key, value)
+    }
 }
 
 /**
