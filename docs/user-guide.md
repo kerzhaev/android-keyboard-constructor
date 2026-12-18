@@ -1,0 +1,339 @@
+# The guide of the user
+
+<!--
+SPDX-License-Identifier: Apache-2.0
+
+Keyboard Constructor project - additions to FUTO Keyboard.
+The upstream FUTO Keyboard code in this repository is licensed under the
+FUTO Source First License 1.1-kb (see LICENSE.md); these new files are ours
+and are licensed under Apache-2.0.
+-->
+
+This document describes the features that exist in this build of the constructor project, what the
+user clicks and what happens as a result. Every screen and every setting named here is a class of
+this repository.
+
+## The screens of the constructor
+
+The constructor project adds three screens and one catalog screen:
+
+| Screen | Class |
+|---|---|
+| The settings of the network provider | `ProviderSettingsScreen` in `java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderSettingsScreen.kt` |
+| The journal of the requests to the provider | `ProviderLogScreen` in `java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderLogScreen.kt` |
+| The statistics of the quality of the suggestions | `QualityScreen` in `java/src/org/futo/inputmethod/latin/uix/settings/pages/quality/QualityScreen.kt` |
+| The catalog of the model packages | `CatalogScreen` in `java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogList.kt` |
+
+**In this build they are not reachable from the settings.** The navigation of the settings does
+not register them: the routes of `java/src/org/futo/inputmethod/latin/uix/settings/` cover the
+upstream screens only. Registering these four screens is the work of the task T23, which is not
+merged in this tree (the branch `agent/T23` has no commit of its own; it points at the same
+commit as `constructor/main`, `a626739`). The screens themselves are written and exported.
+
+Everything below describes the behaviour of the screens as they are written.
+
+## The network provider
+
+The screen `ProviderSettingsScreen` holds the settings of an external server that the keyboard
+may ask for suggestions. The screen shows the values, the warnings and the rule of the endpoint;
+every value is written into the settings of the application through the frozen keys of
+`ProviderSettings` (`java/src/org/futo/inputmethod/latin/engine/ProviderSettings.kt`). The write
+of a value is not lost when the screen is left: the screen starts it with
+`launchProviderWrite` (`ProviderViewModel.kt`), which starts the coroutine immediately.
+
+### The type of the provider
+
+The screen offers one radio button per type of `ProviderType`:
+
+| The label on the screen | The id of the setting `ai_provider_type` |
+|---|---|
+| Off | `off` |
+| OpenAI compatible | `openai_compatible` |
+| Ollama | `ollama` |
+| llama.cpp server | `llamacpp_server` |
+| Custom | `custom` |
+
+The type `off` is the default of the setting. A type that is `off` or unknown disables the
+provider, whatever the switch "Enabled" says: no request is sent at all. The types
+`openai_compatible`, `ollama`, `llamacpp_server` and `custom` all speak the same
+OpenAI-compatible chat-completions protocol; the type only tells the screen which server is
+configured.
+
+### The endpoint
+
+The field "Endpoint (URL)" holds the base URL of the server. The rule of the endpoint has one
+implementation, `ProviderEndpoint` in
+`java/src/org/futo/inputmethod/latin/engine/provider/ProviderEndpoint.kt`, and the screen asks it
+through `ProviderViewModel.isEndpointAllowed`:
+
+* `https://` is allowed for any host;
+* `http://` is allowed only towards a local server: `localhost`, `127.0.0.1`, `::1` and the
+  long form of the IPv6 loopback. For any other host the endpoint is refused, because the API key
+  would travel in clear text;
+* an url without a scheme is refused (`api.openai.com` is not an url);
+* an url without a host is refused (`https://` points nowhere);
+* the segment `/v1` is optional: the engine adds it when it is missing and never twice.
+
+The warnings of the endpoint are computed even when the provider is switched off, so that the
+problem of what was typed is visible before the provider is switched on.
+
+### The API key
+
+The field "API key" holds the key of the server. The field is always masked, there is no button
+that shows it in clear, and the key never appears in the printed state of the screen
+(`apiKey=***` in `ProviderUiState.toString`). The key is written into the setting
+`ai_provider_api_key` only when it really changed (`ContextProviderSettingsStore.write`).
+
+### The model
+
+The field "Model" holds the name of the model that is asked for. It is written into the setting
+`ai_provider_model`. An empty model makes the provider unusable.
+
+### The limit of the context
+
+The field "Limit of the context (words)" holds the number of the words of the context that may be
+sent. It is written into the setting `ai_provider_max_context_tokens`, whose default is 32. The
+engine keeps the LAST words of the n-gram context up to that number
+(`RemoteProviderEngine.contextWords`).
+
+### The timeout
+
+The field "Timeout (ms)" holds the deadline of a request in milliseconds. It is written into the
+setting `ai_provider_timeout_ms`, whose default is 1500. The effective deadline of a request is
+the smaller of the deadline of the request and this timeout.
+
+### The switches
+
+* **Enabled** - the setting `ai_provider_enabled`, false by default. When it is off, the
+  provider is not used at all and no request is sent.
+* **Offline only** - the setting `offline_only`, false by default. This is the master switch of
+  the application: when it is on, the application performs no network I/O at all (see "The
+  offline mode" below).
+
+Both switches are read with every request, not only when the screen is open.
+
+### The warnings
+
+The screen shows a warning for each problem of the current values. The warnings are computed by
+`ProviderViewModel.warningsFor`:
+
+| Warning | When |
+|---|---|
+| The provider does not work in the offline mode | the switch "Offline only" is on |
+| The provider is disabled | the switch "Enabled" is off |
+| The type of the provider is off | the type is `off` |
+| The endpoint is missing | the endpoint is empty |
+| The endpoint is refused | the endpoint has no host, or it is not `https` and not local |
+| The model is missing | the model is empty |
+| The limit of the context is not usable | the limit is not at least 1 word |
+| The timeout is not usable | the timeout is not at least 1 millisecond |
+
+### What leaves the device
+
+The last section of the screen says it: the last N words of the context and the name of the model
+are sent to the endpoint that was configured. The API key is never sent as a part of the text: it
+only travels in the `Authorization` header of the request. The geometry of the gesture never
+leaves the device: the body of the request carries the words of the context and nothing else.
+
+## The catalog of the model packages
+
+The screen `CatalogScreen` shows the packages of the models that the user may install. A package
+is a manifest and a payload; the payload is installed only after its checksum matched the
+manifest.
+
+### The two sources
+
+The screen has two buttons:
+
+* **Built in catalog** - the packages that the application ships. The catalog is the asset
+  `model-catalog.json` of the application; the document is either an array of manifests or an
+  object with a `packages` array.
+* **Your own url** - the url that the user gives. The url must point to the MANIFEST of a package
+  (a JSON document), not to its payload. The manifest is read with a limit of one megabyte and it
+  is parsed with `ModelPackageValidator`; the payload is then installed by the downloader of the
+  application.
+
+The button "Load" reads the manifest of the url of the user. When the keyboard works offline, the
+manifest is not read at all: the request is refused before the transport is called.
+
+### Install
+
+The button "Install" downloads the payload and installs it. The progress is shown while the
+transfer runs (`Downloaded X of Y bytes`). A download that was interrupted is continued with a
+`Range` request: the bytes that are already on disk are kept. The package is installed only after
+the sha256 of the payload matched the manifest; the payload is then moved to its final name and
+the manifest is moved last. The progress is removed when the download is over.
+
+An installation that fails shows the reason on the screen, for example the refusal of the offline
+mode.
+
+### Delete
+
+The button "Delete" removes the package from the private storage of the application, together
+with the temporary files of an interrupted download.
+
+### Activate for a language
+
+The button "Activate for a language" offers the languages that the manifest declares. Choosing
+one makes the package the model of that language. The value that is written in the setting
+`lmModelsByLanguage` is:
+
+```
+<language>:<manifest.name>
+```
+
+The name of the model is the name of the manifest, never the key of the storage (which is
+`<name>@<version>`). The values of that language are replaced, so the setting keeps exactly one
+activation per language, and the result does not depend on the order of the values. The
+activation is refused when the package is not installed. The keyboard is told to reload its models
+after the write.
+
+An installed package wins over a file of the built-in directory with the same name.
+
+## The journal of the requests
+
+The screen `ProviderLogScreen` shows the requests that the keyboard sent to the provider, the
+newest one first. It refreshes itself every second.
+
+### What an entry holds
+
+* the time of the request: the moment the request STARTED, not the moment it ended;
+* the provider: the id of the type of the provider;
+* the model that was asked for;
+* the size of the request: the number of the words and the number of the characters;
+* the HTTP status of the answer, or nothing when there was no answer;
+* the reason of the outcome;
+* the content of the request and the content of the answer, ONLY when the option "write the
+  content" is on.
+
+There is exactly one entry per request, whatever the outcome: a refusal, a failure and an answer
+are all recorded.
+
+### The reasons
+
+| The reason | What it means |
+|---|---|
+| `ok` | the request succeeded |
+| `off` | the type of the provider is `off` or unknown: no request was sent |
+| `disabled` | the provider is disabled: no request was sent |
+| `offline` | the keyboard works offline: no request was sent |
+| `config` | the configuration is incomplete: no request was sent |
+| `insecure` | the endpoint would have travelled in clear text: no request was sent |
+| `no-context` | there was no context to send: no request was sent |
+| `timeout` | the provider did not answer in time |
+| `http` | the provider answered with a status code outside of the 2xx range |
+| `error` | the request failed or the answer could not be understood |
+| `cancelled` | the caller went away before the answer came |
+
+### The option "write the content"
+
+The switch "Write the content of the requests and of the answers" is off by default. The journal
+then holds the metadata of the requests and not what the user typed. When the switch is on, the
+content of the request and the content of the answer are kept, cut to 4000 characters.
+
+The API key never reaches the journal: the entry has no field for it, the journal never sees the
+`Authorization` header, and the engine removes the key and any `Bearer` token from the content
+before it hands it over (`ProviderRequestLog.redact`).
+
+The option lives in the memory of the application, like the journal itself: it is off again after
+a restart. The settings key `ai_provider_log_write_content` is declared in `ProviderSettings`
+but no path of the product reads it in this build.
+
+### The lifetime of the journal
+
+The journal lives in the memory of the application: nothing is written to a file, and the journal
+is empty again when the application is restarted. It is a ring buffer of 100 entries by default:
+when it is full, the oldest entry falls out. The button "Erase the journal" empties it.
+
+## The statistics of the predictions
+
+The screen `QualityScreen` shows what the user did with the suggestions of the keyboard.
+
+### What is counted
+
+For every input language, three counters:
+
+* **accepted** - the user took the suggestion: the suggestion became the word that was typed;
+* **rejected** - the user refused the suggestion: it was offered and dismissed without typing
+  anything else;
+* **corrected** - the user corrected by hand: the suggestion was offered and the user typed
+  another text instead of it.
+
+The line "All languages" holds the totals of the three counters and the total of the decisions. The
+decisions that are not attributed to a language (an empty language code, or a language that
+arrives after the bound of 64 languages) are counted apart, so the totals always agree with the
+sum of the counters.
+
+The counters hold no text of the user: the store only receives the code of a language. They live
+in the memory of the application; they are never written to a file and never sent anywhere.
+
+**In this build nothing fills the counters.** The three functions that count a decision
+(`recordAccepted`, `recordRejected`, `recordCorrected` of
+`SuggestionQualityStore`) are called by the unit tests only; no path of the product calls them.
+The screen therefore shows "No suggestion was used yet." and the counters stay at zero.
+
+### The export
+
+The item "Export the statistics" produces the export of the counters as a JSON string with the
+counters and the codes of the languages, and nothing else. The export is asked for by this action
+only: the screen never produces it on its own, and nothing else of the product calls it. The
+export is shown in a dialog, and the button "Copy to the clipboard" puts it into the clipboard of
+the device. Nothing is written to a file and nothing is sent anywhere.
+
+## The offline mode
+
+The switch "Offline only" of the provider screen is the master switch of the application: the
+setting `offline_only`. When it is on, the application performs no network I/O at all.
+
+### What it blocks
+
+* the requests to the provider: the engine refuses them before the connection is opened;
+* the download of a model package and the reading of the manifest of a user url;
+* the upstream network stack of the keyboard: `HttpUrlConnectionBuilder.build` throws before a
+  connection is opened;
+* the check of the update of the application: `checkForUpdate` returns no result.
+
+The keyboard itself keeps working and the local suggestions are not affected.
+
+### Where the refusal happens
+
+The decision has one place: `OfflineGuard` in
+`java/src/org/futo/inputmethod/latin/network/OfflineGuard.kt`. It asks the `NetworkPolicy` of
+the application, which follows the master switch.
+
+The state of the switch is published for the whole process by `NetworkSwitch.setOfflineOnly`,
+because the code that opens a connection has no `Context` and cannot read the settings itself.
+The wiring publishes it when it is configured and refreshes it with every request
+(`EngineWiring.remoteCandidates`), so that the promise holds before the first request of the
+provider.
+
+The refusal happens in the transports, before the connection is opened: no name resolution, no
+socket and no DNS query happen at all. The refusal is also made earlier, in the engine and in the
+wiring, so that the reason of the refusal reaches the journal of the requests.
+
+## What the user cannot do yet
+
+These are the limits of this build. They are stated here so that nobody waits for a feature that
+is not there.
+
+1. **The screens of the constructor are not in the navigation.** The provider settings, the
+   journal of the requests, the statistics and the catalog of the model packages are written and
+   exported, but no entry of the settings opens them. The navigation is the task T23, which is not
+   merged in this tree.
+2. **The built-in catalog of the packages is empty.** There is no asset `model-catalog.json` in
+   the repository, so the source "Built in catalog" shows the empty list ("The catalog has no
+   package yet.") and only the source "Your own url" works.
+3. **The strings of the new screens are hardcoded in English.** The labels of the four screens are
+   literals in the Kotlin files; they are not in `java/res/values/strings.xml` and they are not
+   translated.
+4. **The statistics are always zero.** Nothing in the product records a decision of the user about
+   a suggestion, so the screen shows the empty state. The counters and the export work; what is
+   missing is the call that feeds them.
+5. **The option "write the content" of the journal is not remembered.** It lives in the memory of
+   the application and is off again after a restart. The settings key
+   `ai_provider_log_write_content` exists but is not read by any path of the product in this
+   build.
+6. **The local language model of the constructor is not plugged into the suggestions.** The
+   candidates of the local language model reach the suggestion strip through the upstream path of
+   the product; the engine `local_lm` is written but is not published by the product path in this
+   build.

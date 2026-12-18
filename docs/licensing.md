@@ -1,0 +1,250 @@
+# Licensing
+
+<!--
+SPDX-License-Identifier: Apache-2.0
+
+Keyboard Constructor project - additions to FUTO Keyboard.
+The upstream FUTO Keyboard code in this repository is licensed under the
+FUTO Source First License 1.1-kb (see LICENSE.md); these new files are ours
+and are licensed under Apache-2.0.
+-->
+
+This document states which license covers which file of this repository: the files inherited from
+the upstream project, the files added by the constructor project, and the parts that belong to
+nobody here. The sources of truth are `LICENSE.md`, `NOTICE` and `README.md` at the root of
+the repository.
+
+## The three groups of files
+
+| Group | License |
+|---|---|
+| Everything inherited from FUTO Keyboard | FUTO Source First License 1.1-kb (`LICENSE.md`) |
+| The original AOSP LatinIME code, up to commit `d847619a2b48945465f840b8d81644fa455cc115` | Apache License, Version 2.0 (the text is in `NOTICE`) |
+| The modules added by this fork | Apache License, Version 2.0 |
+| The third-party parts that are vendored or prebuilt | Their own licenses, listed below |
+
+## The files inherited from the upstream project
+
+`LICENSE.md` at the root of the repository carries the **FUTO Source First License 1.1-kb**. The
+SPDX header of every file that this project added names that license and points at `LICENSE.md`:
+
+```
+The upstream FUTO Keyboard code in this repository is licensed under the
+FUTO Source First License 1.1-kb (see LICENSE.md); these new files are ours
+and are licensed under Apache-2.0.
+```
+
+(`NOTICE` and `README.md` call the same license "FUTO Source First License 1.1"; the title
+inside `LICENSE.md` is "FUTO Source First License 1.1-kb".)
+
+What the license allows, in the terms of `LICENSE.md`:
+
+* the software may be used for any purpose and modified, but the modification is allowed only for
+  non-commercial purposes, and the distribution only free of charge and for non-commercial
+  purposes;
+* the licensing, copyright and other notices of the licensor may not be altered, removed or
+  obscured;
+* a copy of the terms must reach everyone who gets a copy of any part of the software, and a
+  modified copy must carry a prominent notice stating that the software was modified.
+
+The upstream files that the constructor project changed keep the license of the upstream project.
+The files it changed are: `.gitignore`, `NOTICE`, `README.md`,
+`common/src/org/futo/inputmethod/latin/common/NativeSuggestOptions.java`,
+`java/src/org/futo/inputmethod/latin/BinaryDictionary.java`,
+`java/src/org/futo/inputmethod/latin/DictionaryFacilitatorImpl.java`,
+`java/src/org/futo/inputmethod/latin/network/HttpUrlConnectionBuilder.java`,
+`java/src/org/futo/inputmethod/latin/uix/settings/pages/AdvancedParameters.kt`,
+`java/src/org/futo/inputmethod/latin/xlm/LanguageModel.kt`,
+`java/src/org/futo/inputmethod/latin/xlm/LanguageModelFacilitator.kt`,
+`java/src/org/futo/inputmethod/latin/xlm/ModelPaths.kt`,
+`java/src/org/futo/inputmethod/updates/UpdateChecking.kt`,
+`native/jni/src/suggest/core/policy/weighting.cpp` and
+`native/jni/src/suggest/core/suggest_options.h`.
+
+## The files added by the constructor project
+
+The files that this fork adds are under the **Apache License, Version 2.0** and carry the SPDX
+header. The header is the block that opens the file:
+
+```
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Keyboard Constructor project - additions to FUTO Keyboard.
+ * The upstream FUTO Keyboard code in this repository is licensed under the
+ * FUTO Source First License 1.1-kb (see LICENSE.md); these new files are ours
+ * and are licensed under Apache-2.0.
+ */
+```
+
+The full text of the Apache-2.0 license is in `NOTICE`, after the notice of the modification.
+
+### The files that carry the header
+
+The constructor project added 59 files to the tree. 53 of them carry the SPDX header:
+
+* the engine layer, 22 files:
+  `java/src/org/futo/inputmethod/latin/engine/EngineRegistry.kt`,
+  `EngineWiring.kt`, `ModelPackageManifest.kt`, `ProviderSettings.kt`, `SuggestEngine.kt`,
+  `SuggestRequest.kt`, `SuggestionCandidate.kt`,
+  `engine/fusion/FusionPolicy.kt`, `engine/fusion/SuggestionFusion.kt`,
+  `engine/impl/LocalDictionaryEngine.kt`, `engine/impl/LocalLmEngine.kt`,
+  `engine/models/ModelPackage.kt`, `engine/models/ModelPackageDownloader.kt`,
+  `engine/models/ModelPackageValidator.kt`, `engine/policy/PolicyParams.kt`,
+  `engine/provider/ProviderEndpoint.kt`, `engine/provider/ProviderExceptions.kt`,
+  `engine/provider/ProviderHttpClient.kt`, `engine/provider/ProviderModels.kt`,
+  `engine/provider/ProviderRequestLog.kt`, `engine/provider/RemoteProviderEngine.kt`,
+  `engine/quality/SuggestionQualityStore.kt`;
+* the network guard, 2 files: `java/src/org/futo/inputmethod/latin/network/NetworkPolicy.kt` and
+  `java/src/org/futo/inputmethod/latin/network/OfflineGuard.kt`;
+* the screens, 8 files:
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogList.kt`,
+  `CatalogUiState.kt`, `CatalogViewModel.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderLogScreen.kt`,
+  `ProviderSettingsScreen.kt`, `ProviderUiState.kt`, `ProviderViewModel.kt` and
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/quality/QualityScreen.kt`;
+* the resolver of the model options, 1 file:
+  `java/src/org/futo/inputmethod/latin/xlm/InstalledModelResolver.kt`;
+* the unit tests, 20 files under `src/test/java/org/futo/inputmethod/latin/`.
+
+### The files where the header is missing
+
+Six of the files that the fork added do NOT carry the SPDX header, although `NOTICE` lists
+`docs/**` and `tools/agent/**` among the modules that are released under Apache-2.0 and
+"carry the SPDX-License-Identifier: Apache-2.0 header":
+
+* `docs/build/baseline.md`
+* `docs/build/status.md`
+* `docs/parallel/contracts.md`
+* `tools/agent/README.md`
+* `tools/agent/prompt-template.md`
+* `tools/agent/wt.ps1`
+
+The three documents of `docs/architecture.md`, `docs/licensing.md` and `docs/user-guide.md`
+carry the header, in the form that a markdown file can hold:
+
+```
+<!--
+SPDX-License-Identifier: Apache-2.0
+...
+-->
+```
+
+## The rule of the repository
+
+Two files carry the obligation that the FUTO license puts on a modified copy.
+
+* `NOTICE` opens with the section **"Modification notice"**: "This repository is a modified
+  version of FUTO Keyboard. It is not an official FUTO release and it is not endorsed by FUTO
+  Holdings, Inc."
+* `README.md` carries the section **"This is a modified version"**, which says the same and lists
+  the four things the fork changes: the pluggable suggestion-engine layer, the installable model
+  packages, the optional external LLM provider (disabled by default) and the "offline only"
+  switch.
+
+The section **"License split"** of `NOTICE` states the split of the licenses: everything
+inherited from FUTO Keyboard stays under the FUTO Source First License 1.1, the original AOSP
+LatinIME code up to commit `d847619a2b48945465f840b8d81644fa455cc115` stays under Apache-2.0,
+and the modules added by the fork are released under Apache-2.0 with the SPDX header. The list of
+the modules in `NOTICE` is `java/src/org/futo/inputmethod/latin/engine/**`, `tools/agent/**` and
+`docs/**`. The files that this fork added OUTSIDE of that list, and that carry the header anyway,
+are the two files of `java/src/org/futo/inputmethod/latin/network/`, the eight screens under
+`java/src/org/futo/inputmethod/latin/uix/settings/pages/`, the file
+`java/src/org/futo/inputmethod/latin/xlm/InstalledModelResolver.kt` and the 20 unit tests.
+
+The last line of `NOTICE` is a separate attribution: "Includes Dictionaries © Lexiteria LLC.
+Used by permission."
+
+## The third-party parts
+
+### The native code that is vendored in the tree
+
+`NOTICE` lists them, with the license text bundled next to each one:
+
+| Directory | License | License file |
+|---|---|---|
+| `native/jni/src/third_party/absl` | Apache License 2.0 | `native/jni/src/third_party/absl/LICENSE` |
+| `native/jni/src/third_party/darts_clone` | BSD 3-Clause | `native/jni/src/third_party/darts_clone/LICENSE` |
+| `native/jni/src/third_party/esaxx` | MIT | `native/jni/src/third_party/esaxx/LICENSE` |
+| `native/jni/src/third_party/protobuf-lite` | BSD 3-Clause | `native/jni/src/third_party/protobuf-lite/LICENSE` |
+
+`native/jni/src/ggml` holds llama.cpp and ggml: MIT upstream, modified by FUTO to carry the
+metadata of the models. That tree ships no separate LICENSE file.
+
+### The prebuilt binaries of `libs/`
+
+`NOTICE` lists them as binary artifacts that are not source in this repository:
+
+| File | Component | Origin |
+|---|---|---|
+| `rime-release.aar` | RimeJni | `gitlab.futo.org/keyboard/RimeJni` |
+| `mozc-release.aar` | mozc-lib | `gitlab.futo.org/keyboard/mozc-lib` |
+| `futo-swipe-release.aar` | swipe-library | `gitlab.futo.org/keyboard/swipe-library` |
+| `pocketfft-release.aar` | pocketfft-jni | `gitlab.futo.org/alex/pocketfft-jni` |
+| `vad-release.aar` | android-vad | `github.com/abb128/android-vad` |
+| `tensorflow-lite*.aar` | TensorFlow Lite | `github.com/tensorflow/tensorflow` |
+
+The swipe library is the upstream one: it is the decoder of the swipe input of the keyboard.
+
+### The models of the languages
+
+A model is not part of this repository. The license of a model travels with it:
+
+* a downloadable model package carries its own license and its author in the manifest: the fields
+  `license` and `author` of `ModelPackageManifest`. The screen of the catalog shows both, and
+  `ModelPackageValidator` refuses a manifest whose `license` or whose `author` is empty.
+* a model of the built-in directory gets its license and its author from the metadata of the
+  model file, which the native loader reads: `ModelInfoLoader.loadDetails()` fills the field
+  `license` of `ModelInfo`.
+
+The base model of the product is `ml4_q6_k` (`ModelPaths.BASE_MODEL_NAME`); its resource is
+`R.raw.ml4_q6_k`.
+
+### The state of `libs` in this checkout
+
+The submodules are declared in `.gitmodules`; `libs` is pinned at the commit
+`87d9a2d843280758a30937f3688eef8fad7ab902` of `https://gitlab.futo.org/keyboard/android-libs.git`,
+which is what the index holds (`git ls-files -s libs` returns the mode 160000 and that commit).
+
+In this checkout the directory `libs/` is present with the nine files of the pin, but it is not
+tracked as ordinary files: `git status --short` prints `? libs`. `git submodule status` prints
+the pinned commit for `libs` and prints the other six submodules with the `-` marker, which
+means they are not initialized:
+
+```
+-f5ebe55c609c1050c227d383ccc4afacf32a03c4 java/assets/futo-swipe
+-fb4dad270790d980c32417b60359104bd0c32c1c java/assets/layouts
+-4799ad5a597522d42d4cdfe34cdaf064aa0c434c java/assets/themes
+-d87d9dbdf3966bbe18413be375dab2f6c7bbdfdd java/res-large
+ 87d9a2d843280758a30937f3688eef8fad7ab902 libs ()
+-8cd47ae043e8d9fe23878ac7e473f4817b9e2681 translations
+-7692bc6096c51c44beba716a3c429ff09dbfffd9 voiceinput-shared/src/main/ml
+```
+
+### The exact upstream swipe binary is not reachable from this machine
+
+This is written down in `docs/build/baseline.md`, and it is reproduced here without adding
+anything to it:
+
+* the upstream host `gitlab.futo.org` cannot be fetched from this machine at a usable rate
+  (roughly 600 B/s, and the raw endpoint does not support range requests, so a resumed transfer
+  is impossible);
+* the files of `libs/` were therefore taken from the GitHub mirror `neqqz/android-libs` and
+  verified file by file against the pinned commit using the git blob SHA;
+* eight of the nine files are byte-identical to the pinned upstream commit; the swipe library is
+  not: the mirror carries a patched build (`5368945` bytes) where upstream has the
+  `5104d84dae8b6fc28185ff3553d3f2e16024cd6a` blob (upstream file size 5409758 bytes);
+* the exact upstream `futo-swipe-release.aar` (blob
+  `5104d84dae8b6fc28185ff3553d3f2e16024cd6a`, 5409758 bytes) could not be fetched from this
+  machine: `gitlab.futo.org` serves it at roughly 600 B/s, does not support range requests, and
+  aborts every connection after about 15 KB. Retrying produced the same result, so the download
+  was stopped;
+* the consequence written in `baseline.md`: this is a local environment deviation, not a fork
+  change. The fork still pins the submodule at `87d9a2d`, so a build with normal network access
+  gets the upstream library automatically. Until the file is replaced, the swipe behaviour in this
+  tree is not comparable to upstream.
+
+The file `java/src/org/futo/inputmethod/latin/SwipeDecoderDictionary.kt` carries a local patch
+that is hidden from git (`git update-index --skip-worktree`): the swipe AAR that is available
+here is an older community build without the `scoringPath` parameter that upstream added in the
+commit `87d9a2d`. That patch is a working-tree change only and is never committed.
