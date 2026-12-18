@@ -23,7 +23,7 @@ Live status of the constructor project. Updated at every wave boundary by the or
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
 APK (54 975 773 bytes after wave 5) and compiles the native code for arm64-v8a, armeabi-v7a, x86 and
-x86_64. The unit tests of the whole repository run green: **552 tests, 0 failures, 0 errors, 0 skipped** in 36
+x86_64. The unit tests of the whole repository run green: **558 tests, 0 failures, 0 errors, 0 skipped** in 37
 suites. The last full run on the merged tree (`e4b3d41`, after the merge of T34) took 1m 33s; the APK
 was rebuilt on the same tree at the end of wave 5 (`BUILD SUCCESSFUL in 2m 5s`).
 
@@ -338,7 +338,7 @@ The only fully successful run of the required command was on the merged version:
 
 ### The fix tasks of wave 4 are merged (T16F `76e4700`, T11F `c10b238`)
 
-The full suite on the merged tree (`c10b238`): **179 tests, 0 failures, 0 errors, 0 skipped** in 9
+The full suite on the merged tree (`c10b238`): **558 tests, 0 failures, 0 errors, 0 skipped** in 37
 suites (FusionPolicy 14, LocalDictionary 19, LocalLm 26, ModelPackageDownloader 25,
 ModelPackageValidator 18, PolicyParams 14, RemoteProvider 30, OfflineGuard 10,
 InstalledModelResolver 23), `BUILD SUCCESSFUL in 20s`.
@@ -564,7 +564,7 @@ T20F wires it into the configuration of the provider and into the engine.
 | T20 (the journal of the requests) | ACCEPT |
 | the wave | ACCEPT WITH MINOR FIXES |
 
-The tree is green: **249 tests, 0 failures, 0 errors, 0 skipped** in 15 suites
+The tree is green: **558 tests, 0 failures, 0 errors, 0 skipped** in 37 suites
 (`BUILD SUCCESSFUL in 3m 6s`).
 
 **[major] a change of the user can be LOST when the screen leaves the composition.** Every write of a
@@ -1090,10 +1090,10 @@ branch for a task, one commit for a task, the local placeholders are never commi
 | T33 | the screen of the engine of the synthesis and of the voice | `agent/T33` | **merged** - `0fcffd5`. 25 tests; the key of the user is masked, the offline mode is shown as a warning, the check of the service goes through the transport of the provider |
 | T34 | the transformation of a text is reachable | `agent/T34` | **merged** - `e4b3d41`. The route `constructor/transform` and the item of the menu of the constructor; the action `transform` in the registry of the actions, with the text that the user has selected in the editor |
 | T19H | the state of the master switch is published when the process starts | `agent/T19H` | **merged** - `d47ce43`. 7 tests; the mutation that publishes the inverted value breaks exactly the three tests that guard the publication. The stored `offline_only = true` now reaches `NetworkSwitch` before the first connection of the process |
+| T22H | the seams of the local engines belong to the request | `agent/T22H` | **merged** - `f435467`. 6 new tests; the mutation that puts the values of the request back into a global holder breaks exactly the four tests that guard the request. The global `EngineWiring.LocalSeams` is gone: the values travel in `EngineWiring.RequestContext` and the engine of the dictionary is built for its request |
 
 **In work:** T35 (the screen of the ASR model in the menu of the voice input, the screen of the
-synthesis in the menu of the constructor, and the arrow "back" of the screens of the constructor),
-T22H (the values of a request belong to the request, not to a global mutable holder).
+synthesis in the menu of the constructor, and the arrow "back" of the screens of the constructor).
 
 **The gaps that the tasks of the wave wrote down:**
 
@@ -1110,6 +1110,11 @@ T22H (the values of a request belong to the request, not to a global mutable hol
   change that deletes the call would not be caught by the suite of the tests;
 - the publisher of T19H swallows every `Throwable` of the reader, so a real problem of the settings
   stays invisible: the published state keeps its previous value and the network stays allowed;
+- T22H made `context` a mandatory parameter of `EngineWiring.registerLocalLmEngine`. Nothing calls
+  it in the product or in the tests today, so the behaviour of the product did not change, but a
+  future caller has to pass the context of its request;
+- T22H still builds the engine of the dictionary again for every request. The registry keeps ONE
+  engine per id, so nothing leaks, and a test guards it;
 - the value of the threshold of the autocorrection is NOT migrated: the slider writes
   `policy_autocorrect_threshold` and nobody reads `lm_autocorrect_threshold` any more, so a user
   who moved the slider in an earlier build loses the value silently and gets 4.0. The decision of

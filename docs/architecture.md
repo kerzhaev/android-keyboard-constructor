@@ -224,6 +224,12 @@ may leave the device.
   whether a network request may be made. `OfflineGuard.isAllowed` asks the policy,
   `OfflineGuard.policyOf(context)` reads the setting and publishes the state, and
   `OfflineGuard.runIfAllowed` runs a request or throws `OfflineBlockedException`.
+* `engine/OfflineSwitchPublisher.kt` - the object `OfflineSwitchPublisher`: it publishes the state
+  of the master switch when the PROCESS starts. `LatinIME.onCreate()` calls it right after
+  `DataStoreHelper.init(this)`, so a stored `offline_only = true` reaches `NetworkSwitch` before
+  the first connection of the process and not only after a path that reads the setting has run.
+  The publication is best effort: a reader that throws leaves the published state as it is and
+  the failure does not reach the caller.
 
 The upstream network stack was changed to obey the same switch:
 `java/src/org/futo/inputmethod/latin/network/HttpUrlConnectionBuilder.java` refuses to build a
@@ -240,8 +246,8 @@ device. There is one master switch, and it is read from the frozen key.
   `EngineRegistry`, it holds the settings source and the network policy of the application, it
   builds the request of the engines and it merges the candidates.
 * `java/src/org/futo/inputmethod/latin/DictionaryFacilitatorImpl.java` - the method
-  `getSuggestionResults` (line 843). Its last block (lines 923 to 953) fills the seams, calls
-  the wiring and adds the remote suggestions to the result.
+  `getSuggestionResults` (line 843). Its last block (lines 923 to 953) builds the context of
+  the request, calls the wiring and adds the remote suggestions to the result.
 
 The wiring is inert until it is configured. `EngineWiring.ensureConfigured` configures it with
 the production parts: the settings source `DataStoreProviderSettingsSource` (which reads the
@@ -249,20 +255,22 @@ frozen keys with `DataStoreHelper.getSetting`), the policy `OfflineOnlyNetworkPo
 engine `RemoteProviderEngine`. The configuration never fails: a broken configuration leaves the
 local suggestions untouched.
 
-The seams of the local engines are the class `EngineWiring.LocalSeams`, obtained with
-`EngineWiring.localSeams()`. The caller fills them with the real values of the request:
-`composedData`, `settingsValuesForSuggestion`, `sessionId`, `weightForLocale` and
-`primaryLanguage`. `EngineWiring.registerLocalEngines(dictionary)` publishes the engine of the
-local dictionary with those values.
+The values of a request travel with the request: they are carried by
+`EngineWiring.RequestContext`, which the caller builds for its own request
+(`composedData`, `settingsValuesForSuggestion`, `sessionId`, `locale` and `weightForLocale`).
+`EngineWiring.registerLocalEngines(dictionary, context)` publishes the engine of the local
+dictionary built FOR that request: it captures the values of the context and keeps them.
+There is no global holder of these values, so two overlapping requests never read the values
+of each other.
 
 ## The order of a request
 
 1. **The local path computes the local suggestions.** `getSuggestionResults` asks the swipe
    decoder, then the dictionary of every group, and the local language model merges its own
    results into them. These local suggestions are the INPUT of the merge of the wiring.
-2. **The composed data is handed over.** The caller fills the seams with the composed data of the
-   request, the settings of the suggestion, the session, the weight of the dictionary of the
-   locale and the language of the locale.
+2. **The composed data is handed over.** The caller builds the context of the request with
+   the composed data, the settings of the suggestion, the session, the weight of the dictionary
+   of the locale and the language of the locale.
 3. **The request of the engines is built.** `EngineWiring.requestOf` fills a `SuggestRequest`:
    the text is `composedData.mTypedWord`, the position of the cursor is its length, the language
    is the language of the locale, the limit is `SuggestedWords.MAX_SUGGESTIONS`, the deadline is

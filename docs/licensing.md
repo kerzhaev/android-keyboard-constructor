@@ -81,7 +81,7 @@ The full text of the Apache-2.0 license is in `NOTICE`, after the notice of the 
 
 ### The files that carry the header
 
-The constructor project added 105 files to the tree and EVERY one of them carries the SPDX header:
+The constructor project added 106 files to the tree and EVERY one of them carries the SPDX header:
 
 * the engine layer, 31 files:
   `java/src/org/futo/inputmethod/latin/engine/EngineRegistry.kt`,
@@ -148,8 +148,9 @@ The constructor project added 105 files to the tree and EVERY one of them carrie
 * the resolver of the model options, 2 file:
   `java/src/org/futo/inputmethod/latin/uix/actions/TransformAction.kt`,
   `java/src/org/futo/inputmethod/latin/xlm/InstalledModelResolver.kt`,
-* the unit tests, 36 files under `src/test/java/org/futo/inputmethod/latin/`:
+* the unit tests, 37 files under `src/test/java/org/futo/inputmethod/latin/`:
   `src/test/java/org/futo/inputmethod/constructor/AcceptanceSuiteTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/EngineWiringRequestValuesTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/EngineWiringTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/OfflineSwitchPublisherTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/asr/AsrProviderTest.kt`,
@@ -223,7 +224,7 @@ the modules in `NOTICE` is `java/src/org/futo/inputmethod/latin/engine/**`, `too
 `docs/**`. The files that this fork added OUTSIDE of that list, and that carry the header anyway,
 are the 2 files of `java/src/org/futo/inputmethod/latin/network/`, the 20 screens under
 `java/src/org/futo/inputmethod/latin/uix/settings/pages/`, the file
-`java/src/org/futo/inputmethod/latin/xlm/InstalledModelResolver.kt` and the 36 unit tests.
+`java/src/org/futo/inputmethod/latin/xlm/InstalledModelResolver.kt` and the 37 unit tests.
 
 The last line of `NOTICE` is a separate attribution: "Includes Dictionaries © Lexiteria LLC.
 Used by permission."
