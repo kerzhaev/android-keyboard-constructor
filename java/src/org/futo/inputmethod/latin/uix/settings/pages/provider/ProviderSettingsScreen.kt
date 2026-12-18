@@ -21,7 +21,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -52,7 +51,6 @@ import org.futo.inputmethod.latin.uix.theme.Typography
 @Composable
 fun ProviderSettingsScreen(navController: NavHostController = rememberNavController()) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val store = remember { ContextProviderSettingsStore(ContextProviderSettingsBackend(context)) }
     val viewModel = remember(store) { ProviderViewModel(store, store) }
     val state by viewModel.state.collectAsState()
@@ -74,7 +72,7 @@ fun ProviderSettingsScreen(navController: NavHostController = rememberNavControl
         ProviderType.entries.forEach { type ->
             SettingItem(
                 title = providerTypeLabel(type),
-                onClick = { scope.launchProviderWrite { viewModel.onTypeSelected(type) } },
+                onClick = { ProviderSettingsWrites.launch { viewModel.onTypeSelected(type) } },
                 icon = {
                     RadioButton(selected = state.type == type, onClick = null)
                 },
@@ -85,41 +83,41 @@ fun ProviderSettingsScreen(navController: NavHostController = rememberNavControl
         ProviderTextField(
             title = "Endpoint (URL)",
             value = state.baseUrl,
-            onValueChange = { scope.launchProviderWrite { viewModel.onBaseUrlChanged(it) } },
+            onValueChange = { ProviderSettingsWrites.launch { viewModel.onBaseUrlChanged(it) } },
         )
         ProviderTextField(
             title = "API key",
             value = state.apiKey,
-            onValueChange = { scope.launchProviderWrite { viewModel.onApiKeyChanged(it) } },
+            onValueChange = { ProviderSettingsWrites.launch { viewModel.onApiKeyChanged(it) } },
             masked = state.apiKeyMasked,
         )
         ProviderTextField(
             title = "Model",
             value = state.model,
-            onValueChange = { scope.launchProviderWrite { viewModel.onModelChanged(it) } },
+            onValueChange = { ProviderSettingsWrites.launch { viewModel.onModelChanged(it) } },
         )
         ProviderNumberField(
             title = "Limit of the context (words)",
             value = state.maxContextTokens,
-            onValueChange = { scope.launchProviderWrite { viewModel.onMaxContextTokensChanged(it) } },
+            onValueChange = { ProviderSettingsWrites.launch { viewModel.onMaxContextTokensChanged(it) } },
         )
         ProviderNumberField(
             title = "Timeout (ms)",
             value = state.timeoutMs,
-            onValueChange = { scope.launchProviderWrite { viewModel.onTimeoutMsChanged(it) } },
+            onValueChange = { ProviderSettingsWrites.launch { viewModel.onTimeoutMsChanged(it) } },
         )
 
         ScreenTitle("Switches")
         SettingToggleRaw(
             title = "Enabled",
             enabled = state.enabled,
-            setValue = { scope.launchProviderWrite { viewModel.onEnabledChanged(it) } },
+            setValue = { ProviderSettingsWrites.launch { viewModel.onEnabledChanged(it) } },
             subtitle = "The provider is used to suggest the words.",
         )
         SettingToggleRaw(
             title = "Offline only",
             enabled = state.offlineOnly,
-            setValue = { scope.launchProviderWrite { viewModel.onOfflineOnlyChanged(it) } },
+            setValue = { ProviderSettingsWrites.launch { viewModel.onOfflineOnlyChanged(it) } },
             subtitle = "The keyboard sends nothing to the network.",
         )
 
