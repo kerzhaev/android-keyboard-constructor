@@ -320,7 +320,15 @@ class CatalogViewModelTest {
 
     @Test
     fun theActivationScopeIsTheOneOfTheProcess() {
-        val model = modelOf(FakeGateway(), FakeOptionStore())
+        // The view model of the product is built WITHOUT a scope of its own: the
+        // activation then runs in the scope of the process. The helper of the tests
+        // gives a scope of their own, so that the activation is synchronous there,
+        // and the default of the product is checked here on the product itself.
+        val model = CatalogViewModel(
+            gateway = FakeGateway(),
+            optionStore = FakeOptionStore(),
+            scope = CoroutineScope(Dispatchers.Unconfined),
+        )
 
         // One scope for the whole process: no job and no dispatcher leak per screen.
         assertSame(CatalogActivationScope.scope, model.activationScope)
