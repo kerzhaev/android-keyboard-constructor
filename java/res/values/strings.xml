@@ -324,4 +324,52 @@ mobile devices. [CHAR LIMIT=25] -->
     <string name="transform_error_offline_only">The keyboard works offline: the text was not transformed.</string>
     <string name="transform_error_failed">The transformation failed: the text was not changed.</string>
     <string name="transform_error_not_applied">The text could not be applied.</string>
+    <!-- The screen of the synthesis of the speech. The title of the item of the menu of the constructor that opens the screen. -->
+    <string name="tts_menu_title">Speech</string>
+    <!-- The screen of the synthesis of the speech. The title of the screen. -->
+    <string name="tts_settings_title">Speech</string>
+    <!-- The screen of the synthesis of the speech. The tip about the two engines. -->
+    <string name="tts_settings_tip">The keyboard speaks with the engine of the system of the device, or with an external service of your own. The external service needs an address and a key.</string>
+    <!-- The screen of the synthesis of the speech. The title of the group of the engine. -->
+    <string name="tts_engine_title">Engine of the synthesis</string>
+    <!-- The screen of the synthesis of the speech. The name of the engine of the system. -->
+    <string name="tts_engine_system">The engine of the system</string>
+    <!-- The screen of the synthesis of the speech. The description of the engine of the system. -->
+    <string name="tts_engine_system_subtitle">It is always available: it needs neither the network nor a key.</string>
+    <!-- The screen of the synthesis of the speech. The name of the external engine. -->
+    <string name="tts_engine_remote">The external engine</string>
+    <!-- The screen of the synthesis of the speech. The description of the external engine. -->
+    <string name="tts_engine_remote_subtitle">It speaks through a service of your own: it needs an address and a key.</string>
+    <!-- The screen of the synthesis of the speech. The title of the group of the external service. -->
+    <string name="tts_server_title">The external service</string>
+    <!-- The screen of the synthesis of the speech. The label of the field of the address. -->
+    <string name="tts_server_base_url_label">Address (URL)</string>
+    <!-- The screen of the synthesis of the speech. The label of the field of the key. -->
+    <string name="tts_server_api_key_label">API key</string>
+    <!-- The screen of the synthesis of the speech. The label of the field of the model. -->
+    <string name="tts_server_model_label">Model</string>
+    <!-- The screen of the synthesis of the speech. The title of the group of the voice. -->
+    <string name="tts_voice_title">Voice</string>
+    <!-- The screen of the synthesis of the speech. The label of the field of the voice of the external service. -->
+    <string name="tts_voice_server_label">The name of the voice of the service</string>
+    <!-- The screen of the synthesis of the speech. The text of the case where the system has no voice. -->
+    <string name="tts_voice_system_empty">The engine of the system has no voice: the default voice of the system is used.</string>
+    <!-- The screen of the synthesis of the speech. The title of the group of the check. -->
+    <string name="tts_check_title">Check</string>
+    <!-- The screen of the synthesis of the speech. The button that speaks a short test text. -->
+    <string name="tts_check_button">Speak the test text</string>
+    <!-- The screen of the synthesis of the speech. The message of a successful check. -->
+    <string name="tts_check_ok">The engine spoke the test text.</string>
+    <!-- The screen of the synthesis of the speech. The message of a failed check. -->
+    <string name="tts_check_failed">The engine did not speak the test text.</string>
+    <!-- The screen of the synthesis of the speech. The message of a check that failed in an unexpected way. -->
+    <string name="tts_check_error">The check failed.</string>
+    <!-- The screen of the synthesis of the speech. The warning of the offline mode. -->
+    <string name="tts_warning_offline">The keyboard works offline: the external engine cannot work.</string>
+    <!-- The screen of the synthesis of the speech. The warning of a missing address. -->
+    <string name="tts_warning_missing_address">The external engine has no address: it cannot work.</string>
+    <!-- The screen of the synthesis of the speech. The warning of a missing key. -->
+    <string name="tts_warning_missing_key">The external engine has no key: it cannot work.</string>
+    <!-- The screen of the synthesis of the speech. The warning of an external engine that cannot be used. -->
+    <string name="tts_warning_remote_unusable">The external engine cannot be used: the engine of the system is used instead.</string>
 </resources>
