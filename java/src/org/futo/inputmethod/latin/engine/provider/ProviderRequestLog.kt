@@ -114,12 +114,13 @@ object ProviderRequestLog {
     const val REASON_CANCELLED: String = "cancelled"
 
     /**
-     * The in-memory copy of the option "write the content", the one the screen shows.
+     * The in-memory copy of the option "write the content".
      *
-     * It is off by default. The value that decides what the journal writes is the one of the
-     * setting `ai_provider_log_write_content`: the engine reads it with the snapshot of the
-     * request and hands it over to [record]. This variable decides nothing by itself, it
-     * only holds the state that the screen shows; the screen reads and writes the setting.
+     * It decides NOTHING: it is only a mirror of the setting
+     * `ai_provider_log_write_content`, kept for the paths that still read it. The value that
+     * decides what the journal writes is the one of the setting: the engine reads it with
+     * the snapshot of the request and hands it over to [record]. The screen writes the
+     * setting through the backend of the settings, and this copy follows the stored value.
      */
     @Volatile
     var writeContent: Boolean = false
