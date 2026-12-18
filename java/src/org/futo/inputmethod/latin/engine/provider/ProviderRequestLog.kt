@@ -274,16 +274,38 @@ object ProviderRequestLog {
      * True when [token] looks like a credential and not like an ordinary word.
      *
      * A bearer token is an opaque string: it holds a digit, a dash or an underscore, or it
-     * is long. An ordinary word ("bearer of bad news") holds none of them and is kept.
+     * is long. A short token of letters only cannot be told from an ordinary word by those
+     * signs, so the list of the ordinary words of a sentence decides: everything that
+     * follows the word "bearer" and is not an ordinary word is a token and it is hidden.
+     * The cost of hiding one word of the journal is much lower than the cost of keeping
+     * a secret in it.
      */
     private fun isCredential(token: String): Boolean {
         val clean = token.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}', '"', '\'')
         if (clean.isEmpty()) return false
         if (clean.any { character -> character.isDigit() }) return true
         if (clean.contains('-') || clean.contains('_')) return true
-        return clean.length >= LONG_TOKEN_CHARS
+        if (clean.length >= LONG_TOKEN_CHARS) return true
+        return clean.lowercase() !in ORDINARY_WORDS
     }
 
     /** The length from which a token is long enough to be a credential. */
     private const val LONG_TOKEN_CHARS: Int = 24
+
+    /**
+     * The ordinary words of a sentence.
+     *
+     * A word of this list that follows the word "bearer" is not a credential: it is the
+     * English of a sentence ("bearer of bad news"). Every other word that follows it is
+     * a token, and it is hidden.
+     */
+    private val ORDINARY_WORDS: Set<String> = setOf(
+        "a", "an", "and", "any", "are", "as", "at", "be", "been", "but", "by",
+        "can", "did", "do", "does", "for", "from", "had", "has", "have", "he",
+        "her", "his", "i", "if", "in", "into", "is", "it", "its", "may", "might",
+        "must", "my", "no", "not", "of", "on", "or", "our", "she", "should", "so",
+        "some", "such", "than", "that", "the", "their", "them", "then", "there",
+        "these", "they", "this", "those", "to", "was", "we", "were", "what", "when",
+        "which", "who", "will", "with", "would", "you", "your",
+    )
 }
