@@ -1,3 +1,11 @@
+<!--
+SPDX-License-Identifier: Apache-2.0
+
+Keyboard Constructor project - additions to FUTO Keyboard.
+The upstream FUTO Keyboard code in this repository is licensed under the
+FUTO Source First License 1.1-kb (see LICENSE.md); these new files are ours
+and are licensed under Apache-2.0.
+-->
 # Build baseline
 
 Reference point for the constructor project. Every wave is compared against this file.
