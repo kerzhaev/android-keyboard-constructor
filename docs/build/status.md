@@ -1125,3 +1125,59 @@ rewriting), RV8 (the independent review of the waves 6 and 7).
   `policy_autocorrect_threshold` and nobody reads `lm_autocorrect_threshold` any more, so a user
   who moved the slider in an earlier build loses the value silently and gets 4.0. The decision of
   the owner is still open.
+
+## Review RV8 (the waves 6 and 7)
+
+**Verdict: REJECT.** The tree that was reviewed: `e156641`, the base of the series `8c89099`. Ten
+merges, 44 unique files. The reviewer ran the suite himself with `--rerun-tasks` (the plain command
+reported UP-TO-DATE and did NOT run the tests): **560 tests, 0 failures, 0 errors, 0 skipped, 38
+suites**.
+
+**What holds.** The frozen contract is respected (the 15 frozen files are byte-identical to the base,
+no signature changed, no key added, one rule of the endpoint, one policy of the network). The offline
+promise holds on EVERY path that exists: the refusal happens before the transport is touched, proven
+by the call counter of the fake transport (the rewriting, the synthesis, the ASR server, the download
+of the packages). Nothing sensitive leaks: the key travels only in the header `Authorization`, never
+in the body, never in the URL, never in the journal, never in the printed form of the settings. The
+default behaviour is unchanged: the provider is off, the local suggestions keep the same words with
+the same scores, and the new action `transform` was appended LAST in the registry, so the codes of
+the existing actions do not shift. The six routes of the constructor are registered once each, and
+the back arrow works on every screen.
+
+**The two majors.**
+
+1. **The ASR backend is unreachable from the product.** The five keys `asr_mode`,
+   `asr_local_package_key`, `asr_server_base_url`, `asr_server_api_key` and `asr_server_model`
+   are written by `AsrProviderViewModel` and read NOWHERE else; `AsrRegistry` is never instantiated
+   by the product. The voice input always uses the built-in Whisper model: the user can enter an
+   endpoint, a key and a model that nothing will ever use. Fix task **T37**: the choice of the model
+   is applied (the bridge `ModelFileFile` and `AsrRegistry.modelLoader(resolution)` already exist),
+   and the screen says that the mode "on your server" is not connected yet, because the request of the
+   recognition to the server is a separate task that does not exist yet.
+2. **The audio of the external synthesis is fetched and thrown away.** `TtsViewModel.check()` looks
+   only at `result.isSuccess` and `result.error`; the bytes `result.audio` are read nowhere, and
+   the tree has no player of arbitrary bytes (the only player, `SoundPlayer` of the voice input,
+   plays the two short sounds of the interface). The user presses the button, the request goes out,
+   the screen says "OK" - and the user hears nothing. Fix task **T38**: a playback seam in the screen
+   layer, and the check button speaks.
+
+**The eight minors.** Three are being fixed now: the key is printed in clear by `TtsConfig`
+(`TtsConfig.toString()` was proved by a compiled probe of the reviewer), the transport of the
+synthesis is the only HTTP transport of the tree that does not ask the policy before opening the
+connection, and the rewriting writes the process-wide state of the master switch that belongs to its
+publisher alone - fix task **T39**. The rest are recorded below and are not forgotten.
+
+| # | Finding | Where |
+|---|---|---|
+| m-4 | the constant `screenName` is read only by the test, and the test compares a literal with itself | `uix/settings/SettingsNavigator.kt:117`, `SettingsNavigatorTest.kt` |
+| m-5 | `assertSame(screens.first().screen, bound.first().second)` compares the screen with itself | `ConstructorMenuTest.kt` |
+| m-6 | the SPDX check of the acceptance suite does not cover the directories of the waves 6-7 (`latin/tts`, `pages/transform`, `pages/tts`, `pages/voiceinput`) | `AcceptanceSuiteTest.kt` |
+| m-7 | the 13 new keys live in three screen-local objects, while the frozen `ProviderSettings.kt` says that all the keys live there | `engine/ProviderSettings.kt:31` |
+| m-8 | the rewriting writes the state of the whole process | `engine/transform/RemoteTransformEngine.kt:118` |
+| m-3 | a third HTTP client stack was added to the tree (the duplication of the redirect policy, the timeouts and the lifecycle of the connection) | `tts/RemoteTtsEngine.kt` |
+
+**The honest limits of the review:** no runtime and no UI verification (nothing was built, installed
+or launched; the screens are verified by reading the code and by the registration tables), the native
+path is not verifiable on a JVM, no request was really sent (the refusals are proven with the call
+counters of the fake transports), the merges of the earlier waves were read only where they meet the
+waves 6 and 7, and no fix was applied by the reviewer.
