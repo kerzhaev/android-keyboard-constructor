@@ -33,6 +33,7 @@ import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo;
 import org.futo.inputmethod.latin.common.ComposedData;
 import org.futo.inputmethod.latin.common.Constants;
 import org.futo.inputmethod.latin.common.StringUtils;
+import org.futo.inputmethod.latin.engine.EngineWiring;
 import org.futo.inputmethod.latin.permissions.PermissionsUtil;
 import org.futo.inputmethod.latin.personalization.UserHistoryDictionary;
 import org.futo.inputmethod.latin.settings.Settings;
@@ -918,7 +919,68 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
                 }
             }
         }
+
+        // T22: the suggestions of the network engine are added to the local ones. The local
+        // suggestions are not touched: the wiring only adds the words that the network
+        // contributes and that the local path does not have. When the provider is off or when
+        // the keyboard works offline, nothing is added at all and the result is the result of
+        // the local path.
+        final float weightForPrimaryLocale = weightForPrimaryLocale(composedData);
+        final EngineWiring.LocalSeams localSeams = EngineWiring.localSeams();
+        localSeams.setComposedData(composedData);
+        localSeams.setSettingsValuesForSuggestion(settingsValuesForSuggestion);
+        localSeams.setSessionId(sessionId);
+        localSeams.setWeightForLocale(weightForPrimaryLocale);
+        localSeams.setPrimaryLanguage(getPrimaryLocale().getLanguage());
+        EngineWiring.registerLocalEngines(mainDictionary());
+
+        final List<SuggestedWordInfo> remoteSuggestions = EngineWiring.remoteSuggestions(
+                new ArrayList<SuggestedWordInfo>(suggestionResults),
+                new EngineWiring.RequestContext(
+                        composedData,
+                        ngramContext,
+                        proximityInfoHandle,
+                        settingsValuesForSuggestion,
+                        sessionId,
+                        getPrimaryLocale(),
+                        weightForPrimaryLocale));
+        if (!remoteSuggestions.isEmpty()) {
+            suggestionResults.addAll(remoteSuggestions);
+            if (null != suggestionResults.mRawSuggestions) {
+                suggestionResults.mRawSuggestions.addAll(remoteSuggestions);
+            }
+        }
         return suggestionResults;
+    }
+
+    /**
+     * The weight of the dictionary of the locale of the request.
+     *
+     * It is the weight that the dictionary call of this request uses, the way the loop over the
+     * dictionary groups does.
+     */
+    private float weightForPrimaryLocale(final ComposedData composedData) {
+        final Locale primaryLocale = getPrimaryLocale();
+        for (final DictionaryGroup dictionaryGroup : mDictionaryGroups) {
+            if (primaryLocale.equals(dictionaryGroup.mLocale)) {
+                return composedData.mIsBatchMode
+                        ? dictionaryGroup.mWeightForGesturingInLocale
+                        : dictionaryGroup.mWeightForTypingInLocale;
+            }
+        }
+        return DictionaryGroup.WEIGHT_FOR_MOST_PROBABLE_LANGUAGE;
+    }
+
+    /**
+     * The main dictionary of the most probable locale, the dictionary that the engine of the
+     * local dictionary of the registry queries.
+     */
+    private Dictionary mainDictionary() {
+        for (final DictionaryGroup dictionaryGroup : mDictionaryGroups) {
+            final Dictionary dictionary = dictionaryGroup.getDict(Dictionary.TYPE_MAIN);
+            if (null != dictionary) return dictionary;
+        }
+        return null;
     }
 
     private void addEmojiSuggestionsForSwipe(SuggestionResults results, SuggestedWordInfo topWord) {
