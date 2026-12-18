@@ -816,3 +816,24 @@ The three minors of the review of wave 4B are closed at the same time:
   have their own tests.
 
 The merged tree after T20F: **338 tests, 0 failures, 0 errors, 0 skipped in 22 suites**.
+### T19G merged (6f65eb5): the master switch is published when the setting is written
+
+The finding of RV6 is closed: the state of the master switch of the network is published in ONE place,
+the backend of the provider settings (`ContextProviderSettingsBackend`),
+
+- when the value is WRITTEN - the publication happens after the value reached the datastore, so the
+  stored value and the published value are the same;
+- when the value is READ - the published value is the STORED one, so any path of the loading of the
+  settings publishes it, not only the loading of the screen.
+
+Only the key `ProviderSettings.OfflineOnly` touches the network state: the other seven keys of the
+backend never change it. The window of the finding is closed: the download of a model package and the
+reading of the manifest of the user cannot leave the device after the user switches the offline mode
+on. The behaviour of the provider path is unchanged (it still reads the fresh configuration itself),
+and the default of the setting (false) is unchanged - a fresh installation stays online.
+
+To make the rule testable on a plain JVM, the backend takes the storage in its primary constructor and
+the datastore storage moved into a private nested class; the secondary constructor `constructor(context:
+Context)` keeps the production wiring, so the screen did not change.
+
+The merged tree after T19G: **344 tests, 0 failures, 0 errors, 0 skipped in 22 suites**.
