@@ -1009,3 +1009,50 @@ and not up to the native consumer; the real datastore on a device was not run (t
 from the bytecode of the exact artifact); the production seams of the settings are covered only by
 fakes; the screens were not launched on a device; `libs/` holds a patched community build of the
 swipe library.
+
+### The wave after the verdict of RV7: the fixes of the majors and the engine of the rewriting
+
+The quota of the Token Plan hit the ceiling of the package (2067) again at 21:53: the four agents of
+the wave (T26, T27, T28, T20H) died at the same moment. Nothing was lost and the wave was NOT
+rebuilt: the orchestrator finished the same tasks in the same worktrees, with the same rules (one
+branch for a task, one commit for a task, the local placeholders are never committed).
+
+**Merged:**
+
+- **T26 (`6468546`)** - the acceptance suite of the priority scenario: 18 tests that cover the ten
+  points of the checklist of the plan (the provider is off by default, the provider sends only the
+  last N words, the offline mode sends nothing, a failing or a late provider keeps the local
+  suggestions, a broken package with a wrong checksum is not installed, a package of a user URL is
+  installed from a local server, the threshold per language changes the result, the local mode is
+  unchanged, the default trace holds no network call, the SPDX headers and the NOTICE are right).
+  The agent proved the tests are not vacuous: four mutations of the code made exactly the four
+  expected tests fail.
+- **T27 (`8c89099`)** - the final revision of the licenses: the NOTICE describes the components of
+  the tree, the README carries the notice of the modification, the three files of `tools/agent/` carry
+  the SPDX header, and `NoticeComponentsTest` keeps the NOTICE honest against the tree.
+- **T28 (`e7d9dcd`)** - the engine of the rewriting of a text with an LLM, as a separate operation
+  and not as a suggestion: the contract of the capability is frozen in the task
+  (`engine/transform/`: `TransformKind`, `TextTransformRequest`, `TextTransformResult`,
+  `TextTransformEngine`, `RemoteTransformEngine`), 22 new tests, 391 tests in 24 suites in the
+  worktree. The engine reuses the transport, the JSON, the rule of the endpoint, the settings and the
+  policy of the provider: no second HTTP client and no second rule. Only the text of the user and
+  the kind of the operation leave the device; the offline mode, a disabled provider, an unknown type
+  of provider, a refused endpoint, a custom rewriting without an instruction and a translation
+  without a target language are all refused BEFORE the transport is called; an error, a timeout and an
+  answer that cannot be read give the original text back, and no failure reaches the caller.
+- **T20H (`71fe4cd`)** - the fix of the first major of RV7: the switch of the journal writes the
+  frozen setting `ai_provider_log_write_content` through the backend of the settings, and the state
+  that the screen shows is the state of that setting. The write runs in the scope of the PROCESS
+  (one scope for the whole process, nothing to cancel, no leak per screen - the pattern the review
+  found leaky in the catalog is not repeated here). The global flag
+  `ProviderRequestLog.writeContent` decides nothing and says so. The test proves the PRODUCT path:
+  the switch writes the setting, the engine reads the settings of the application, and the journal
+  keeps the content of the request and of the answer only when the setting is on.
+
+**In work (the orchestrator):** T13G (the promise "a write of the settings of the provider is never
+lost" must become true), T22G (a word of the network never pushes a local word out of the strip),
+T18G (the activation of a package is refused by the name of the model and not by the version, and
+the scope of the activation is the one of the process), T20I (a short bearer token never reaches the
+journal), T20J (the snapshot of the provider never prints the API key), T23G (the binding of a route
+to its screen lives in one place and is pinned by a test), T25H (the documents of the fork agree with
+the code).
