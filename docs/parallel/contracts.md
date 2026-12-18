@@ -150,7 +150,8 @@ exception thrown at the caller.
 
 `ai_provider_base_url` may be given with or without the `/v1` segment. The engine appends
 `/v1/chat/completions` only when the base does not already end with `/v1`. Plain `http://` is accepted
-only for loopback hosts (`localhost`, `127.0.0.1`, `::1`); for any other host the request is refused and
+only for loopback hosts (`localhost`, `127.0.0.1`, `::1` and the long form of the IPv6 loopback
+`0:0:0:0:0:0:0:1`); for any other host the request is refused and
 the API key is never sent in cleartext.
 
 ### Model packages

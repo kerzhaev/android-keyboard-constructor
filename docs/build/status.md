@@ -923,3 +923,89 @@ alone, the swipe path and the words of the applications. A counter that stays at
 a counter that lies.
 
 The merged tree after T21F: **369 tests, 0 failures, 0 errors, 0 skipped in 23 suites**.
+
+### RV7 (review of the wave 5): FAIL - three confirmed majors, no blockers
+
+The review of the seven merges of the wave (T13F, T18F, T20F, T19G, T22, T23, T25) is finished. The
+reviewed tree was `6f65eb5` + one documentation commit: **344 tests, 0 failures, 0 errors, 0 skipped**
+in 22 suites, `BUILD SUCCESSFUL in 2m 13s` (the test task did not hang).
+
+| Task | Verdict | One line |
+|---|---|---|
+| T13F | ACCEPT WITH NOTES | the rule of the endpoint is in one place and the screen and the engine agree, but the promise "a write of the settings is never lost" is stronger than the truth |
+| T18F | ACCEPT WITH NOTES | the activation survives the closing of the screen, the progress is cleared, an uninstalled package is refused - but the refusal is bound to `name@version` while the value is written by name |
+| T20F | **REJECT** | the option "write the content" became a setting of the engine, but the screen does not write it: the switch of the UI is dead |
+| T19G | ACCEPT WITH NOTES | the state is published on the write, a foreign key does not move it, the read path publishes the stored value - but the state of the process is only refreshed by the paths that read the setting |
+| T22 | ACCEPT WITH NOTES | the local suggestions do not change when the provider is off, the engine is asked only when it is allowed, with a bounded wait and not on the UI thread - but the production path does not implement the order that the document describes and that the test "proves" |
+| T23 | ACCEPT WITH NOTES | the four screens are registered, reachable and able to give the control back - but the binding "route -> screen" is duplicated and is not pinned by the test |
+| T25 | **REJECT** | three documents contradict the code |
+
+**The three majors (all confirmed by the reviewer):**
+
+1. **T20F - the switch of the journal is dead.** The screen writes only the in-memory flag
+   `ProviderRequestLog.writeContent`; the engine reads the frozen setting
+   `ai_provider_log_write_content`. The proof: `grep "LogWriteContent" java/src` gives one reader
+   and zero writers, so the setting is always false and the content is never written. The user turns
+   the switch on and nothing changes. Fix: task **T20H** (the screen writes the frozen setting, the
+   product path is proven by a test).
+2. **T13F - "a write of the settings of the provider is never lost" is false.** The comment of
+   `launchProviderWrite` (`ProviderViewModel.kt:233`) and the user guide promise more than the code
+   does. The reviewer read the bytecode of the real artifact
+   `androidx.datastore:datastore-core-android:1.1.7`: the transformation of `updateData` runs in the
+   CONTEXT OF THE CALLER, so a job that is cancelled before the write actor applies it loses the
+   value. The test does not see it because its fake (`SlowBackend`) writes the value BEFORE the
+   suspension point, the opposite of the real behaviour. Fix: task **T13G**.
+3. **T25 - the documents contradict the code.** Five concrete contradictions: the user guide says the
+   option of the journal "is not read by any path of the product" (it IS read), the architecture
+   document says `ProviderRequestLog.writeContent` decides (it decides nothing), the architecture
+   document describes the insertion of the remote words into the order of the strip (the product only
+   takes the new words and sorts them by the score), the inventory of the files of the fork is wrong
+   (65 files added and 59 with SPDX, 22 test files and 9 screens - not 59/53 and 20), and the user
+   guide says the labels of the four screens are literals in the Kotlin files (they are in
+   `strings.xml` since T23). Fix: task **T25H**.
+
+**Nine minors, each of them a separate fix task (the wave is not rebuilt, the debt is closed by fixes):**
+
+1. T22 - a remote word can push the worst local word out of the strip: `SuggestionResults.add` drops
+   the last entry when the strip is full (capacity 40) and the comparator is the score; the score of a
+   remote word is scaled by the maximum of the local scores, so with an active local LM it stands
+   above every dictionary word.
+2. T22 - `EngineWiring.LocalSeams` is a global mutable object that is filled for every request: two
+   parallel requests would read the `composedData` of each other; `registerLocalEngines` also
+   creates a new `LocalDictionaryEngine` on every request.
+3. T18F - the refusal of the activation compares `packageKey` = `name@version` while the value is
+   written as `<lang>:<manifest.name>`: a catalog with a newer version cannot activate a model that
+   is already installed.
+4. T18F - `activationScope` of the catalog is never cancelled: a `SupervisorJob` and a dispatcher
+   leak per screen.
+5. T13F - the code is wider than the frozen contract: `ProviderEndpoint` accepts the long form of the
+   IPv6 loopback (`0:0:0:0:0:0:0:1`), the contract lists three hosts. The contract document is
+   corrected by the orchestrator.
+6. T13F - `ProviderConfig` is a data class without a `toString()`: the generated one prints the API
+   key in clear text.
+7. T20F - a short bearer token (`Bearer abcdefgh`) is not recognised as a secret by
+   `isCredential` and would reach the journal when the option is on.
+8. T23 - the binding "route -> screen" exists in three places and the test compares only the SETS of
+   the routes: a swap of two screens would pass the test.
+9. T19G - the state of the master switch of the process is refreshed only by the paths that read the
+   setting: a stored `offline_only = true` is not published until a screen reads it.
+
+**Five tests that do not prove what they claim** (recorded, to be covered by the fixes):
+
+1. `ProviderViewModelTest` - the fake writes the value before the suspension point, so it proves
+   nothing about a real datastore.
+2. `EngineWiringTest` - five tests call `EngineWiring.merge(...)`, a function the product never
+   calls: the production path goes through `mergeRemote` and the score order of
+   `SuggestionResults`.
+3. `ConstructorMenuTest` - compares the sets of the routes, not the route -> screen pairs.
+4. `ProviderEndpointTest` - the test is named after the contract and pins a fourth loopback host that
+   the contract does not have.
+5. `ProviderRequestLogTest` - this one is a GOOD test: it proves that the SETTING decides, and it is
+   what makes the dead switch of the UI visible.
+
+**Not verified by the review (honest limits):** the native part was not built (the native library does
+not load on this machine), so the geometry of the gesture was only verified up to the request object
+and not up to the native consumer; the real datastore on a device was not run (the conclusion comes
+from the bytecode of the exact artifact); the production seams of the settings are covered only by
+fakes; the screens were not launched on a device; `libs/` holds a patched community build of the
+swipe library.
