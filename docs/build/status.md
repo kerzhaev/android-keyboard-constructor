@@ -868,3 +868,30 @@ next independent review has to judge whether the second one is needed and whethe
 now waits for a running download of the same key, is the right behaviour for the user.
 
 The merged tree after T16G: **349 tests, 0 failures, 0 errors, 0 skipped in 22 suites**.
+### T24G merged (95b911e): the model of the setting cannot point outside the model directory
+
+The finding of RV6 is closed: the name of a model that comes from the value of the setting
+`lmModelsByLanguage` goes through the rule of the loader before it is used as the name of a file.
+The rule is NOT invented here: it is the rule of `ModelPackageDownloader` - the name must not be empty,
+must not be `.` or `..`, must not carry a path separator or a colon, and every character that must
+not appear in the name of a file is replaced by `_` (the rule of `sanitizeName` of the loader).
+
+A name that cannot be used (`en:../../x`) makes the whole value of that language IGNORED, with a
+warning that names the language and NOTHING else - neither the name nor a path. The file is built
+from the safe name, and its canonical path is checked to be inside the model directory.
+
+The duplicated `isSafeDirectoryName` (it existed twice in the file) is now one rule in the companion
+of the class.
+
+**What changes for the user:** a value of the setting that carries a path is refused instead of
+being read from outside the model directory. That behaviour was delivered upstream (the old
+`ModelPaths.getModelOptions` did the same), so this is the closure of the promise of the contract,
+not a regression.
+
+The merged tree after T24G: **360 tests, 0 failures, 0 errors, 0 skipped in 22 suites**.
+
+### The SPDX header of the working notes
+
+The NOTICE claims that every file that the fork added carries the SPDX header. Three working notes
+(`docs/build/baseline.md`, `docs/build/status.md`, `docs/parallel/contracts.md`) did not carry it -
+the orchestrator added it to them. The three files of `tools/agent/` are the task T27 (in work).
