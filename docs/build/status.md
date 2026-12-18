@@ -14,9 +14,10 @@ Live status of the constructor project. Updated at every wave boundary by the or
 ## Compile status
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
-APK (54 975 773 bytes after wave 3) and compiles the native code for arm64-v8a, armeabi-v7a, x86 and
-x86_64. The unit tests of the whole repository run green: **179 tests, 0 failures** in 9 suites.
-The last full run on the merged tree (`c10b238`) took 20 s: 14 + 19 + 26 + 25 + 18 + 14 + 30 + 10 + 23.
+APK (54 975 773 bytes after wave 5) and compiles the native code for arm64-v8a, armeabi-v7a, x86 and
+x86_64. The unit tests of the whole repository run green: **319 tests, 0 failures** in 20 suites.
+The last full run on the merged tree (`7b2723b`) took 1m 42s; the APK was rebuilt on the same tree
+(`BUILD SUCCESSFUL in 2m 5s`).
 
 The tracked sources are now **pristine**: the temporary stubs of `EmojiAction.kt` and
 `xlm/ModelPaths.kt` were replaced by local placeholder resources (`java/res/raw/emoji_i18n.bin` and
@@ -136,12 +137,12 @@ time the orchestrator owns a build file change (T22 or T27).
 
 | ID | Task | Branch | State |
 |---|---|---|---|
-| T22 | integration-facilitator | `agent/T22` | in progress - the engines are registered and their candidates are merged into the strip; the local path must not change; the network engine is consulted only when it is allowed and only with a bounded wait |
-| T14, T16 | review | - | independent review running |
-| T17, T19 | review | - | REJECT on both; the findings are in the section below, the fixes are T17F and T19F |
+| T22 | integration-facilitator | `agent/T22` | **merged** - `252ff05`, merged as `bedb3df`: the engines are registered and their candidates are merged into the strip; the local path is not touched; the network engine is consulted only when it is allowed and only with a bounded wait |
+| T14, T16 | review | - | done - ACCEPT WITH NOTES, the findings are in the section below, the fixes are T14F and T16F |
+| T17, T19 | review | - | done - REJECT on both; the findings are in the section below, the fixes are T17F and T19F |
 | T19F | offline-guard fix | `agent/T19F` | merged into `constructor/main` as `d1f0683` - the refusal now happens in the transport layer, before the connection is opened |
-| T17F | policy fix | `agent/T17F` | in progress - the policy parameters must reach the native code with the current behaviour as the default |
-| T24 | review | - | independent review running; the rework `ca0ca87` (a live resolver, an installed package takes precedence over the built-in directory) is preserved on `agent/T24` and waits for the verdict |
+| T17F | policy fix | `agent/T17F` | merged into `constructor/main` as `b32f254` - the policy parameters reach the native code with the current behaviour as the default |
+| T24 | review | - | done - ACCEPT WITH NOTES; the rework `ca0ca87` is merged as `2bfc396`, the follow-up T24F as `3cc2334` |
 
 The Token Plan limit no longer blocks the subagents: the resumed tasks T14 and T17 produced real commits
 (`bd47247`, `f7c4a33`), the follow-up of T14 is merged (`96aca46`), and the four reviews of this wave run in
@@ -694,6 +695,12 @@ middle of their work):
   was 4096 characters long and the validator of the manifest refused it - the test of the production
   gateway failed. The helper now hashes the digest, and the test reports the error of the state when
   the download fails instead of waiting for 30 seconds.
+
+**Known debt of T18F, to look at later:** the activation of a package runs in a scope that outlives the
+composition (`SupervisorJob` + the IO dispatcher), and that scope is never closed: the model of the
+screen creates one per visit of the screen. It holds no thread and no child after the activation is
+over, so the cost is small, but there is no `close()` and the state of a model that is not on the screen
+any more is updated silently.
 
 **The merged tree is green:** 319 tests, 0 failures, 0 errors, 0 skipped in 20 suites
 (`BUILD SUCCESSFUL in 1m 42s` on `bedb3df`).
