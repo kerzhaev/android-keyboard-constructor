@@ -101,6 +101,37 @@ class InstalledModelResolver(
         private val UNSAFE_NAME_CHARACTERS = Regex("[^A-Za-z0-9._-]")
 
         /**
+         * True when the name can be used as the name of a directory inside the storage root.
+         *
+         * The rule is the one of the loader (`ModelPackageDownloader`): the name must not
+         * be empty, must not be `.` or `..` and must not carry a path separator or a colon.
+         */
+        private fun isSafeDirectoryName(name: String): Boolean {
+            if (name.isEmpty() || name == "." || name == "..") {
+                return false
+            }
+            return !name.contains('/') && !name.contains('\\') && !name.contains(':')
+        }
+
+        /**
+         * The name of the file of a model, for a name that comes from the setting.
+         *
+         * The rule is the rule of the loader for the name of a package
+         * (`ModelPackageDownloader`): the name must not be empty, must not be `.` or `..`
+         * and must not carry a path separator or a colon, and every character that must
+         * not appear in the name of a file is replaced by `_` (the rule of `sanitizeName`).
+         *
+         * @return the name of the file, or null when the name cannot be used at all.
+         */
+        fun safeModelFileName(name: String): String? {
+            if (!isSafeDirectoryName(name)) {
+                return null
+            }
+            val sanitized = name.replace(UNSAFE_NAME_CHARACTERS, "_")
+            return sanitized.ifEmpty { "package" }
+        }
+
+        /**
          * Parses a value of the setting into its language and its model name.
          */
         fun parse(value: String): ModelOption {
@@ -269,36 +300,13 @@ class InstalledModelResolver(
     }
 
     /**
-     * True when the name can be used as the name of a directory inside the storage root.
-     *
-     * The rule is the one of the downloader: the name must not be empty, must not be
-     * `.` or `..` and must not carry a path separator or a colon.
-     */
-    private fun isSafeDirectoryName(name: String): Boolean {
-        if (name.isEmpty() || name == "." || name == "..") {
-            return false
-        }
-        return !name.contains('/') && !name.contains('\\') && !name.contains(':')
-    }
-
-    /**
      * True when the file is inside the storage root.
      */
     private fun isInsideStorageRoot(candidate: File): Boolean {
-        val root = canonicalOf(storageRoot)
-        val path = canonicalOf(candidate)
-        if (path == root) {
+        if (canonicalPath(candidate) == canonicalPath(storageRoot)) {
             return true
         }
-        val rootPath = root.path
-        val prefix = if (rootPath.endsWith(File.separator)) rootPath else rootPath + File.separator
-        return path.path.startsWith(prefix)
-    }
-
-    private fun canonicalOf(file: File): File = try {
-        file.canonicalFile
-    } catch (e: IOException) {
-        file.absoluteFile
+        return isInsideDirectory(storageRoot, candidate)
     }
 }
 
@@ -373,6 +381,15 @@ object ModelOptionsResolver {
                 onRename(language, baseModelName)
             }
 
+            // The name comes from the setting: it is put through the rule of the loader
+            // before it is used as the name of a file.
+            val fileName = InstalledModelResolver.safeModelFileName(modelName)
+            if (fileName == null) {
+                // The name is not shown: it is not the name of a file.
+                onWarning("Option for language $language set to a model name that is not allowed, the value was ignored: the name of a model must not contain a path")
+                continue
+            }
+
             val installedFile = try {
                 resolver.findInstalledModel(language, modelName)
             } catch (e: ModelPayloadMissingException) {
@@ -387,7 +404,13 @@ object ModelOptionsResolver {
             }
 
             // TODO: This assumes the extension is .gguf
-            val modelFile = File(modelDirectory, "$modelName.gguf")
+            val modelFile = File(modelDirectory, "$fileName.gguf")
+
+            if (!isInsideDirectory(modelDirectory, modelFile)) {
+                // The path is not shown: it is outside of the model directory.
+                onWarning("Option for language $language set to a model name that points outside of the model directory, the value was ignored")
+                continue
+            }
             if (modelFile.exists()) {
                 resolved[language] = ResolvedModel(modelName, modelFile)
             } else {
@@ -396,4 +419,29 @@ object ModelOptionsResolver {
         }
         return resolved
     }
+}
+
+/**
+ * True when the file [candidate] is inside the directory [root].
+ *
+ * The canonical paths are compared, so that a name that walks up the tree or a
+ * symbolic link cannot leave the directory.
+ */
+private fun isInsideDirectory(root: File, candidate: File): Boolean {
+    val rootPath = canonicalPath(root)
+    val candidatePath = canonicalPath(candidate)
+    if (candidatePath == rootPath) {
+        return false
+    }
+    val prefix = if (rootPath.endsWith(File.separator)) rootPath else rootPath + File.separator
+    return candidatePath.startsWith(prefix)
+}
+
+/**
+ * The canonical path of the file, or its absolute path when it cannot be read.
+ */
+private fun canonicalPath(file: File): String = try {
+    file.canonicalFile.path
+} catch (e: IOException) {
+    file.absoluteFile.path
 }

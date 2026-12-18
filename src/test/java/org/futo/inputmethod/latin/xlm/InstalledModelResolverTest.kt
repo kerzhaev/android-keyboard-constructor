@@ -365,4 +365,32 @@ class InstalledModelResolverTest {
             assertFalse(e.message!!.contains("outside.gguf"))
         }
     }
+
+    // --------------------------------------------- the rule of the name of a model
+
+    @Test
+    fun keepsTheNameOfAModelAsItIs() {
+        assertEquals("ml4_q6_k-en", InstalledModelResolver.safeModelFileName("ml4_q6_k-en"))
+    }
+
+    @Test
+    fun refusesANameWithAPathInIt() {
+        assertNull(InstalledModelResolver.safeModelFileName("../../x"))
+        assertNull(InstalledModelResolver.safeModelFileName("../x"))
+        assertNull(InstalledModelResolver.safeModelFileName("sub/x"))
+        assertNull(InstalledModelResolver.safeModelFileName("..\\x"))
+    }
+
+    @Test
+    fun refusesANameThatIsNotTheNameOfAFile() {
+        assertNull(InstalledModelResolver.safeModelFileName(""))
+        assertNull(InstalledModelResolver.safeModelFileName("."))
+        assertNull(InstalledModelResolver.safeModelFileName(".."))
+        assertNull(InstalledModelResolver.safeModelFileName("a:b"))
+    }
+
+    @Test
+    fun replacesTheCharactersThatMustNotAppearInTheNameOfAFile() {
+        assertEquals("a_b", InstalledModelResolver.safeModelFileName("a b"))
+    }
 }
