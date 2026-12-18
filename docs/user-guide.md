@@ -236,9 +236,11 @@ The API key never reaches the journal: the entry has no field for it, the journa
 `Authorization` header, and the engine removes the key and any `Bearer` token from the content
 before it hands it over (`ProviderRequestLog.redact`).
 
-The option lives in the memory of the application, like the journal itself: it is off again after
-a restart. The settings key `ai_provider_log_write_content` is declared in `ProviderSettings`
-but no path of the product reads it in this build.
+The option is a setting of the application: the switch of the screen writes the key
+`ai_provider_log_write_content` of `ProviderSettings` and the engine reads that key with every
+request, so the option survives a restart. The JOURNAL lives in the memory of the application and
+is empty again after a restart; the option that says whether the content is kept is stored, the
+entries are not.
 
 ### The lifetime of the journal
 
@@ -323,17 +325,25 @@ is not there.
 2. **The built-in catalog of the packages is empty.** There is no asset `model-catalog.json` in
    the repository, so the source "Built in catalog" shows the empty list ("The catalog has no
    package yet.") and only the source "Your own url" works.
-3. **The strings of the new screens are hardcoded in English.** The labels of the four screens are
-   literals in the Kotlin files; they are not in `java/res/values/strings.xml` and they are not
-   translated.
-4. **The statistics are always zero.** Nothing in the product records a decision of the user about
-   a suggestion, so the screen shows the empty state. The counters and the export work; what is
-   missing is the call that feeds them.
-5. **The option "write the content" of the journal is not remembered.** It lives in the memory of
-   the application and is off again after a restart. The settings key
-   `ai_provider_log_write_content` exists but is not read by any path of the product in this
-   build.
+3. **The texts inside the new screens are hardcoded in English.** The titles of the four screens are
+   in `java/res/values/strings.xml` (`constructor_menu_title`, `constructor_provider_title`,
+   `constructor_catalog_title`, `constructor_provider_log_title`, `constructor_quality_title`), but
+   the texts of the screens themselves ("Provider requests", "Write the content of the requests
+   and of the answers") are literals in the Kotlin files, and they are not translated.
+4. **The statistics only count what the user does with a suggestion.** The counters are fed by the
+   real flow of the input: a suggestion the user took from the strip, a word the user typed that was
+   not a suggestion, and a correction of the keyboard that the user undid. What is still not
+   counted: the replacement of a correction by the user inside a word (the move of the cursor erases
+   the only record of the correction), the autocorrection that the user left alone, the path of the
+   swipe and the words of the applications.
+5. **The option "write the content" of the journal keeps the whole request.** The option is a
+   setting of the application, so it survives a restart, and the engine keeps the content of the
+   request and of the answer as it is, cut to 4000 characters. There is no switch that would keep
+   only the beginning of the text.
 6. **The local language model of the constructor is not plugged into the suggestions.** The
    candidates of the local language model reach the suggestion strip through the upstream path of
    the product; the engine `local_lm` is written but is not published by the product path in this
    build.
+7. **The rewriting of a text has no screen yet.** The engine of the rewriting exists
+   (`engine/transform/`, it rewrites a text the user hands over with the provider of the user),
+   but nothing in the settings opens it: the user cannot rewrite a text with the keyboard yet.
