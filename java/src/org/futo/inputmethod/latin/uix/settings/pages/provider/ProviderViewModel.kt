@@ -226,12 +226,15 @@ class ContextProviderSettingsStore(
  *
  * The coroutine starts UNDISPATCHED: its body runs right away, in the handler of
  * the user, until the first real suspension - that is, until the write has
- * reached the datastore. The scope of the composition is cancelled when the
- * screen leaves it, and a write that was only queued would be lost: the user
- * would believe that the endpoint or the API key was saved, and it was not.
+ * reached the datastore.
  *
- * The datastore applies a write that reached it, even when the caller is
- * cancelled afterwards: the loss was only possible before the body had started.
+ * The scope that carries the write must NOT be the scope of the composition: the
+ * datastore applies the transformation in the context of the caller, so a write
+ * whose caller was cancelled before the transformation ran is lost. The writes of
+ * the provider therefore run in the scope of the PROCESS, which is never
+ * cancelled - see [ProviderSettingsWrites]. The scope of the composition is still
+ * the right one for the reads: a lost read is harmless, the value is read again
+ * the next time the screen is opened.
  */
 fun CoroutineScope.launchProviderWrite(block: suspend () -> Unit): Job =
     launch(start = CoroutineStart.UNDISPATCHED) { block() }
@@ -249,6 +252,7 @@ class ProviderViewModel(
 ) {
 
     private val _state = MutableStateFlow(ProviderUiState())
+
 
     /** The state of the screen. */
     val state: StateFlow<ProviderUiState> = _state.asStateFlow()
