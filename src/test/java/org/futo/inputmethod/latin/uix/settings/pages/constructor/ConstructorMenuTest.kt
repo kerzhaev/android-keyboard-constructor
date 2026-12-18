@@ -10,6 +10,7 @@
 package org.futo.inputmethod.latin.uix.settings.pages.constructor
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -71,6 +72,18 @@ class ConstructorMenuTest {
 
         // The list of the routes holds the same routes, in the same order.
         assertEquals(routes, ConstructorRoutes.ALL)
+    }
+
+    @Test
+    fun everyRouteOpensItsOwnScreen() {
+        // The graph of the navigator is built out of the list of the screens: the
+        // binding of a route to its screen lives in ONE place, and this test pins it.
+        // A swap of two screens would fail here.
+        assertEquals(ConstructorScreens.size, ConstructorNavGraph.size)
+        for ((index, screen) in ConstructorScreens.withIndex()) {
+            assertEquals(screen.route, ConstructorNavGraph[index].first)
+            assertSame(screen.screen, ConstructorNavGraph[index].second)
+        }
     }
 
     @Test

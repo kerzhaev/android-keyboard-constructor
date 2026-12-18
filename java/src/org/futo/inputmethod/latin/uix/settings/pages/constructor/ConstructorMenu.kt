@@ -60,6 +60,13 @@ data class ConstructorScreen(
     @StringRes val title: Int,
     val route: String,
     @DrawableRes val icon: Int? = null,
+    /**
+     * The screen that the route opens.
+     *
+     * The screen and its route live together: the graph of the navigator is built out
+     * of this list, so a route cannot open the screen of another one.
+     */
+    val screen: @Composable (NavHostController) -> Unit,
 ) {
     /** The item of the menu that opens the route of the screen. */
     val setting: UserSetting = userSettingNavigationItem(
@@ -76,22 +83,22 @@ val ConstructorScreens = listOf(
         R.string.constructor_provider_title,
         ConstructorRoutes.PROVIDER,
         R.drawable.globe,
-    ),
+    ) { nav -> ProviderSettingsScreen(nav) },
     ConstructorScreen(
         R.string.constructor_catalog_title,
         ConstructorRoutes.CATALOG,
         R.drawable.cpu,
-    ),
+    ) { nav -> CatalogScreen() },
     ConstructorScreen(
         R.string.constructor_provider_log_title,
         ConstructorRoutes.PROVIDER_LOG,
         R.drawable.file_text,
-    ),
+    ) { nav -> ProviderLogScreen(nav) },
     ConstructorScreen(
         R.string.constructor_quality_title,
         ConstructorRoutes.QUALITY,
         R.drawable.text_prediction,
-    ),
+    ) { nav -> QualityScreen() },
 )
 
 /**
@@ -114,9 +121,5 @@ val ConstructorMenu = UserSettingsMenu(
  * The graph of the navigator registers them one by one out of this list: the list
  * is the registration, so that the graph and the menu cannot disagree.
  */
-val ConstructorNavGraph: List<Pair<String, @Composable (NavHostController) -> Unit>> = listOf(
-    ConstructorRoutes.PROVIDER to { nav -> ProviderSettingsScreen(nav) },
-    ConstructorRoutes.CATALOG to { nav -> CatalogScreen() },
-    ConstructorRoutes.PROVIDER_LOG to { nav -> ProviderLogScreen(nav) },
-    ConstructorRoutes.QUALITY to { nav -> QualityScreen(nav) },
-)
+val ConstructorNavGraph: List<Pair<String, @Composable (NavHostController) -> Unit>> =
+    ConstructorScreens.map { screen -> screen.route to screen.screen }
