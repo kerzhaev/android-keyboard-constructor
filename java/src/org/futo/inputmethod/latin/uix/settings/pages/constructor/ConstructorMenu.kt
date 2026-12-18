@@ -21,6 +21,7 @@ import org.futo.inputmethod.latin.uix.settings.pages.modelmanager.CatalogScreen
 import org.futo.inputmethod.latin.uix.settings.pages.provider.ProviderLogScreen
 import org.futo.inputmethod.latin.uix.settings.pages.provider.ProviderSettingsScreen
 import org.futo.inputmethod.latin.uix.settings.pages.quality.QualityScreen
+import org.futo.inputmethod.latin.uix.settings.pages.transform.TransformSettingsScreen
 import org.futo.inputmethod.latin.uix.settings.userSettingNavigationItem
 
 /**
@@ -46,8 +47,11 @@ object ConstructorRoutes {
     /** The route of the statistics of the quality of the predictions. */
     const val QUALITY = "constructor/quality"
 
-    /** The four routes of the screens of the constructor, in the order of the menu. */
-    val ALL = listOf(PROVIDER, CATALOG, PROVIDER_LOG, QUALITY)
+    /** The route of the settings of the transformation of a text. */
+    const val TRANSFORM = "constructor/transform"
+
+    /** The five routes of the screens of the constructor, in the order of the menu. */
+    val ALL = listOf(PROVIDER, CATALOG, PROVIDER_LOG, QUALITY, TRANSFORM)
 }
 
 /**
@@ -77,7 +81,7 @@ data class ConstructorScreen(
     )
 }
 
-/** The four screens of the constructor, in the order of the menu. */
+/** The five screens of the constructor, in the order of the menu. */
 val ConstructorScreens = listOf(
     ConstructorScreen(
         R.string.constructor_provider_title,
@@ -99,12 +103,17 @@ val ConstructorScreens = listOf(
         ConstructorRoutes.QUALITY,
         R.drawable.text_prediction,
     ) { nav -> QualityScreen() },
+    ConstructorScreen(
+        R.string.constructor_transform_title,
+        ConstructorRoutes.TRANSFORM,
+        R.drawable.file_text,
+    ) { nav -> TransformSettingsScreen() },
 )
 
 /**
  * The group of the constructor in the settings.
  *
- * The group holds the four items of the screens and it is registered in the
+ * The group holds the five items of the screens and it is registered in the
  * navigation of the settings, so that the user can come back to it with the arrow
  * of the title.
  */
