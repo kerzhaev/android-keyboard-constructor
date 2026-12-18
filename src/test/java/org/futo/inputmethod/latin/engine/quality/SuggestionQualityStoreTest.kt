@@ -173,6 +173,9 @@ class SuggestionQualityStoreTest {
             QualityReport::class.java,
             Class.forName("org.futo.inputmethod.latin.engine.quality.SuggestionQualityStoreKt"),
             SuggestionQualityStore.Companion::class.java,
+            // The recorder is the only writer of the store in the product: it may
+            // not reach the network either.
+            SuggestionQualityRecorder::class.java,
         )
 
         for (clazz in classes) {
@@ -374,16 +377,41 @@ internal object CompiledClassScanner {
     /**
      * The names of the classes that the compiled code of the class references.
      */
-    fun referencedClassesOf(clazz: Class<*>): Set<String> {
+    fun referencedClassesOf(clazz: Class<*>): Set<String> = scan(clazz).classes
+
+    /**
+     * The methods that the compiled code of the class calls, as "the/class.TheMethod".
+     *
+     * The tool proves that the PRODUCT code really calls the code under test: a
+     * counter that would only be called by the tests would not show up here.
+     */
+    fun referencedMethodsOf(clazz: Class<*>): Set<String> = scan(clazz).methods
+
+    /**
+     * The result of the scan of the compiled code of a class.
+     */
+    private class ScanResult(
+        val classes: Set<String>,
+        val methods: Set<String>,
+    )
+
+    private fun scan(clazz: Class<*>): ScanResult {
         val resource = clazz.name.replace('.', '/') + ".class"
         val stream = clazz.classLoader!!.getResourceAsStream(resource)
             ?: throw AssertionError("the class file of " + clazz.name + " is not on the classpath")
-        return constantPoolClasses(stream.readBytes())
+        return constantPool(stream.readBytes())
     }
 
-    private fun constantPoolClasses(bytes: ByteArray): Set<String> {
+    private fun constantPool(bytes: ByteArray): ScanResult {
         val utf8 = HashMap<Int, String>()
-        val classNameIndexes = ArrayList<Int>()
+        // The name of every class entry of the pool: the entry of the class and the
+        // index of the name of the class.
+        val classNameIndexes = HashMap<Int, Int>()
+        // The methods that the class calls: the index of the class entry and the
+        // index of the name and the type entry of the method.
+        val methodRefs = ArrayList<IntArray>()
+        // The name of every name and type entry of the pool.
+        val nameIndexes = HashMap<Int, Int>()
 
         var offset = 8
         val count = readUnsignedShort(bytes, offset)
@@ -398,7 +426,7 @@ internal object CompiledClassScanner {
                     offset += 3 + length
                 }
                 7 -> { // Class
-                    classNameIndexes.add(readUnsignedShort(bytes, offset + 1))
+                    classNameIndexes[index] = readUnsignedShort(bytes, offset + 1)
                     offset += 3
                 }
                 3, 4 -> offset += 5 // Integer, Float
@@ -407,14 +435,38 @@ internal object CompiledClassScanner {
                     index++
                 }
                 8, 16, 19, 20 -> offset += 3 // String, MethodType, Module, Package
-                9, 10, 11, 12, 17, 18 -> offset += 5 // refs, NameAndType, Dynamic
+                9, 10, 11, 12, 17, 18 -> { // refs, NameAndType, Dynamic
+                    if (tag == 10 || tag == 11) {
+                        // Methodref and InterfaceMethodref: the class of the method
+                        // and the name and the type of the method.
+                        methodRefs.add(intArrayOf(
+                            readUnsignedShort(bytes, offset + 1),
+                            readUnsignedShort(bytes, offset + 3),
+                        ))
+                    } else if (tag == 12) {
+                        // NameAndType: the entry of the pool and the name of the
+                        // member.
+                        nameIndexes[index] = readUnsignedShort(bytes, offset + 1)
+                    }
+                    offset += 5
+                }
                 15 -> offset += 4 // MethodHandle
                 else -> throw AssertionError("unknown tag " + tag + " at the offset " + offset)
             }
             index++
         }
 
-        return classNameIndexes.mapNotNull { nameIndex -> utf8[nameIndex] }.toSet()
+        val classes = classNameIndexes.values.mapNotNull { nameIndex -> utf8[nameIndex] }.toSet()
+        val methods = methodRefs.mapNotNull { ref ->
+            // The class of a method is a class entry of the pool, and the name of
+            // the method is the name of a name and type entry of the pool.
+            val classNameIndex = classNameIndexes[ref[0]] ?: return@mapNotNull null
+            val className = utf8[classNameIndex] ?: return@mapNotNull null
+            val nameIndex = nameIndexes[ref[1]] ?: return@mapNotNull null
+            val methodName = utf8[nameIndex] ?: return@mapNotNull null
+            className + "." + methodName
+        }.toSet()
+        return ScanResult(classes, methods)
     }
 
     private fun readUnsignedShort(bytes: ByteArray, offset: Int): Int =

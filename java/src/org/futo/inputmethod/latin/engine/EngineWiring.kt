@@ -30,6 +30,7 @@ import org.futo.inputmethod.latin.engine.impl.UserDictionarySource
 import org.futo.inputmethod.latin.engine.provider.ProviderConfig
 import org.futo.inputmethod.latin.engine.provider.ProviderSettingsSource
 import org.futo.inputmethod.latin.engine.provider.RemoteProviderEngine
+import org.futo.inputmethod.latin.engine.quality.SuggestionQualityStore
 import org.futo.inputmethod.latin.network.NetworkPolicy
 import org.futo.inputmethod.latin.network.NetworkSwitch
 import org.futo.inputmethod.latin.network.OfflineGuard
@@ -130,6 +131,20 @@ object EngineWiring {
      */
     @JvmStatic
     fun registeredEngines(): List<SuggestEngine> = EngineRegistry.all()
+
+    // ------------------------------------------------ the quality of the suggestions
+
+    /**
+     * The store of the quality of the suggestions, published for the whole process.
+     *
+     * The store is published here, like the engines, so that the input logic of the
+     * keyboard can reach it without knowing where it lives. It is the store of the
+     * process: its counters live in the memory of the process, they are never written
+     * to a file and they are never sent anywhere. The screen of the statistics reads
+     * the very same store.
+     */
+    @JvmStatic
+    fun qualityStore(): SuggestionQualityStore = SuggestionQualityStore.instance
 
     // -------------------------------------------------------------- the configuration
 

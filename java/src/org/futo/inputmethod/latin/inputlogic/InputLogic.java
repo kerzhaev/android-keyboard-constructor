@@ -48,6 +48,8 @@ import org.futo.inputmethod.latin.common.Constants;
 import org.futo.inputmethod.latin.common.InputPointers;
 import org.futo.inputmethod.latin.common.StringUtils;
 import org.futo.inputmethod.latin.define.DebugFlags;
+import org.futo.inputmethod.latin.engine.EngineWiring;
+import org.futo.inputmethod.latin.engine.quality.SuggestionQualityRecorder;
 import org.futo.inputmethod.latin.settings.Settings;
 import org.futo.inputmethod.latin.settings.SettingsValues;
 import org.futo.inputmethod.latin.settings.SettingsValuesForSuggestion;
@@ -63,6 +65,7 @@ import java.text.BreakIterator;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
@@ -115,6 +118,15 @@ public final class InputLogic {
     public final WordComposer mWordComposer;
     public final RichInputConnection mConnection;
     private final RecapitalizeStatus mRecapitalizeStatus = new RecapitalizeStatus();
+
+    /**
+     * The recorder of the quality of the suggestions.
+     *
+     * The counting is a side effect of the input: it never changes the word that
+     * the keyboard shows or accepts, it never blocks the input and it never
+     * reaches the user when it fails.
+     */
+    private final SuggestionQualityRecorder mQualityRecorder = createQualityRecorder();
 
     private int mDeleteCount;
     private long mLastKeyTime;
@@ -220,6 +232,23 @@ public final class InputLogic {
         mDictionaryFacilitator = dictionaryFacilitator;
         mImeHelper = imeHelper;
         mIme = ime;
+    }
+
+    /**
+     * The recorder of the quality of the suggestions, or a recorder that counts
+     * nothing when the store cannot be reached.
+     *
+     * The store is published by the wiring of the engines, like the engines
+     * themselves. When it cannot be reached, the keyboard behaves exactly as
+     * before: the counters are a side effect, never a requirement.
+     */
+    private static SuggestionQualityRecorder createQualityRecorder() {
+        try {
+            return new SuggestionQualityRecorder(EngineWiring.qualityStore());
+        } catch (Throwable t) {
+            // The counting of the quality is off: the keyboard is not disturbed.
+            return SuggestionQualityRecorder.disabled();
+        }
     }
 
     private int numCursorUpdatesSinceInputStarted = 0;
@@ -498,6 +527,10 @@ public final class InputLogic {
             mConnection.endBatchEdit();
             return inputTransaction;
         }
+
+        // The user took a suggestion of the keyboard from the strip: the suggestion
+        // became the word that was typed.
+        recordAcceptedSuggestion();
 
         // The logic for no auto-spaces is a little different, we need to stay in composing
         // state. If the suggestion has spaces in it, then we have to compose the final word.
@@ -1229,11 +1262,11 @@ public final class InputLogic {
                     && Suggest.shouldCodePointAutocorrect(codePoint)) {
                 final String separator = shouldAvoidSendingCode ? LastComposedWord.NOT_A_SEPARATOR
                         : StringUtils.newSingleCodePointString(codePoint);
-                commitCurrentAutoCorrection(settingsValues, separator);
+                commitCurrentAutoCorrection(settingsValues, separator, true /* isUserDecision */);
                 inputTransaction.setDidAutoCorrect();
             } else {
                 commitTyped(settingsValues,
-                        StringUtils.newSingleCodePointString(codePoint));
+                        StringUtils.newSingleCodePointString(codePoint), true /* isUserDecision */);
             }
         }
 
@@ -2199,6 +2232,11 @@ public final class InputLogic {
      */
     private void revertCommit(final InputTransaction inputTransaction,
             final SettingsValues settingsValues) {
+        // The user undid the correction of the keyboard by hand: the word that the
+        // keyboard corrected was changed by the user. The caller only comes here
+        // when the last committed word differs from the typed word, that is when
+        // the keyboard corrected the word by itself.
+        recordCorrectedSuggestion();
         final CharSequence originallyTypedWord = mLastComposedWord.mTypedWord;
         final String originallyTypedWordString =
                 originallyTypedWord != null ? originallyTypedWord.toString() : "";
@@ -2506,6 +2544,91 @@ public final class InputLogic {
     }
 
     /**
+     * The code of the language of the request: the locale of the suggestions.
+     *
+     * The counters of the quality are counted by language and the language of a
+     * suggestion is the language of the dictionary that produced it.
+     */
+    private String qualityLanguage() {
+        return getDictionaryFacilitatorLocale().getLanguage();
+    }
+
+    /**
+     * The user TOOK a suggestion of the keyboard from the strip.
+     */
+    private void recordAcceptedSuggestion() {
+        try {
+            mQualityRecorder.recordAccepted(qualityLanguage());
+        } catch (Throwable t) {
+            // The counting of the quality never reaches the user.
+        }
+    }
+
+    /**
+     * The user typed a word of his own and kept it: the suggestions that the
+     * keyboard offered were refused, when the word was not one of them.
+     *
+     * @param typedWord the word that the user typed.
+     */
+    private void recordRejectedSuggestion(final String typedWord,
+            final List<String> offeredWords) {
+        if (offeredWords == null) return;
+        try {
+            mQualityRecorder.recordRejectedIfNotOffered(
+                    qualityLanguage(), typedWord, offeredWords);
+        } catch (Throwable t) {
+            // The counting of the quality never reaches the user.
+        }
+    }
+
+    /**
+     * The user CHANGED a word that the keyboard had corrected by itself.
+     */
+    private void recordCorrectedSuggestion() {
+        try {
+            mQualityRecorder.recordCorrected(qualityLanguage());
+        } catch (Throwable t) {
+            // The counting of the quality never reaches the user.
+        }
+    }
+
+    /**
+     * The words that the keyboard offered on the strip for the word that the user
+     * typed, without the placeholder of the typed word: the placeholder is the word
+     * of the user himself, it is not a suggestion of the keyboard.
+     *
+     * The strip must hold the suggestions of the word of the user: the first word of
+     * the strip is the placeholder of the typed word when the suggestions are the
+     * ones of a word that is being typed. When the strip holds something else (the
+     * predictions, the suggestions of another word), nothing is counted: a counter
+     * that never moves is better than a counter that lies.
+     *
+     * @param typedWord the word that the user typed.
+     */
+    private List<String> offeredSuggestionWords(final String typedWord) {
+        final SuggestedWords suggestedWords = mSuggestedWords;
+        if (suggestedWords == null) return new ArrayList<>();
+        final ArrayList<SuggestedWordInfo> infos = suggestedWords.mSuggestedWordInfoList;
+        if (infos == null || infos.isEmpty()) return new ArrayList<>();
+        final SuggestedWordInfo typedWordInfo = infos.get(SuggestedWords.INDEX_OF_TYPED_WORD);
+        if (typedWordInfo == null
+                || typedWordInfo.getKind() != SuggestedWordInfo.KIND_TYPED
+                || !typedWordInfo.mWord.equals(typedWord)) {
+            return new ArrayList<>();
+        }
+        final List<String> words = new ArrayList<>(infos.size());
+        for (int index = 0; index < infos.size(); index++) {
+            final SuggestedWordInfo info = infos.get(index);
+            if (index == SuggestedWords.INDEX_OF_TYPED_WORD
+                    && info.getKind() == SuggestedWordInfo.KIND_TYPED) {
+                continue;
+            }
+            words.add(info.mWord);
+        }
+        return words;
+    }
+
+    /**
      * Gets a chunk of text with or the auto-correction indicator underline span as appropriate.
      *
      * This method looks at the old state of the auto-correction indicator to put or not put
@@ -2686,13 +2809,38 @@ public final class InputLogic {
      * @param separatorString the separator that's causing the commit, or NOT_A_SEPARATOR if none.
      */
     public void commitTyped(final SettingsValues settingsValues, final String separatorString) {
+        commitTyped(settingsValues, separatorString, false /* isUserDecision */);
+    }
+
+    /**
+     * Commit the typed string to the editor.
+     *
+     * @param settingsValues the current value of the settings.
+     * @param separatorString the separator that's causing the commit, or NOT_A_SEPARATOR if none.
+     * @param isUserDecision whether the commit is the decision of the user about the
+     *   word that he typed: he ended the word with a separator and kept the word of
+     *   his own. The counters of the quality only count the decisions of the user,
+     *   so the commit that the device does by itself (the rotation of the screen)
+     *   is not counted.
+     */
+    private void commitTyped(final SettingsValues settingsValues, final String separatorString,
+            final boolean isUserDecision) {
         if (!mWordComposer.isComposingWord()) return;
         final String typedWord = mWordComposer.getTypedWord();
         if (typedWord.length() > 0) {
             final boolean isBatchMode = mWordComposer.isBatchMode();
+            // The words that the keyboard offered when the user ended the word: they
+            // are read before the commit, because the commit can change the strip.
+            final List<String> offeredWords = isUserDecision ? offeredSuggestionWords(typedWord) : null;
             commitChosenWord(settingsValues, typedWord,
                     LastComposedWord.COMMIT_TYPE_USER_TYPED_WORD, separatorString, -1);
             StatsUtils.onWordCommitUserTyped(typedWord, isBatchMode);
+            if (isUserDecision) {
+                // The user ended the word with a separator and kept the word of his
+                // own: the suggestions that were offered were refused, when the word
+                // was not one of them.
+                recordRejectedSuggestion(typedWord, offeredWords);
+            }
         }
     }
 
@@ -2714,6 +2862,18 @@ public final class InputLogic {
      */
     private boolean commitCurrentAutoCorrection(final SettingsValues settingsValues,
             final String separator) {
+        return commitCurrentAutoCorrection(settingsValues, separator, false /* isUserDecision */);
+    }
+
+    /**
+     * Commit the current auto-correction.
+     *
+     * @param isUserDecision whether the commit is the decision of the user about the
+     *   word that he typed: he ended the word with a separator. The counters of the
+     *   quality only count the decisions of the user.
+     */
+    private boolean commitCurrentAutoCorrection(final SettingsValues settingsValues,
+            final String separator, final boolean isUserDecision) {
         // Complete any pending suggestions query first
         if(!ensureSuggestionStripCompleted(settingsValues, separator)) {
             mConnection.finishComposingText();
@@ -2731,6 +2891,9 @@ public final class InputLogic {
                         + "is empty? Impossible! I must commit suicide.");
             }
             final boolean isBatchMode = mWordComposer.isBatchMode();
+            // The words that the keyboard offered when the user ended the word: they
+            // are read before the commit, because the commit can change the strip.
+            final List<String> offeredWords = isUserDecision ? offeredSuggestionWords(typedWord) : null;
             commitChosenWord(settingsValues, stringToCommit,
                     LastComposedWord.COMMIT_TYPE_DECIDED_WORD, separator, 0);
             if (!typedWord.equals(stringToCommit)) {
@@ -2751,6 +2914,12 @@ public final class InputLogic {
                 StatsUtils.onWordCommitAutoCorrect(stringToCommit, isBatchMode);
             } else {
                 StatsUtils.onWordCommitUserTyped(stringToCommit, isBatchMode);
+                if (isUserDecision) {
+                    // The keyboard had no correction to make and the user kept the
+                    // word of his own: the suggestions that were offered were refused,
+                    // when the word was not one of them.
+                    recordRejectedSuggestion(typedWord, offeredWords);
+                }
             }
         }
         return true;
