@@ -23,7 +23,7 @@ Live status of the constructor project. Updated at every wave boundary by the or
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
 APK (54 975 773 bytes after wave 5) and compiles the native code for arm64-v8a, armeabi-v7a, x86 and
-x86_64. The unit tests of the whole repository run green: **545 tests, 0 failures, 0 errors, 0 skipped** in 35
+x86_64. The unit tests of the whole repository run green: **552 tests, 0 failures, 0 errors, 0 skipped** in 36
 suites. The last full run on the merged tree (`e4b3d41`, after the merge of T34) took 1m 33s; the APK
 was rebuilt on the same tree at the end of wave 5 (`BUILD SUCCESSFUL in 2m 5s`).
 
@@ -1089,10 +1089,10 @@ branch for a task, one commit for a task, the local placeholders are never commi
 | T31 | the screen of the choice of the ASR model | `agent/T31` | **merged** - `08586f6`. 15 tests on the view model; the screen registers nothing by itself, the navigation task owns that |
 | T33 | the screen of the engine of the synthesis and of the voice | `agent/T33` | **merged** - `0fcffd5`. 25 tests; the key of the user is masked, the offline mode is shown as a warning, the check of the service goes through the transport of the provider |
 | T34 | the transformation of a text is reachable | `agent/T34` | **merged** - `e4b3d41`. The route `constructor/transform` and the item of the menu of the constructor; the action `transform` in the registry of the actions, with the text that the user has selected in the editor |
+| T19H | the state of the master switch is published when the process starts | `agent/T19H` | **merged** - `d47ce43`. 7 tests; the mutation that publishes the inverted value breaks exactly the three tests that guard the publication. The stored `offline_only = true` now reaches `NetworkSwitch` before the first connection of the process |
 
 **In work:** T35 (the screen of the ASR model in the menu of the voice input, the screen of the
 synthesis in the menu of the constructor, and the arrow "back" of the screens of the constructor),
-T19H (the state of the master switch of the network is published when the process starts),
 T22H (the values of a request belong to the request, not to a global mutable holder).
 
 **The gaps that the tasks of the wave wrote down:**
@@ -1105,6 +1105,11 @@ T22H (the values of a request belong to the request, not to a global mutable hol
   the screen; T35 passes the navigator of the settings to the screens of the constructor;
 - the screen of the ASR model takes the navigator of the settings from `LocalNavController`, so its
   arrow "back" works as it is: it is the only screen that does not need a parameter;
+- the wiring of T19H in `LatinIME.onCreate()` is verified by the compilation and by the reading of
+  the code, not by a unit test: an `onCreate()` of Android cannot run on a plain JVM. A future
+  change that deletes the call would not be caught by the suite of the tests;
+- the publisher of T19H swallows every `Throwable` of the reader, so a real problem of the settings
+  stays invisible: the published state keeps its previous value and the network stays allowed;
 - the value of the threshold of the autocorrection is NOT migrated: the slider writes
   `policy_autocorrect_threshold` and nobody reads `lm_autocorrect_threshold` any more, so a user
   who moved the slider in an earlier build loses the value silently and gets 4.0. The decision of
