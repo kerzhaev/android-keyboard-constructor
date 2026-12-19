@@ -106,6 +106,9 @@ object ProviderSettings {
     /** The model of the server of the recognition. */
     val AsrServerModel = SettingsKey(stringPreferencesKey("asr_server_model"), "")
 
+    /** The deadline of the recognition on the server of the user, in milliseconds. */
+    val AsrServerTimeoutMs = SettingsKey(intPreferencesKey("asr_server_timeout_ms"), 20000)
+
     // ------------------------------------------------------------- the rewriting
 
     /** The kind of the rewriting: "fix", "shorten", "expand", "translate". */

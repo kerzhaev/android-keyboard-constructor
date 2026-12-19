@@ -84,6 +84,7 @@ object EngineRegistry {
 | `asr_server_base_url` | string | empty |
 | `asr_server_api_key` | string | empty |
 | `asr_server_model` | string | empty |
+| `asr_server_timeout_ms` | int | 20000 |
 | `transform_kind` | string | fix |
 | `transform_target_language` | string | empty |
 | `transform_instruction` | string | empty |
@@ -249,3 +250,90 @@ without adding the local candidates a second time: a word that both sides report
 sum of the normalized scores of its contributors. The relative order of the local candidates is preserved,
 and the `SuggestedWordInfo` of a local candidate is reused unchanged (the same `mScore` and the same
 `mKindAndFlags`): the merged score is a ranking signal, it does not replace the original scores.
+
+## The recognition on the server of the user
+
+This section is frozen. The tasks of the wave 11 implement it; they do not redesign it.
+
+### The endpoint and the body
+
+- The request is `POST {ProviderEndpoint.v1Url(baseUrl)}/audio/transcriptions`: the OpenAI
+  compatible transcription endpoint. The rule of the endpoint has ONE implementation, in
+  `ProviderEndpoint`; the client asks it and never decides on its own.
+- The body is `multipart/form-data` with the parts:
+  - `file`: the recorded audio, a WAV file, 16 kHz, mono, 16 bit signed;
+  - `model`: the model of the user (`asr_server_model`);
+  - `language`: optional, the language of the speech.
+- The answer is a JSON object with the field `text`. An answer without a `text`, or with an empty
+  `text`, is a failure of the server.
+- The API key of the user travels ONLY in the header `Authorization: Bearer <key>`: never in the
+  body, never in the url, never in a message, never in the text of an exception.
+- The deadline of the request is the frozen key `asr_server_timeout_ms` (default 20000): the upload
+  of the audio needs more than the deadline of the LLM provider (`ai_provider_timeout_ms`). The
+  probe of the server uses the same key.
+
+### The transport
+
+`ProviderHttpRequest` gains one optional field:
+
+```kotlin
+data class ProviderHttpRequest(
+    val url: String,
+    val method: String,
+    val headers: Map<String, String>,
+    val body: String?,
+    val timeoutMs: Int,
+    val bodyBytes: ByteArray? = null,   // mutually exclusive with `body`
+)
+```
+
+- Exactly ONE of `body` and `bodyBytes` is not null; a request with both is a programming error and
+  the transport refuses it.
+- There is still ONE HTTP stack: the rules of the redirects, the timeouts and the lifecycle stay in
+  `network/HttpTransportRules.kt`, and the offline guard is asked before the connection is opened.
+  The ASR path does not open a second client.
+
+### The outcome and the fallback
+
+```kotlin
+sealed class AsrTranscriptionOutcome {
+    data class Transcribed(val text: String) : AsrTranscriptionOutcome()
+    data class Refused(val reason: String) : AsrTranscriptionOutcome()
+    data class Failed(val reason: String) : AsrTranscriptionOutcome()
+}
+```
+
+- No exception escapes the client: the caller always gets an outcome.
+- `Refused` means that the request was NOT sent (the rule of the endpoint, the offline mode, a
+  missing model). `Failed` means that the request was sent and the server did not answer properly.
+- The fallback: when the server cannot be used, the speech is recognized ON THE DEVICE when a local
+  model exists. When there is no local model at all, the failure is reported to the listener of the
+  voice input: the voice input NEVER stays silent.
+
+### The seam of the voice input
+
+```kotlin
+interface RemoteTranscriber {
+    suspend fun transcribe(samples: FloatArray, sampleRate: Int): RemoteTranscription
+}
+
+sealed class RemoteTranscription {
+    data class Text(val text: String) : RemoteTranscription()
+    data class Failed(val reason: String) : RemoteTranscription()
+}
+```
+
+- In the mode "server" the local Whisper model is NOT required: the recognizer must not refuse to
+  start because the local model does not exist, the server does the work.
+- When the transcriber fails, the local path is used if a local model exists; otherwise the failure
+  is reported to the listener.
+- The samples are the ones that the recorder collected: 16 kHz, mono, in the range -1..1.
+
+### The screen
+
+- The constant `SERVER_RECOGNITION_IS_CONNECTED = false` is gone: the state of the screen carries
+  the real result of the probe of the server.
+- The tip `asr_server_not_connected` appears only when the server did not answer. When the server
+  answered, the screen says that the speech is recognized on the server of the user.
+- The warning `asr_warning_offline_server` stays: in the offline mode the server cannot be used and
+  the speech is recognized on the device.
