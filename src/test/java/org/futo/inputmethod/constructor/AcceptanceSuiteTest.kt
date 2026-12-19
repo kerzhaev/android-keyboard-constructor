@@ -1850,9 +1850,9 @@ class AcceptanceSuiteTest {
      * The source files of the constructor.
      *
      * The directories that hold only files of the constructor are scanned as a whole. The
-     * directories that also hold files of the upstream keyboard (the network package and the
-     * model manager) are named file by file, so that the files of the upstream are not
-     * mistaken for files of the constructor.
+     * directories that also hold files of the upstream keyboard (the network package, the
+     * model manager and the actions of the keyboard) are named file by file, so that the files
+     * of the upstream are not mistaken for files of the constructor.
      */
     private fun constructorSourceFiles(root: File): List<File> {
         val files = ArrayList<File>()
@@ -2463,9 +2463,13 @@ class AcceptanceSuiteTest {
          */
         val CONSTRUCTOR_SOURCE_DIRECTORIES = listOf(
             "java/src/org/futo/inputmethod/latin/engine",
+            "java/src/org/futo/inputmethod/latin/tts",
             "java/src/org/futo/inputmethod/latin/uix/settings/pages/constructor",
             "java/src/org/futo/inputmethod/latin/uix/settings/pages/provider",
             "java/src/org/futo/inputmethod/latin/uix/settings/pages/quality",
+            "java/src/org/futo/inputmethod/latin/uix/settings/pages/transform",
+            "java/src/org/futo/inputmethod/latin/uix/settings/pages/tts",
+            "java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput",
             "src/test/java/org/futo/inputmethod",
         )
 
@@ -2476,6 +2480,7 @@ class AcceptanceSuiteTest {
         val CONSTRUCTOR_SOURCE_FILES = listOf(
             "java/src/org/futo/inputmethod/latin/network/NetworkPolicy.kt",
             "java/src/org/futo/inputmethod/latin/network/OfflineGuard.kt",
+            "java/src/org/futo/inputmethod/latin/uix/actions/TransformAction.kt",
             "java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogList.kt",
             "java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogUiState.kt",
             "java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogViewModel.kt",
