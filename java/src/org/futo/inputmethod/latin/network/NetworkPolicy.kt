@@ -45,9 +45,9 @@ class OfflineOnlyNetworkPolicy(
  *
  * The code that opens a connection usually has no Context: the transports are built
  * without one and the upstream network stack is plain Java. Such a code cannot read the
- * settings itself, so the state of the switch is published here by the parts of the
- * application that read it: [OfflineGuard.policyOf] and the provider engine, which reads
- * the settings before every request.
+ * settings itself, so the state of the switch is published here by the publisher
+ * (engine/OfflineSwitchPublisher.kt), which is its ONLY writer: the engines, the wiring and
+ * the guard ASK the policy, they never write the state of the process.
  *
  * The state is process wide on purpose: the master switch is a setting of the
  * application, not of a single component.
@@ -68,6 +68,9 @@ object NetworkSwitch {
 
     /**
      * Publishes the state of the master switch.
+     *
+     * The publisher is its only caller: the state of the process is written in ONE place,
+     * so that no path of the tree can disagree with another one about it.
      *
      * Every policy that follows the switch reads the state again when it is asked, so the
      * switch can be turned on and off while the application runs.

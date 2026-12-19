@@ -306,9 +306,9 @@ the application, which follows the master switch.
 
 The state of the switch is published for the whole process by `NetworkSwitch.setOfflineOnly`,
 because the code that opens a connection has no `Context` and cannot read the settings itself.
-The wiring publishes it when it is configured and refreshes it with every request
-(`EngineWiring.remoteCandidates`), so that the promise holds before the first request of the
-provider.
+The publisher (`engine/OfflineSwitchPublisher.kt`) is its only writer: it publishes the state
+when the process starts and when the screen of the provider writes the setting. Everything else
+asks the policy of the network and never writes the state of the process.
 
 The refusal happens in the transports, before the connection is opened: no name resolution, no
 socket and no DNS query happen at all. The refusal is also made earlier, in the engine and in the

@@ -215,14 +215,16 @@ may leave the device.
 
 * `NetworkPolicy.kt` - the interface `NetworkPolicy` (`isNetworkAllowed` and
   `blockedReason`), the class `OfflineOnlyNetworkPolicy` that follows the master switch, and
-  the object `NetworkSwitch`, which publishes the state of the master switch for the whole
+  the object `NetworkSwitch`, which HOLDS the state of the master switch for the whole
   process. The switch is the frozen key `offline_only` (`ProviderSettings.OfflineOnly`).
-  `NetworkSwitch.setOfflineOnly` publishes the state; `NetworkSwitch.policy` returns a policy
+  `NetworkSwitch.setOfflineOnly` publishes the state and it has exactly ONE caller, the
+  publisher (`engine/OfflineSwitchPublisher.kt`); `NetworkSwitch.policy` returns a policy
   that reads the state again when it is asked, so the switch can be turned on while the
   application runs.
 * `OfflineGuard.kt` - the object `OfflineGuard`: the single point where the application decides
   whether a network request may be made. `OfflineGuard.isAllowed` asks the policy,
-  `OfflineGuard.policyOf(context)` reads the setting and publishes the state, and
+  `OfflineGuard.policyOf(context)` reads the setting and returns the policy of it (it writes
+  nothing), and
   `OfflineGuard.runIfAllowed` runs a request or throws `OfflineBlockedException`.
 * `engine/OfflineSwitchPublisher.kt` - the object `OfflineSwitchPublisher`: it publishes the state
   of the master switch when the PROCESS starts. `LatinIME.onCreate()` calls it right after
@@ -279,12 +281,12 @@ of each other.
    inside the device: the body of the request to the provider carries the words of the context
    and nothing else.
 4. **The wiring asks which engines it may consult.** `EngineWiring.remoteCandidates` calls
-   `ensureConfigured`, reads the configuration once, publishes the state of the master switch
-   with `NetworkSwitch.setOfflineOnly`, and applies the three refusals of
+   `ensureConfigured`, reads the configuration once and applies the three refusals of
    `EngineWiring.isRemoteAllowed`: the type must not be `off`, the flag `enabled` must be
    true and the flag `offlineOnly` must be false. Then `OfflineGuard.isAllowed` asks the policy
-   of the application. The check happens BEFORE the engine is called, so no connection is opened
-   when the provider is off or when the keyboard works offline.
+   of the application. The wiring writes nothing into the state of the process: the publisher
+   owns it. The check happens BEFORE the engine is called, so no connection is opened when the
+   provider is off or when the keyboard works offline.
 5. **The call of the network engine is bounded.** The bound is
    `EngineWiring.effectiveBoundMs`: the deadline of the request wins over the timeout of the
    provider, and a deadline that is not given means that the timeout of the provider is the
