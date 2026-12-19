@@ -152,7 +152,7 @@ The constructor project added 120 files to the tree and EVERY one of them carrie
 * the resolver of the model options, 2 file:
   `java/src/org/futo/inputmethod/latin/uix/actions/TransformAction.kt`,
   `java/src/org/futo/inputmethod/latin/xlm/InstalledModelResolver.kt`,
-* the unit tests, 47 files under `src/test/java/org/futo/inputmethod/latin/`:
+* the unit tests, 47 files under `src/test/java/org/futo/inputmethod/`:
   `src/test/java/org/futo/inputmethod/constructor/AcceptanceSuiteTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/EngineWiringRequestValuesTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/EngineWiringTest.kt`,
