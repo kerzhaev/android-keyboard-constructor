@@ -630,3 +630,32 @@ It does not touch the other sections of this file.
 - The screen of the journal gains the switch, and the guide of the user is brought in line with the tree: the point
   that says the option keeps the whole request is closed.
 - The default of the key is false: a user who never touched the setting keeps the behaviour of today.
+
+## The wave 19: the texts of the new screens are resources of the application
+
+This section is frozen. The tasks of the wave 19 implement it; they do not redesign it.
+It does not touch the other sections of this file.
+
+### The screens of the fork show their texts as literals
+
+- The screens of the constructor show the TITLE of a screen as a resource of the application
+  (`constructor_menu_title`, `constructor_provider_title`, `constructor_catalog_title`,
+  `constructor_provider_log_title`, `constructor_quality_title`, `constructor_transform_title`,
+  `tts_menu_title`), but the texts of the screens themselves are literals in the Kotlin files
+  ("Provider requests", "Write the content of the requests and of the answers", "The catalog has
+  no package yet", "Entries", ...). A literal cannot be translated: the user of another language
+  reads English inside the new screens.
+- The rule of the wave: every user-visible text of a screen of the fork is a resource of the
+  application (`java/res/values/strings.xml`), and the compiled class of a screen holds the ID
+  of a resource and not the text itself.
+- The proof of the rule is a test on the COMPILED classes: the test holds the list of the
+  user-visible texts of the new screens and proves that none of them is in the compiled class
+  of the screen that shows it. The mutation decides: a literal put back into a screen makes
+  the test fail.
+- The strings of the fork keep the prefixes of the tree (`constructor_`, `provider_`,
+  `quality_`, `transform_`, `tts_`, `asr_`, `catalog_`).
+- Only the files of the fork are touched: the files that carry the SPDX header. The files of the
+  upstream (the other files of the directory `modelmanager`, for example) are NOT touched.
+- The guide of the user is brought in line with the tree: the point that says the texts of the
+  new screens are hardcoded in English is closed, and the list "What the user cannot do yet" is
+  renumbered.
