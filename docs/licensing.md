@@ -96,7 +96,7 @@ The full text of the Apache-2.0 license is in `NOTICE`, after the notice of the 
 
 ### The files that carry the header
 
-The constructor project added 137 files to the tree and EVERY one of them carries the SPDX header:
+The constructor project added 138 files to the tree and EVERY one of them carries the SPDX header:
 
 * the engine layer, 32 files:
   `java/src/org/futo/inputmethod/latin/engine/EngineRegistry.kt`,
@@ -176,10 +176,11 @@ The constructor project added 137 files to the tree and EVERY one of them carrie
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/RemoteTranscriber.kt`,
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/TranscriptionPolicy.kt`,
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/VoiceDeliveryPolicy.kt`,
-* the unit tests, 57 files under `src/test/java/org/futo/inputmethod/`:
+* the unit tests, 58 files under `src/test/java/org/futo/inputmethod/`:
   `src/test/java/org/futo/inputmethod/constructor/AcceptanceSuiteTest.kt`,
   `src/test/java/org/futo/inputmethod/constructor/InternetPermissionTest.kt`,
   `src/test/java/org/futo/inputmethod/constructor/NetworkSecurityConfigTest.kt`,
+  `src/test/java/org/futo/inputmethod/constructor/ProviderLogPrefixTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/EngineWiringRequestValuesTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/EngineWiringTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/NetworkSwitchSingleWriterTest.kt`,
@@ -279,7 +280,7 @@ fork one by one, and the files of the upstream that live in the same directories
 by it. In particular `java/src/org/futo/inputmethod/latin/network/HttpUrlConnectionBuilder.java`
 belongs to the upstream project and keeps the license of the upstream: the NOTICE names it in
 none of its paths. A file of the fork outside of the paths of the NOTICE would be a defect: the
-inventory above names all 137 of them.
+inventory above names all 138 of them.
 
 The last line of `NOTICE` is a separate attribution: "Includes Dictionaries © Lexiteria LLC.
 Used by permission."
