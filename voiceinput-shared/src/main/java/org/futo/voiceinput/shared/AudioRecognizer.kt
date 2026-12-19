@@ -23,6 +23,7 @@ import com.konovalov.vad.config.Mode
 import com.konovalov.vad.config.Model
 import com.konovalov.vad.config.SampleRate
 import com.konovalov.vad.models.VadModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -37,6 +38,10 @@ import org.futo.voiceinput.shared.types.Language
 import org.futo.voiceinput.shared.types.MagnitudeState
 import org.futo.voiceinput.shared.types.ModelInferenceCallback
 import org.futo.voiceinput.shared.types.ModelLoader
+import org.futo.voiceinput.shared.types.RemoteTranscriber
+import org.futo.voiceinput.shared.types.RemoteTranscription
+import org.futo.voiceinput.shared.types.TranscriptionDecision
+import org.futo.voiceinput.shared.types.TranscriptionPolicy
 import org.futo.voiceinput.shared.ui.MicrophoneDeviceState
 import org.futo.voiceinput.shared.whisper.DecodingConfiguration
 import org.futo.voiceinput.shared.whisper.ModelManager
@@ -48,6 +53,9 @@ import java.nio.ShortBuffer
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sqrt
+
+/** The rate of the samples that the recorder collects: 16 kHz, mono. */
+private const val SAMPLE_RATE = 16000
 
 private fun getRecordingDeviceKind(type: Int): String {
     return when (type) {
@@ -87,7 +95,11 @@ data class RecordingSettings(
 data class AudioRecognizerSettings(
     val modelRunConfiguration: MultiModelRunConfiguration,
     val decodingConfiguration: DecodingConfiguration,
-    val recordingConfiguration: RecordingSettings
+    val recordingConfiguration: RecordingSettings,
+
+    // The server of the user: when it is set, the speech can be recognized on
+    // the server of the user instead of the device.
+    val remoteTranscriber: RemoteTranscriber? = null
 )
 
 class ModelDoesNotExistException(val models: List<ModelLoader>) : Throwable()
@@ -192,8 +204,10 @@ class AudioRecognizer(
         }
     }
 
-    @Throws(ModelDoesNotExistException::class)
-    private fun verifyModelsExist() {
+    /**
+     * The local Whisper models that do not exist on the device.
+     */
+    private fun localModelsThatDoNotExist(): List<ModelLoader> {
         val modelsThatDoNotExist = mutableListOf<ModelLoader>()
 
         if (!settings.modelRunConfiguration.primaryModel.exists(context)) {
@@ -205,6 +219,25 @@ class AudioRecognizer(
                 modelsThatDoNotExist.add(model)
             }
         }
+
+        return modelsThatDoNotExist
+    }
+
+    /**
+     * A local Whisper model exists: the speech can be recognized on the device.
+     */
+    private fun localModelExists(): Boolean = localModelsThatDoNotExist().isEmpty()
+
+    @Throws(ModelDoesNotExistException::class)
+    private fun verifyModelsExist() {
+        if (settings.remoteTranscriber != null) {
+            // In the mode "server" the local Whisper model is NOT required: the
+            // server of the user does the work, the device may have no model at
+            // all. The behaviour of the local mode does not change.
+            return
+        }
+
+        val modelsThatDoNotExist = localModelsThatDoNotExist()
 
         if (modelsThatDoNotExist.isNotEmpty()) {
             throw ModelDoesNotExistException(modelsThatDoNotExist)
@@ -293,6 +326,12 @@ class AudioRecognizer(
     }
 
     private suspend fun preloadModels() {
+        if (settings.remoteTranscriber != null && !localModelExists()) {
+            // In the mode "server" the local model is not required: there is
+            // nothing to preload, the server of the user does the work.
+            return
+        }
+
         modelRunner.preload(settings.modelRunConfiguration)
     }
 
@@ -540,6 +579,32 @@ class AudioRecognizer(
         }
     }
 
+    /**
+     * The result of the voice input: the text of the speech.
+     */
+    private suspend fun deliverText(text: String) {
+        yield()
+        lifecycleScope.launch {
+            withContext(Dispatchers.Main) {
+                yield()
+                listener.finished(text)
+            }
+        }
+    }
+
+    /**
+     * The failure of the voice input: the voice input NEVER stays silent.
+     */
+    private suspend fun deliverFailure() {
+        yield()
+        lifecycleScope.launch {
+            withContext(Dispatchers.Main) {
+                yield()
+                listener.modelLoadingFailed()
+            }
+        }
+    }
+
     private suspend fun runModel() {
         loadModelJob?.let {
             if (it.isActive) {
@@ -549,6 +614,43 @@ class AudioRecognizer(
         }
 
         val floatArray = floatSamples.array().sliceArray(0 until floatSamples.position())
+
+        val remote = settings.remoteTranscriber
+        if (remote != null) {
+            // The server of the user does the work: the local model does not run.
+            // The samples are the ones that the recorder collected: 16 kHz, mono.
+            val outcome = try {
+                remote.transcribe(floatArray, SAMPLE_RATE)
+            }catch(e: CancellationException) {
+                throw e
+            }catch(e: Exception) {
+                RemoteTranscription.Failed(e.message ?: "the recognition on the server failed")
+            }
+
+            when (outcome) {
+                is RemoteTranscription.Text -> {
+                    deliverText(outcome.text.trim())
+                    return
+                }
+                is RemoteTranscription.Failed -> {
+                    val decision = TranscriptionPolicy.decide(
+                        remote = remote,
+                        localModelExists = localModelExists(),
+                        remoteFailedReason = outcome.reason,
+                    )
+
+                    if (decision is TranscriptionDecision.Fail) {
+                        // Neither the server nor the device: the failure is
+                        // reported, no text is delivered.
+                        deliverFailure()
+                        return
+                    }
+
+                    // The decision is Local: the local runner takes the very
+                    // same samples, below.
+                }
+            }
+        }
 
         yield()
         val outputText = try {
@@ -568,13 +670,7 @@ class AudioRecognizer(
             else -> outputText
         }
 
-        yield()
-        lifecycleScope.launch {
-            withContext(Dispatchers.Main) {
-                yield()
-                listener.finished(text)
-            }
-        }
+        deliverText(text)
     }
 
     private fun onFinishRecording() {
