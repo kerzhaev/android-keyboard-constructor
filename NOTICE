@@ -19,10 +19,19 @@ License split
   SPDX-License-Identifier: Apache-2.0 header:
 
     java/src/org/futo/inputmethod/latin/engine/**            suggestion-engine contract and implementations
-    java/src/org/futo/inputmethod/latin/network/**           the offline-only switch and the network policy
+    java/src/org/futo/inputmethod/latin/network/HttpTransportRules.kt
+                                                           the rules of the transport of the network
+    java/src/org/futo/inputmethod/latin/network/NetworkPolicy.kt
+                                                           the policy of the network
+    java/src/org/futo/inputmethod/latin/network/OfflineGuard.kt
+                                                           the guard of the offline mode
     java/src/org/futo/inputmethod/latin/uix/settings/pages/constructor/**
                                                            the entry point of the constructor in the settings
-    java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/**
+    java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogList.kt
+                                                           the list of the catalog of the model packages
+    java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogUiState.kt
+                                                           the state of the screen of the catalog
+    java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogViewModel.kt
                                                            the manager of the model packages
     java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/**
                                                            the settings of the external LLM provider
@@ -30,6 +39,8 @@ License split
                                                            the screen of the quality of the suggestions
     java/src/org/futo/inputmethod/latin/xlm/InstalledModelResolver.kt
                                                            the resolver of the installed model packages
+    java/res/drawable/ic_constructor.xml
+                                                           the icon of the row of the constructor in the settings
     java/res/xml/network_security_config.xml               the configuration of the network security
     java/src/org/futo/inputmethod/latin/tts/**            the synthesis of the speech on the server of the user
     java/src/org/futo/inputmethod/latin/uix/actions/TransformAction.kt
@@ -40,13 +51,19 @@ License split
                                                            the screen of the synthesis of the speech
     java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/**
                                                            the screen of the recognition of the speech
-    voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/**
-                                                           the policies of the recognition and of the delivery of the voice
+    voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/RemoteTranscriber.kt
+                                                           the transcriber of the server of the user
+    voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/TranscriptionPolicy.kt
+                                                           the policy of the recognition of the speech
+    voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/VoiceDeliveryPolicy.kt
+                                                           the policy of the delivery of the voice
     src/test/**                                             the tests of the modules above
     tools/agent/**                                          worktree harness for parallel task agents
     docs/**                                                 architecture, licensing and user documentation
 
-  The Apache-2.0 text below applies to those files as well.
+  The Apache-2.0 text below applies to those files as well. Every path of the list above
+  covers only the files that carry the header: the files of the upstream that live in the same
+  directories are not covered by the NOTICE and keep the license of the upstream project.
 
 Third-party components vendored in native/jni/src/third_party (license text bundled next to each):
 

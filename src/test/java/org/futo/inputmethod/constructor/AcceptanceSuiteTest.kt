@@ -2966,6 +2966,9 @@ class AcceptanceSuiteTest {
          * upstream keyboard.
          */
         val CONSTRUCTOR_SOURCE_FILES = listOf(
+            // The icon of the row of the constructor is a resource of the fork: it lives in a
+            // directory that also holds the resources of the upstream.
+            "java/res/drawable/ic_constructor.xml",
             "java/res/xml/network_security_config.xml",
             "java/src/org/futo/inputmethod/latin/network/HttpTransportRules.kt",
             "java/src/org/futo/inputmethod/latin/network/NetworkPolicy.kt",

@@ -96,7 +96,7 @@ The full text of the Apache-2.0 license is in `NOTICE`, after the notice of the 
 
 ### The files that carry the header
 
-The constructor project added 135 files to the tree and EVERY one of them carries the SPDX header:
+The constructor project added 137 files to the tree and EVERY one of them carries the SPDX header:
 
 * the engine layer, 32 files:
   `java/src/org/futo/inputmethod/latin/engine/EngineRegistry.kt`,
@@ -166,7 +166,8 @@ The constructor project added 135 files to the tree and EVERY one of them carrie
   `java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrProviderUiState.kt`,
   `java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrProviderViewModel.kt`,
   `java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/ServerAsrTranscriber.kt`,
-* the resources of the constructor, 1 file:
+* the resources of the constructor, 2 files:
+  `java/res/drawable/ic_constructor.xml`,
   `java/res/xml/network_security_config.xml`,
 * the resolver of the model options, 2 files:
   `java/src/org/futo/inputmethod/latin/uix/actions/TransformAction.kt`,
@@ -175,7 +176,7 @@ The constructor project added 135 files to the tree and EVERY one of them carrie
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/RemoteTranscriber.kt`,
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/TranscriptionPolicy.kt`,
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/VoiceDeliveryPolicy.kt`,
-* the unit tests, 56 files under `src/test/java/org/futo/inputmethod/`:
+* the unit tests, 57 files under `src/test/java/org/futo/inputmethod/`:
   `src/test/java/org/futo/inputmethod/constructor/AcceptanceSuiteTest.kt`,
   `src/test/java/org/futo/inputmethod/constructor/InternetPermissionTest.kt`,
   `src/test/java/org/futo/inputmethod/constructor/NetworkSecurityConfigTest.kt`,
@@ -212,6 +213,7 @@ The constructor project added 135 files to the tree and EVERY one of them carrie
   `src/test/java/org/futo/inputmethod/latin/uix/settings/NavigationTarget.kt`,
   `src/test/java/org/futo/inputmethod/latin/uix/settings/SettingsNavigatorTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/AdvancedParametersThresholdKeyTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/HomeConstructorRowTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/constructor/ConstructorMenuTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogViewModelTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderLogContentTest.kt`,
@@ -266,13 +268,18 @@ The section **"License split"** of `NOTICE` states the split of the licenses: ev
 inherited from FUTO Keyboard stays under the FUTO Source First License 1.1, the original AOSP
 LatinIME code up to commit `d847619a2b48945465f840b8d81644fa455cc115` stays under Apache-2.0,
 and the modules added by the fork are released under Apache-2.0 with the SPDX header. The list of
-the modules in `NOTICE` covers EVERY file that this fork added: the engine layer, the network
+the modules in `NOTICE` names EVERY file that this fork added: the engine layer, the network
 guard, the synthesis of the speech, the screens of the constructor, of the model packages, of the
 provider, of the quality, of the rewriting, of the synthesis and of the recognition, the actions
 of the constructor, the policies of the recognition, the resolver of the installed packages, the
-configuration of the network security, the unit tests, the harness of the agents and the
-documents. A file of the fork outside of that list would be a defect: the inventory above names
-all 135 of them.
+icon of the constructor, the configuration of the network security, the unit tests, the harness of
+the agents and the documents. A path of the NOTICE covers ONLY the files that carry the
+header: where a directory holds files of the upstream as well, the NOTICE names the files of the
+fork one by one, and the files of the upstream that live in the same directories are NOT covered
+by it. In particular `java/src/org/futo/inputmethod/latin/network/HttpUrlConnectionBuilder.java`
+belongs to the upstream project and keeps the license of the upstream: the NOTICE names it in
+none of its paths. A file of the fork outside of the paths of the NOTICE would be a defect: the
+inventory above names all 137 of them.
 
 The last line of `NOTICE` is a separate attribution: "Includes Dictionaries © Lexiteria LLC.
 Used by permission."
