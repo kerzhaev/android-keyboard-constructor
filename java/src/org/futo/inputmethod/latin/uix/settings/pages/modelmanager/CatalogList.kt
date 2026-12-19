@@ -39,11 +39,11 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
+import org.futo.inputmethod.latin.BuildConfig
 import org.futo.inputmethod.latin.R
+import org.futo.inputmethod.latin.engine.BuiltInCatalogIndex
 import org.futo.inputmethod.latin.engine.ModelPackageManifest
+import org.futo.inputmethod.latin.engine.ModelPackagePurpose
 import org.futo.inputmethod.latin.engine.models.ModelDownloadRequest
 import org.futo.inputmethod.latin.engine.models.ModelDownloadProgressListener
 import org.futo.inputmethod.latin.engine.models.ModelPackage
@@ -53,6 +53,8 @@ import org.futo.inputmethod.latin.engine.models.ModelPackageTransport
 import org.futo.inputmethod.latin.engine.models.ModelPackageValidation
 import org.futo.inputmethod.latin.engine.models.ModelPackageValidator
 import org.futo.inputmethod.latin.engine.models.UrlConnectionModelPackageTransport
+import org.futo.inputmethod.latin.engine.models.isCompatibleWithAppVersion
+import org.futo.inputmethod.latin.engine.purpose
 import org.futo.inputmethod.latin.network.NetworkPolicy
 import org.futo.inputmethod.latin.network.NetworkSwitch
 import org.futo.inputmethod.latin.network.OfflineGuard
@@ -258,17 +260,45 @@ private fun CatalogPackageCard(
                 OutlinedButton(onClick = onDelete, enabled = !busy) {
                     Text(stringResource(R.string.catalog_delete_button))
                 }
-                CatalogLanguageButton(
-                    languages = pkg.languages,
-                    activeModels = activeModels,
-                    activeName = pkg.name,
-                    enabled = !busy,
-                    onActivate = onActivate,
-                )
+                val activationLanguages = activationLanguagesOf(pkg.manifest)
+                if (activationLanguages.isNotEmpty()) {
+                    // The interface does not offer the action: a package that may
+                    // not serve a language has no button that assigns it to one.
+                    CatalogLanguageButton(
+                        languages = activationLanguages,
+                        activeModels = activeModels,
+                        activeName = pkg.name,
+                        enabled = !busy,
+                        onActivate = onActivate,
+                    )
+                }
             }
         }
     }
 }
+
+/**
+ * The languages for which the package may be activated, or an empty list when the
+ * package may not be activated at all.
+ *
+ * The purpose of the package decides: only a package of the language model of the
+ * keyboard may be assigned to a language. A package of the speech, a package of an
+ * undefined purpose and a package of a contradictory purpose are refused.
+ *
+ * The version of the application decides too: a package that needs a newer version
+ * of the application is never assigned to a language.
+ *
+ * The name of the package decides nothing: two packages of different purposes may
+ * carry the same name, therefore only the purpose tells them apart.
+ */
+internal fun activationLanguagesOf(manifest: ModelPackageManifest): List<String> =
+    if (manifest.purpose() == ModelPackagePurpose.KEYBOARD_LM &&
+        isCompatibleWithAppVersion(manifest, BuildConfig.VERSION_CODE)
+    ) {
+        manifest.languages
+    } else {
+        emptyList()
+    }
 
 /**
  * The button that activates a package for one of its languages.
@@ -413,8 +443,13 @@ private class AssetsModelCatalogProvider(
                 stream.readBytes().toString(Charsets.UTF_8)
             }
         } catch (e: IOException) {
-            // The application ships no catalog yet: the screen shows nothing.
-            return emptyList()
+            // The file of the built-in index is missing: the catalog of the product
+            // is broken, and the user is told that it is broken.
+            throw IOException(
+                "the built-in index of the model packages could not be read: "
+                    + (e.message ?: e.javaClass.simpleName),
+                e,
+            )
         }
         return parseCatalog(text)
     }
@@ -461,26 +496,18 @@ internal class UrlModelManifestFetcher(
 }
 
 /**
- * The manifests of a catalog document.
+ * The manifests of the built-in index of the packages.
+ *
+ * The index is checked strictly: an element that cannot be parsed is never dropped
+ * silently, the index as a whole is refused and the errors of the index are named.
+ * The caller shows them to the user, because an empty list that looks like an empty
+ * catalog would hide a broken index of the product.
+ *
+ * @throws IllegalArgumentException when the index is broken. The message carries the
+ *   errors of the index.
  */
-private fun parseCatalog(text: String): List<ModelPackageManifest> {
-    val root = try {
-        Json.parseToJsonElement(text)
-    } catch (e: IllegalArgumentException) {
-        return emptyList()
-    }
-    val elements = when (root) {
-        is JsonArray -> root
-        is JsonObject -> root["packages"] as? JsonArray ?: JsonArray(emptyList())
-        else -> JsonArray(emptyList())
-    }
-    return elements.mapNotNull { element ->
-        when (val validation = ModelPackageValidator.parseAndValidate(element.toString())) {
-            is ModelPackageValidation.Valid -> validation.manifest
-            is ModelPackageValidation.Invalid -> null
-        }
-    }
-}
+internal fun parseCatalog(text: String): List<ModelPackageManifest> =
+    BuiltInCatalogIndex.manifests(text)
 
 /**
  * Reads a stream of at most [limit] bytes.

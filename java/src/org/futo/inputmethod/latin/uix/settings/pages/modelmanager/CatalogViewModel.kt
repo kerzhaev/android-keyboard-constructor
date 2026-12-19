@@ -21,8 +21,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.futo.inputmethod.latin.BuildConfig
 import org.futo.inputmethod.latin.engine.ModelPackageManifest
+import org.futo.inputmethod.latin.engine.ModelPackagePurpose
 import org.futo.inputmethod.latin.engine.models.ModelPackage
+import org.futo.inputmethod.latin.engine.models.isCompatibleWithAppVersion
+import org.futo.inputmethod.latin.engine.purpose
 import org.futo.inputmethod.latin.xlm.InstalledModelResolver
 
 /**
@@ -209,6 +213,18 @@ class CatalogViewModel(
         val key = gateway.packageKey(manifest)
         scope.launch {
             _state.update { it.copy(busy = true, errorMessage = null) }
+            if (!isCompatibleWithAppVersion(manifest, BuildConfig.VERSION_CODE)) {
+                // The package needs a newer version of the application: it is
+                // neither installed nor used, and the user is told why.
+                _state.update {
+                    it.copy(
+                        busy = false,
+                        errorMessage = "the package " + manifest.name
+                            + " needs a newer version of the application",
+                    )
+                }
+                return@launch
+            }
             val result = try {
                 withContext(ioDispatcher) {
                     gateway.install(manifest, manifest.url) { downloaded, total ->
@@ -295,6 +311,24 @@ class CatalogViewModel(
         activationScope.launch(start = CoroutineStart.UNDISPATCHED) {
             _state.update { it.copy(busy = true, errorMessage = null) }
             try {
+                val purpose = manifest.purpose()
+                if (purpose != ModelPackagePurpose.KEYBOARD_LM) {
+                    // The purpose of the package decides: only a package of the
+                    // language model of the keyboard may be assigned to a language.
+                    throw IllegalStateException(
+                        "the package " + manifest.name + " has the purpose " + purpose.name
+                            + ": only a package of the language model of the keyboard may be"
+                            + " assigned to a language"
+                    )
+                }
+                if (!isCompatibleWithAppVersion(manifest, BuildConfig.VERSION_CODE)) {
+                    // The package needs a newer version of the application: it is
+                    // neither used nor assigned, and the user is told why.
+                    throw IllegalStateException(
+                        "the package " + manifest.name
+                            + " needs a newer version of the application"
+                    )
+                }
                 val value = InstalledModelResolver.format(language, manifest.name)
                 val updated = withContext(ioDispatcher) {
                     if (!isInstalled(language, manifest)) {
@@ -340,7 +374,12 @@ class CatalogViewModel(
     private fun isInstalled(language: String, manifest: ModelPackageManifest): Boolean {
         val wanted = primaryLanguage(language)
         return gateway.installed().any { installed ->
+            // The name alone decides nothing: the purpose of the installed package
+            // decides too, and the version of the application decides as well. Two
+            // packages of different purposes may carry the same name.
             installed.manifest.name == manifest.name &&
+                installed.manifest.purpose() == ModelPackagePurpose.KEYBOARD_LM &&
+                isCompatibleWithAppVersion(installed.manifest, BuildConfig.VERSION_CODE) &&
                 installed.manifest.languages.any { declared ->
                     primaryLanguage(declared) == wanted
                 }
@@ -428,11 +467,22 @@ class CatalogViewModel(
         installed: List<ModelPackage>,
     ): List<CatalogPackage> {
         val all = LinkedHashMap<String, ModelPackageManifest>()
-        manifests.forEach { all[gateway.packageKey(it)] = it }
-        installed.forEach { all.putIfAbsent(gateway.packageKey(it.manifest), it.manifest) }
-        val installedKeys = installed.map { gateway.packageKey(it.manifest) }.toSet()
+        manifests.forEach { all[cardKeyOf(it)] = it }
+        installed.forEach { all.putIfAbsent(cardKeyOf(it.manifest), it.manifest) }
+        val installedKeys = installed.map { cardKeyOf(it.manifest) }.toSet()
         return all.map { (key, manifest) -> CatalogPackage(manifest, key in installedKeys) }
     }
+
+    /**
+     * The key of a package on the screen of the catalog.
+     *
+     * The key of the storage is the name and the version of the package. The name
+     * alone decides nothing: two packages of different purposes may carry the same
+     * name, therefore the key of the card holds the purpose too, so that one of them
+     * does not hide the other on the screen.
+     */
+    private fun cardKeyOf(manifest: ModelPackageManifest): String =
+        gateway.packageKey(manifest) + "#" + manifest.purpose().name
 
     /**
      * The model that is active for a language, by the language.

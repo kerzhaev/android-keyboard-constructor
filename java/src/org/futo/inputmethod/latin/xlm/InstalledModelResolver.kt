@@ -9,8 +9,12 @@
 
 package org.futo.inputmethod.latin.xlm
 
+import org.futo.inputmethod.latin.BuildConfig
+import org.futo.inputmethod.latin.engine.ModelPackagePurpose
 import org.futo.inputmethod.latin.engine.models.ModelPackage
 import org.futo.inputmethod.latin.engine.models.ModelPackageDownloader
+import org.futo.inputmethod.latin.engine.models.isCompatibleWithAppVersion
+import org.futo.inputmethod.latin.engine.purpose
 import java.io.File
 import java.io.IOException
 
@@ -65,6 +69,14 @@ class InstalledModelResolver(
     val storageRoot: File,
     /** The installed packages; the provider is called on every lookup. */
     private val installedPackages: () -> List<ModelPackage>,
+    /**
+     * The version code of the installed application.
+     *
+     * It is the version of `org.futo.inputmethod.latin.BuildConfig.VERSION_CODE`. A
+     * package whose `min_app_version` is above it is never used: the comparison lives
+     * in one function only, [isCompatibleWithAppVersion].
+     */
+    private val appVersionCode: Int = BuildConfig.VERSION_CODE,
 ) {
 
     /**
@@ -153,10 +165,18 @@ class InstalledModelResolver(
         }
     }
 
-    /** The installed packages that can serve the given language, the newest version first. */
+    /**
+     * The installed packages that can serve the given language, the newest version first.
+     *
+     * Only a package of the language model of the keyboard is a candidate: a package of
+     * the speech, a package of an undefined purpose and a package of a contradictory
+     * purpose never serve a language of the keyboard. A package that needs a newer
+     * version of the application is not a candidate either.
+     */
     fun candidates(language: String): List<ModelPackage> =
         installedPackages()
             .filter { it.installed && supportsLanguage(it, language) }
+            .filter { servesTheLanguageModel(it) }
             .sortedByDescending { it.manifest.version }
 
     /** The value that activates the model [modelName] for the language [language]. */
@@ -227,7 +247,26 @@ class InstalledModelResolver(
         .filter { it.manifest.name == modelName }
         .filter { it.installed }
         .filter { supportsLanguage(it, language) }
+        .filter { servesTheLanguageModel(it) }
         .maxByOrNull { it.manifest.version }
+
+    /**
+     * True when the package may serve a language of the keyboard.
+     *
+     * The purpose of the package decides: only a package of the language model of the
+     * keyboard may serve a language. The version of the application decides too: a
+     * package that needs a newer version of the application is never used.
+     */
+    private fun servesTheLanguageModel(pkg: ModelPackage): Boolean =
+        hasThePurposeOfTheLanguageModel(pkg) && isUsableWithThisVersion(pkg)
+
+    /** True when the purpose of the package is the language model of the keyboard. */
+    private fun hasThePurposeOfTheLanguageModel(pkg: ModelPackage): Boolean =
+        pkg.manifest.purpose() == ModelPackagePurpose.KEYBOARD_LM
+
+    /** True when the version of the application allows the use of the package. */
+    private fun isUsableWithThisVersion(pkg: ModelPackage): Boolean =
+        isCompatibleWithAppVersion(pkg.manifest, appVersionCode)
 
     /**
      * Why the model cannot be used.
@@ -243,6 +282,16 @@ class InstalledModelResolver(
         }
         if (named.none { it.installed }) {
             return "The model $modelName is not installed, its payload is not available"
+        }
+        val serving = named.filter { supportsLanguage(it, language) }
+        if (serving.isEmpty()) {
+            return "The model $modelName does not support the language $language"
+        }
+        if (serving.none { hasThePurposeOfTheLanguageModel(it) }) {
+            return "The model $modelName is not a package of the language model of the keyboard"
+        }
+        if (serving.none { isUsableWithThisVersion(it) }) {
+            return "The model $modelName needs a newer version of the application"
         }
         return "The model $modelName does not support the language $language"
     }
