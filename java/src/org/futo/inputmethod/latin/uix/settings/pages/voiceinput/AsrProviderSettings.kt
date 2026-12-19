@@ -65,7 +65,12 @@ fun AsrProviderSettingsScreen() {
             )
         )
     }
-    val viewModel = remember(store, packages) { AsrProviderViewModel(store, store, packages) }
+    // The check of the server of the user is the one of the engine of the
+    // product: the screen asks it and never decides on its own that the server
+    // of the user answers.
+    val viewModel = remember(store, packages) {
+        AsrProviderViewModel(store, store, packages, probe = ClientAsrServerProbe())
+    }
     val state by viewModel.state.collectAsState()
 
     // The values of the settings are read when the screen opens.
@@ -125,14 +130,13 @@ fun AsrProviderSettingsScreen() {
 
         ScreenTitle(stringResource(R.string.asr_server_title))
         // The tip comes from the state of the screen: the condition that tells whether
-        // the server of the user is connected lives in the view model, the screen only
+        // the server of the user answered lives in the view model, the screen only
         // draws what the state says.
-        val serverNotConnectedTipRes = state.serverNotConnectedTipRes
-        if (serverNotConnectedTipRes != null) {
-            // The recognition on a server of the user is not connected yet: the speech
-            // is recognized on the device. The configuration is kept, the task that
-            // connects the server will use it.
-            Tip(stringResource(serverNotConnectedTipRes))
+        val serverTipRes = state.serverNotConnectedTipRes ?: state.serverConnectedTipRes
+        if (serverTipRes != null) {
+            // The server of the user did not answer, or it answered: the state of
+            // the screen says which one of the two it is.
+            Tip(stringResource(serverTipRes))
         }
         if (state.offlineOnly) {
             // The keyboard works offline: the server of the user cannot be used
