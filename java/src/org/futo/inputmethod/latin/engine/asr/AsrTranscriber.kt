@@ -68,6 +68,11 @@ sealed class AsrTranscriptionOutcome {
  *     nothing leaves the device;
  *  4. only then the request is sent, with the deadline of the user.
  *
+ * The transport can refuse the request before the connection is opened (the policy of the
+ * network changed between the check and the call): the answer then carries
+ * [ProviderHttpClient.REFUSED_STATUS_CODE] and the outcome is a
+ * [AsrTranscriptionOutcome.Refused], NEVER a [AsrTranscriptionOutcome.Failed].
+ *
  * The key of the user travels ONLY in the header `Authorization`: never in the body,
  * never in the url, never in a message and never in the text of an exception. The
  * class never logs the body of the request, the samples of the speech and nothing that
@@ -139,6 +144,15 @@ class AsrTranscriber(
             // without any secret.
             logger.log("asr: the server of the user is unreachable")
             return AsrTranscriptionOutcome.Failed("the server of the user is unreachable")
+        }
+        if (response.statusCode == ProviderHttpClient.REFUSED_STATUS_CODE) {
+            // The transport refused the request before the connection was opened: nothing
+            // left the device. A request that was NOT sent is NOT a failure of the
+            // server: the server never saw it.
+            logger.log("asr: the transport refused the request, nothing was sent")
+            return AsrTranscriptionOutcome.Refused(
+                "the request was refused, nothing was sent"
+            )
         }
         if (!response.isSuccessful) {
             logger.log("asr: the server of the user answered with an error")

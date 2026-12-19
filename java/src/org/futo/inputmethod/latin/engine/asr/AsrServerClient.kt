@@ -17,6 +17,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import org.futo.inputmethod.latin.engine.ProviderSettings
 import org.futo.inputmethod.latin.engine.provider.AndroidProviderLogger
 import org.futo.inputmethod.latin.engine.provider.ProviderEndpoint
 import org.futo.inputmethod.latin.engine.provider.ProviderHttpClient
@@ -37,7 +38,13 @@ data class AsrServerConfig(
     val baseUrl: String,
     val apiKey: String,
     val model: String,
-    val timeoutMs: Int = 1500,
+    /**
+     * The deadline of the request, in milliseconds.
+     *
+     * The default is the frozen key [ProviderSettings.AsrServerTimeoutMs]: the upload of
+     * the audio of the speech needs more than the deadline of the LLM provider.
+     */
+    val timeoutMs: Int = ProviderSettings.AsrServerTimeoutMs.default,
 ) {
 
     /**

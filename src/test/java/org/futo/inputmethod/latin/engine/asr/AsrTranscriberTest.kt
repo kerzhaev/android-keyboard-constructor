@@ -17,6 +17,7 @@ import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.runBlocking
+import org.futo.inputmethod.latin.engine.provider.ProviderHttpClient
 import org.futo.inputmethod.latin.engine.provider.ProviderHttpRequest
 import org.futo.inputmethod.latin.engine.provider.ProviderHttpResponse
 import org.futo.inputmethod.latin.engine.provider.ProviderHttpTransport
@@ -306,6 +307,34 @@ class AsrTranscriberTest {
         assertEquals(0, transport.callCount)
         assertNull(transport.lastRequest)
         assertTrue(outcome is AsrTranscriptionOutcome.Refused)
+    }
+
+    // ------------------------------------------------ the refusals of the transport
+
+    @Test
+    fun aRequestThatTheTransportRefusesIsARefusalAndNotAFailure() = runBlocking {
+        val transport = FakeTransport(
+            response = ProviderHttpResponse(ProviderHttpClient.REFUSED_STATUS_CODE, ""),
+        )
+        val transcriber = transcriberOf(transport)
+
+        val outcome = transcriber.transcribe(config(), samples())
+
+        // The transport refused the request before the connection was opened: nothing
+        // left the device, therefore the server of the user never saw the request.
+        assertEquals(1, transport.callCount)
+        assertTrue(
+            "a refused request must be a refusal: " + outcome,
+            outcome is AsrTranscriptionOutcome.Refused,
+        )
+        assertFalse(
+            "a refused request must not be a failure: " + outcome,
+            outcome is AsrTranscriptionOutcome.Failed,
+        )
+        val reason = (outcome as AsrTranscriptionOutcome.Refused).reason
+        assertNotNull(reason)
+        // The reason of the refusal carries no secret.
+        assertFalse(reason.contains(API_KEY))
     }
 
     // ------------------------------------------------ the failures
