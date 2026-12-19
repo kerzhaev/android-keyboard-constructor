@@ -46,15 +46,14 @@ import org.junit.Test
  * The chain that is proved here is the chain of the product: the switch of the screen writes the
  * frozen setting `ai_provider_log_write_content` through the backend of the settings, the engine
  * reads the settings of the application with the same frozen key, and the journal writes the
- * content of the request and of the answer only when that setting is on. The copy of the
- * process, [ProviderRequestLog.writeContent], decides nothing.
+ * content of the request and of the answer only when that setting is on. The setting of the
+ * user is the only value that decides it: there is no copy of the option in the process.
  */
 class ProviderLogContentTest {
 
     @Before
     fun setUp() {
         ProviderRequestLog.erase()
-        ProviderRequestLog.writeContent = false
         NetworkSwitch.setOfflineOnly(false)
     }
 
@@ -63,7 +62,6 @@ class ProviderLogContentTest {
         // The journal and the master switch of the network are process wide: they are
         // reset after every test, so that the other suites are not affected.
         ProviderRequestLog.erase()
-        ProviderRequestLog.writeContent = false
         NetworkSwitch.setOfflineOnly(false)
     }
 
@@ -104,39 +102,60 @@ class ProviderLogContentTest {
     }
 
     @Test
-    fun theCopyOfTheProcessFollowsTheStoredValue() {
-        val backend = RecordingBackend()
+    fun theJournalFollowsTheStoredValueOfTheSetting() = runBlocking {
+        val backend = providerBackend()
         val model = TestModel(backend)
+        val transport = RecordingTransport(response("alpha"))
 
+        // The user switches the option on: the setting of the application is written.
         model.viewModel.onWriteContentChanged(true)
         model.runPending()
 
-        // The copy of the process is a mirror of the setting: it follows the stored
-        // value, it decides nothing.
-        assertTrue(ProviderRequestLog.writeContent)
+        // The engine reads the settings of the application, the same frozen key.
+        val engine = RemoteProviderEngine(
+            BackendSettingsSource(backend),
+            transport,
+            RecordingLogger(),
+        )
+        engine.suggest(request(ngramContext("hello")))
+
+        // The journal keeps the content of the request and of the answer, because the
+        // setting of the user says so.
+        val kept = ProviderRequestLog.entries().single()
+        assertEquals("hello", kept.requestContent)
+        assertEquals("alpha", kept.responseContent)
+
+        // The user switches the option off: the setting of the application is written again.
+        ProviderRequestLog.erase()
+        model.viewModel.onWriteContentChanged(false)
+        model.runPending()
+
+        engine.suggest(request(ngramContext("hello")))
+
+        // The journal keeps the request and its outcome, but no content at all.
+        val dropped = ProviderRequestLog.entries().single()
+        assertEquals(1, dropped.requestWords)
+        assertNull(dropped.requestContent)
+        assertNull(dropped.responseContent)
     }
 
     // ------------------------------------------- the screen shows the setting itself
 
     @Test
     fun theStateOfTheScreenIsTheOneOfTheSetting() {
-        // The setting is on and the copy of the process is off: the screen shows the
-        // setting, not the copy of the process.
+        // The setting is on: the screen shows the setting of the user.
         val backend = RecordingBackend(stored(ProviderSettings.LogWriteContent to true))
-        ProviderRequestLog.writeContent = false
         val model = TestModel(backend)
 
         model.viewModel.load()
         model.runPending()
 
         assertTrue(model.viewModel.state.value.writeContent)
-        assertFalse(ProviderRequestLog.writeContent)
     }
 
     @Test
     fun theStateOfTheScreenIsOffWhenTheSettingIsOff() {
         val backend = RecordingBackend(stored(ProviderSettings.LogWriteContent to false))
-        ProviderRequestLog.writeContent = true
         val model = TestModel(backend)
 
         model.viewModel.load()
@@ -203,31 +222,36 @@ class ProviderLogContentTest {
     }
 
     @Test
-    fun theContentIsNeverWrittenWhenTheOptionIsOffWhateverTheCopyOfTheProcessIs() = runBlocking {
-        // The copy of the process says "on", the setting says "off": the setting
-        // decides, the copy of the process decides nothing.
-        ProviderRequestLog.writeContent = true
+    fun theJournalKeepsTheContentOnlyOfTheRequestsMadeWhileTheSettingWasOn() = runBlocking {
         val backend = providerBackend()
         val model = TestModel(backend)
-        model.viewModel.onWriteContentChanged(false)
-        model.runPending()
-
         val transport = RecordingTransport(response("alpha"))
         val engine = RemoteProviderEngine(
             BackendSettingsSource(backend),
             transport,
             RecordingLogger(),
         )
+
+        // The setting is off: the request carries the content of the user, the journal
+        // keeps no content at all.
+        model.viewModel.onWriteContentChanged(false)
+        model.runPending()
         engine.suggest(request(ngramContext("hello")))
 
-        // The request really went out and it carried the content of the user: the
-        // journal still holds no content at all.
-        assertEquals(1, transport.callCount)
-        val entry = ProviderRequestLog.entries().single()
-        assertEquals(ProviderRequestLog.REASON_OK, entry.reason)
-        assertEquals(1, entry.requestWords)
-        assertNull(entry.requestContent)
-        assertNull(entry.responseContent)
+        // The user switches the option on: the next request is journalled with its content.
+        model.viewModel.onWriteContentChanged(true)
+        model.runPending()
+        engine.suggest(request(ngramContext("world")))
+
+        // The same journal holds both requests: the content is there only for the one
+        // that was made while the setting of the user was on.
+        val entries = ProviderRequestLog.entries()
+        assertEquals(2, entries.size)
+        assertEquals(1, entries[0].requestWords)
+        assertNull(entries[0].requestContent)
+        assertNull(entries[0].responseContent)
+        assertEquals("world", entries[1].requestContent)
+        assertEquals("alpha", entries[1].responseContent)
     }
 
     // ------------------------------------------- the write survives the closed screen

@@ -20,7 +20,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.futo.inputmethod.latin.engine.ProviderSettings
-import org.futo.inputmethod.latin.engine.provider.ProviderRequestLog
 
 /**
  * The scope that carries the writes of the option is the one of the PROCESS.
@@ -103,10 +102,10 @@ class ProviderLogViewModel(
         _state.update { it.copy(writeContent = value) }
         writeScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
+                // The value goes into the frozen setting and nowhere else: the engine reads
+                // it with the snapshot of the request and hands it over to the journal.
+                // The screen keeps no copy of its own either.
                 backend.set(ProviderSettings.LogWriteContent, value)
-                // The copy of the setting in the process follows the stored value: it is a
-                // mirror, it decides nothing.
-                ProviderRequestLog.writeContent = value
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

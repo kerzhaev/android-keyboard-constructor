@@ -38,7 +38,6 @@ class ProviderRequestLogTest {
     @Before
     fun setUp() {
         ProviderRequestLog.erase()
-        ProviderRequestLog.writeContent = false
         ProviderRequestLog.capacity = ProviderRequestLog.DEFAULT_CAPACITY
     }
 
@@ -46,7 +45,6 @@ class ProviderRequestLogTest {
     fun tearDown() {
         // The journal and the master switch are process wide: they are reset after every test.
         ProviderRequestLog.erase()
-        ProviderRequestLog.writeContent = false
         ProviderRequestLog.capacity = ProviderRequestLog.DEFAULT_CAPACITY
         NetworkSwitch.setOfflineOnly(false)
     }
@@ -411,29 +409,32 @@ class ProviderRequestLogTest {
     }
 
     @Test
-    fun theValueOfTheConfigurationReachesTheJournal() = runBlocking {
-        // The value of the settings decides, not the memory of the process.
-        ProviderRequestLog.writeContent = true
+    fun theValueOfTheSettingDecidesWhatTheJournalKeeps() = runBlocking {
         val transport = RecordingTransport(response = response("alpha"))
-        val engine = RemoteProviderEngine(
+
+        // The setting of the user is off: the request carries the content of the user,
+        // the journal keeps no content at all.
+        val quiet = RemoteProviderEngine(
             FakeSettings(logWriteContent = false), transport, RecordingLogger()
         )
+        quiet.suggest(request(ngramContext("hello")))
 
-        engine.suggest(request(ngramContext("hello")))
+        val dropped = ProviderRequestLog.entries().single()
+        assertEquals(1, dropped.requestWords)
+        assertNull(dropped.requestContent)
+        assertNull(dropped.responseContent)
 
-        // The option of the settings is off: no content is written.
-        assertNull(ProviderRequestLog.entries().single().requestContent)
-
+        // The setting of the user is on: the very same request is journalled with its
+        // content. The value of the settings is the only one that decides.
         ProviderRequestLog.erase()
-        ProviderRequestLog.writeContent = false
         val writing = RemoteProviderEngine(
             FakeSettings(logWriteContent = true), transport, RecordingLogger()
         )
-
         writing.suggest(request(ngramContext("hello")))
 
-        // The option of the settings is on: the content is written.
-        assertEquals("hello", ProviderRequestLog.entries().single().requestContent)
+        val kept = ProviderRequestLog.entries().single()
+        assertEquals("hello", kept.requestContent)
+        assertEquals("alpha", kept.responseContent)
     }
 
     @Test
