@@ -22,11 +22,11 @@ Live status of the constructor project. Updated at every wave boundary by the or
 ## Compile status
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
-APK (54 975 773 bytes after wave 5) and compiles the native code for arm64-v8a, armeabi-v7a, x86 and
-x86_64. The unit tests of the whole repository run green: **636 tests, 0 failures, 0 errors, 0 skipped** in 46
-suites. The last full run on the merged tree (`23e9e42`, after the merges of T48 and T50) took 2m 23s
-(`BUILD SUCCESSFUL`, 47 tasks executed); the APK was rebuilt on the same tree at the end of wave 5
-(`BUILD SUCCESSFUL in 2m 5s`).
+APK (54 810 654 bytes after the wave 15) and compiles the native code for arm64-v8a, armeabi-v7a,
+x86 and x86_64. The unit tests of the whole repository run green: **731 tests, 0 failures, 0 errors,
+0 skipped** in 56 suites. The last full run on the merged tree (`b8c21ce`, after the merges of T63
+and T65) took 2m 26s (`BUILD SUCCESSFUL`, 47 tasks executed); the APK was rebuilt on the same tree
+(`BUILD SUCCESSFUL in 29s`).
 
 The tracked sources are now **pristine**: the temporary stubs of `EmojiAction.kt` and
 `xlm/ModelPaths.kt` were replaced by local placeholder resources (`java/res/raw/emoji_i18n.bin` and
@@ -1628,3 +1628,79 @@ connection with the time of it:
 The configuration of the network security therefore opens the plain http for the loopback alone,
 and the rule of the endpoint of the engine still refuses every other host BEFORE the socket is
 opened.
+
+## Wave 14 (the findings of the review RV12)
+
+The independent review of the waves 12 and 13 (RV12) returned ACCEPT WITH NOTES: no blocker, one
+major finding and three minor findings. Every one of them is closed by a repair, never by a
+rewrite. The contract of the wave is frozen in `docs/parallel/contracts.md` (the section "The
+wave 14: the findings of the review RV12", the commit `88f0884`).
+
+| ID | Task | Branch | State |
+|---|---|---|---|
+| T62 | the guard of the pipeline of the fork requires the permission of the network | `agent/T62` | **merged** - `ba9d97e` |
+| T63 | an assertion that survives a mutation goes | `agent/T63` | **merged** - `6b4da60` |
+| T64 | the NOTICE names every module of the fork | `agent/T64` | **merged** - `e1ca9f5` |
+
+### The findings of the review and what closed them
+
+| Finding of RV12 | Closed by |
+|---|---|
+| MAJOR: the guard of the upstream pipeline kills the release job of the fork on EVERY build, because the upstream keyboard has no network feature and fails the build when the permission of the network appears | T62 - the check of the fork is inverted: the fork REQUIRES the permission, so the guard now demands it in the release manifests of the fork and still fails the build when it is missing. The proof is a build of the release manifests: green with the permission, red without it, green again after the rollback |
+| MINOR: the numbers of the wave 12 were derived, not measured | measured on the merged tree of the wave 12 (`6548fde`): **726 tests in 54 suites, 0 failures, 0 errors, 0 skipped** |
+| MINOR: the NOTICE does not name every module of the fork, and the paragraph of `docs/licensing.md` describes it as it was | T64 - the NOTICE names every module, the paragraph was rewritten, and the inventory was recounted: 135 files of the fork, 0 without the SPDX header |
+| MINOR: the assertion that the samples of the recorder are sliced only once survives a mutation, because the compiler inlines the overload of `FloatArray` and a counter of the tokens of the class cannot see the second slicing | T63 - the assertion counts the REAL call sites in the bytecode of the recognizer instead of the tokens of the class, and the promise of the wave 12 (the very same array of the samples) is proven by the identity of the array |
+
+### The proof of T63: the mutation is the product itself
+
+The recognizer slices the samples twice
+(`floatSamples.array().sliceArray(0 until floatSamples.position()).sliceArray(...)`) and the
+test falls with `the samples of the recorder must be sliced exactly once: no second slice of
+the floats expected:<1> but was:<2>`. The numbers of the suite on the tree of the task: 730
+tests in 55 suites, 0 failures before and after the change, 1 failure with the mutation. The
+counter of the call sites was checked against `javap -c -p` over the 23 class files of the
+recognizer: the numbers agree in every class.
+
+## Wave 15 (the group of the constructor on the home screen of the settings)
+
+The guide of the user lists what the user cannot do yet. One of those lines was not true: it
+said that the rewriting of a text has no screen and that nothing in the settings opens it. The
+live check on the device showed SIX screens in the group "Constructor", and the screen "Text
+transformation" opened and rendered (the kinds of the operation, the target language and the
+instruction of the user). The guide was repaired in the same wave (`b5b41a3`).
+
+The other line was true: the group "Constructor" was NOT a row of the home screen of the
+settings, so the user could only find the six screens through the search. The wave 15 closes
+that gap.
+
+The contract of the wave is frozen in `docs/parallel/contracts.md` (the section "The wave 15:
+the group of the constructor on the home screen of the settings", the commit `7d14b1e`).
+
+| ID | Task | Branch | State |
+|---|---|---|---|
+| T65 | the group of the constructor is a row of the home screen | `agent/T65` | **merged** - `b8c21ce` |
+
+The home screen gains ONE row: the group itself, with the title of the group
+(`constructor_menu_title`), an icon of the resources of the fork and the route that the group
+already owns (`ConstructorRoutes.MENU`). No new screen was introduced and no route was
+renamed: the screen of the group was already registered in the navigation of the settings.
+
+The proof is a test that reads the list of the home screen (`HomeScreenLite.settings`), finds
+the row of the group and compares the route that the row opens with the route of the group.
+Both mutations fall: the row removed from the home screen -> `expected:<1> but was:<0>`; the
+route of the row changed to another route -> `expected:<[constructor]> but was:<[languages]>`.
+
+### The upstream fragility that the test had to work around
+
+The upstream keyboard reads `Build.MANUFACTURER` in a property of the file `LatinIME.kt`, and
+the platform of the unit tests leaves that field NULL: on a plain JVM the list of the home
+screen cannot be initialized at all, and the test falls with `NullPointerException:
+MANUFACTURER must not be null` before it reaches its first assertion. The test gives the
+platform a manufacturer before it touches the home screen (through `sun.misc.Unsafe`, because
+the field is `static final`). The product is NOT changed: on a device the manufacturer is
+never null, and the fork keeps the tracked sources of the upstream untouched. The upstream
+line is the candidate for a future task: it should read `Build.MANUFACTURER.orEmpty()`.
+
+The real numbers of the tests of the merged tree (`b8c21ce`, after the merges of T63 and T65):
+**731 tests in 56 suites, 0 failures, 0 errors, 0 skipped** (`--rerun-tasks`, the counters of
+the XML reports).

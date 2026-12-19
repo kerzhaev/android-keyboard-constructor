@@ -33,9 +33,8 @@ so the six screens open from the settings (the group is in the search of the set
 routes are named in ONE place, `ConstructorRoutes`, and the menu and the graph of the navigator
 use the same constants. Every screen shows a title with the back arrow.
 
-The group "Constructor" is not a row of the home screen of the settings: the user finds the
-screens through the search of the settings (the search of "Text transformation" shows the
-screen under the group "Constructor"). The screen of the voice input model is not in the
+The group "Constructor" is a row of the home screen of the settings: the user opens it there
+and sees the six screens of the constructor. The screen of the voice input model is not in the
 group: it is an item of the menu "Voice Input".
 
 Everything below describes the behaviour of the screens as they are written.
@@ -432,29 +431,26 @@ forbids the plain http for every other host and allows it for the loopback alone
 These are the limits of this build. They are stated here so that nobody waits for a feature that
 is not there.
 
-1. **The screens of the constructor are only in the search of the settings.** They are registered
-   in the navigation (the group "Constructor", the task T23), but the group is not yet a row of
-   the home screen of the settings: the user reaches the six screens through the search.
-2. **The built-in catalog of the packages is empty.** There is no asset `model-catalog.json` in
+1. **The built-in catalog of the packages is empty.** There is no asset `model-catalog.json` in
    the repository, so the source "Built in catalog" shows the empty list ("The catalog has no
    package yet.") and only the source "Your own url" works.
-3. **The texts inside the new screens are hardcoded in English.** The titles of the six screens are
+2. **The texts inside the new screens are hardcoded in English.** The titles of the six screens are
    in `java/res/values/strings.xml` (`constructor_menu_title`, `constructor_provider_title`,
    `constructor_catalog_title`, `constructor_provider_log_title`, `constructor_quality_title`,
    `constructor_transform_title`, `tts_menu_title`), but
    the texts of the screens themselves ("Provider requests", "Write the content of the requests
    and of the answers") are literals in the Kotlin files, and they are not translated.
-4. **The statistics only count what the user does with a suggestion.** The counters are fed by the
+3. **The statistics only count what the user does with a suggestion.** The counters are fed by the
    real flow of the input: a suggestion the user took from the strip, a word the user typed that was
    not a suggestion, and a correction of the keyboard that the user undid. What is still not
    counted: the replacement of a correction by the user inside a word (the move of the cursor erases
    the only record of the correction), the autocorrection that the user left alone, the path of the
    swipe and the words of the applications.
-5. **The option "write the content" of the journal keeps the whole request.** The option is a
+4. **The option "write the content" of the journal keeps the whole request.** The option is a
    setting of the application, so it survives a restart, and the engine keeps the content of the
    request and of the answer as it is, cut to 4000 characters. There is no switch that would keep
    only the beginning of the text.
-6. **The local language model of the constructor is not plugged into the suggestions.** The
+5. **The local language model of the constructor is not plugged into the suggestions.** The
    candidates of the local language model reach the suggestion strip through the upstream path of
    the product; the engine `local_lm` is written but is not published by the product path in this
    build.
