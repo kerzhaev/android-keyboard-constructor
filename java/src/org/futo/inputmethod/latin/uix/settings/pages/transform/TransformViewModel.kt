@@ -10,7 +10,6 @@
 package org.futo.inputmethod.latin.uix.settings.pages.transform
 
 import android.content.Context
-import androidx.datastore.preferences.core.stringPreferencesKey
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -24,6 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.futo.inputmethod.latin.engine.ProviderSettings
 import org.futo.inputmethod.latin.engine.ProviderType
 import org.futo.inputmethod.latin.engine.provider.ProviderConfig
 import org.futo.inputmethod.latin.engine.provider.ProviderSettingsSource
@@ -37,8 +37,9 @@ import org.futo.inputmethod.latin.uix.setSetting
 /**
  * The keys of the settings of the transformation.
  *
- * They belong to this feature only: the frozen keys of the provider hold the
- * configuration of the server and not the operation of the user.
+ * The keys are NOT declared here: they live in the frozen object
+ * [ProviderSettings], the only place of the tree where a key of the
+ * constructor is declared. The names below are only the names of the screen.
  *
  * The language of the transformation is NOT a key: it is the locale of the
  * application, it is never stored.
@@ -46,13 +47,13 @@ import org.futo.inputmethod.latin.uix.setSetting
 object TransformSettings {
 
     /** The kind of the operation, as the id of [TransformKind]. */
-    val Kind = SettingsKey(stringPreferencesKey("transform_kind"), "fix")
+    val Kind = ProviderSettings.TransformKind
 
     /** The language of the answer of a translation. */
-    val TargetLanguage = SettingsKey(stringPreferencesKey("transform_target_language"), "")
+    val TargetLanguage = ProviderSettings.TransformTargetLanguage
 
     /** The instruction of a custom rewriting. */
-    val Instruction = SettingsKey(stringPreferencesKey("transform_instruction"), "")
+    val Instruction = ProviderSettings.TransformInstruction
 }
 
 /**
