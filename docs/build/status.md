@@ -1204,3 +1204,56 @@ or launched; the screens are verified by reading the code and by the registratio
 path is not verifiable on a JVM, no request was really sent (the refusals are proven with the call
 counters of the fake transports), the merges of the earlier waves were read only where they meet the
 waves 6 and 7, and no fix was applied by the reviewer.
+
+## Wave 8b is merged (the tree is green again)
+
+The four tasks of the wave are merged into `constructor/main`:
+
+| ID | Task | Merge | What it closed |
+|---|---|---|---|
+| T36 | the acceptance suite covers the recognition, the synthesis and the rewriting | `455d698` | the acceptance suite of the project: 21 new tests, the checklist reaches 40 tests |
+| T37 | the choice of the model of the voice input is applied | `e68f8f1` | MAJOR-1 of RV8 |
+| T38 | the speech of the external engine is played | `5ffca27` | MAJOR-2 of RV8 |
+| T39 | the key is never printed, the transport of the synthesis asks the policy, the publisher owns the state of the process | `47910e5` | three minors of RV8 (the key in clear, the transport without the guard, the rewriting that wrote the state of the process) |
+
+**The integration defect that the merge of the wave found, and that the build proved.** T38 added a
+mandatory parameter `player` to the constructor of `TtsViewModel`; the acceptance suite of T36 was
+written before that and constructed the view model without the player, so the merged tree did not
+compile at all. The defect was found by the BUILD of the merged tree, not by a review. Fix (the
+orchestrator, `b997f33`): the acceptance suite got a fake `SpeechPlayer` (the seam of T38) and a
+new test `item12_theAudioOfTheExternalEngineIsPlayed` — the bytes of the answer of the external
+engine reach the player, so MAJOR-2 is closed at the level of the acceptance too, not only at the
+level of the unit test.
+
+**The contract of the keys (m-7), fixed by the orchestrator.** The finding said that the 13 keys of
+the waves 6-7 live in three screen-local objects, while the frozen `ProviderSettings.kt` says that
+all the keys of the constructor live there. The orchestrator added the 13 keys to the frozen file
+(`419f9d0`) with the same names, types and defaults and added them to the table of
+`docs/parallel/contracts.md`; task **T42** now makes the three screen objects point at them, so
+that every key of the tree has exactly ONE declaration. The precedent is the commit `9130f24`
+(`policy_personal_weight`, `policy_enable_local_lm`).
+
+**The state of the tree after the merges (measured, not estimated):** `419f9d0` — **608 tests, 0
+failures, 0 errors, 0 skipped, 41 suites** (`--rerun-tasks`, the counters read from the XML reports
+of `build/test-results/testUnstableDebugUnitTest`). The acceptance suite holds 40 tests.
+
+## Wave 8v (the rest of the findings of RV8)
+
+Four tasks, four worktrees, four branches, no shared file.
+
+| ID | Task | Branch | What it closes | The files it owns |
+|---|---|---|---|---|
+| T40 | the tests of the registration prove something | agent/T40 | m-4, m-5 | `SettingsNavigator.kt` (only `AsrProviderScreenRoute`), `SettingsNavigatorTest.kt`, `ConstructorMenuTest.kt` |
+| T41 | the licence check covers every file of the constructor | agent/T41 | m-6 | `AcceptanceSuiteTest.kt` (only the part of the coverage) |
+| T42 | the keys of the screens come from the frozen `ProviderSettings` | agent/T42 | m-7 | `TtsViewModel.kt`, `AsrProviderViewModel.kt`, `TransformViewModel.kt` (only the objects of the keys) |
+| T43 | the publisher is the only writer of the state of the process | agent/T43 | the six writers of the state of the process | `EngineWiring.kt`, `RemoteProviderEngine.kt`, `OfflineGuard.kt`, `ProviderViewModel.kt`, `OfflineSwitchPublisher.kt` |
+
+**What is still open after this wave:** m-3 (a third HTTP stack in `tts/RemoteTtsEngine.kt`) and the
+independent re-review of the waves 6-8 (RV9). The verdict of RV8 stays REJECT until the re-review.
+
+**Why the two majors are closed.** MAJOR-1: the choice of the model of the voice input goes through
+the bridge that already existed (`ModelFileFile` + `AsrRegistry.modelLoader`), and the screen says
+plainly that the mode "on your server" is not connected yet — the request of the recognition to a
+server is a separate task that does not exist. MAJOR-2: the playback lives in the screen layer (the
+seam `SpeechPlayer`), the engine only hands the bytes over, and the acceptance suite proves that the
+bytes of the answer reach the player.
