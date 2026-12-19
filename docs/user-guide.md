@@ -15,7 +15,7 @@ this repository.
 
 ## The screens of the constructor
 
-The constructor project adds three screens and one catalog screen:
+The constructor project adds six screens:
 
 | Screen | Class |
 |---|---|
@@ -23,13 +23,20 @@ The constructor project adds three screens and one catalog screen:
 | The journal of the requests to the provider | `ProviderLogScreen` in `java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderLogScreen.kt` |
 | The statistics of the quality of the suggestions | `QualityScreen` in `java/src/org/futo/inputmethod/latin/uix/settings/pages/quality/QualityScreen.kt` |
 | The catalog of the model packages | `CatalogScreen` in `java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogList.kt` |
+| The transformation of a text | `TransformSettingsScreen` in `java/src/org/futo/inputmethod/latin/uix/settings/pages/transform/TransformSettings.kt` |
+| The synthesis of the speech | `TtsSettingsScreen` in `java/src/org/futo/inputmethod/latin/uix/settings/pages/tts/TtsSettings.kt` |
 
 **In this build they are reachable from the settings.** The group "Constructor"
 (`ConstructorMenu` in `java/src/org/futo/inputmethod/latin/uix/settings/pages/constructor/ConstructorMenu.kt`)
 is registered in the list `SettingsMenus` of `java/src/org/futo/inputmethod/latin/uix/settings/SettingsNavigator.kt`,
-so the four screens open from the settings (the group is in the search of the settings). The four
+so the six screens open from the settings (the group is in the search of the settings). The six
 routes are named in ONE place, `ConstructorRoutes`, and the menu and the graph of the navigator
 use the same constants. Every screen shows a title with the back arrow.
+
+The group "Constructor" is not a row of the home screen of the settings: the user finds the
+screens through the search of the settings (the search of "Text transformation" shows the
+screen under the group "Constructor"). The screen of the voice input model is not in the
+group: it is an item of the menu "Voice Input".
 
 Everything below describes the behaviour of the screens as they are written.
 
@@ -283,6 +290,43 @@ only: the screen never produces it on its own, and nothing else of the product c
 export is shown in a dialog, and the button "Copy to the clipboard" puts it into the clipboard of
 the device. Nothing is written to a file and nothing is sent anywhere.
 
+## The transformation of a text
+
+The screen "Text transformation" holds the kind of the operation that the keyboard asks the
+provider of the user to perform on a text:
+
+* "Fix the mistakes", "Rephrase", "Translate", "Shorten", "Expand";
+* "Custom instruction", with the instruction of the user.
+
+The screen shows the target language when the kind is "Translate", and the instruction of
+the user when the kind is "Custom instruction". The engine of the rewriting
+(`engine/transform/`) asks the provider that the user configured: only the text that the user
+handed over and the kind of the operation leave the device.
+
+The same operation is an action of the keyboard: the action "Text transformation"
+(`uix/actions/TransformAction.kt`, registered in `uix/actions/Registry.kt` under the key
+`transform`) takes the text that the user selected in the editor, shows the result with the
+alternatives of the engine and applies the variant that the user chose.
+
+## The synthesis of the speech
+
+The screen "Speech" holds the engine of the synthesis and the voice:
+
+* the engine of the system of the device: it needs neither the network nor a key;
+* the external engine: it speaks through a service of the user, with the address, the key and
+  the model of the service.
+
+The voice is a voice of the system of the device when the engine is the engine of the system,
+and the name that the service knows when the engine is the external one. The external engine
+asks the OpenAI-compatible endpoint `/v1/audio/speech` of the service, and the key of the
+user travels only in the header `Authorization`: never in the body, never in the url. The rule
+of the endpoint is the one of the provider of the words: `https` towards any host, `http`
+only towards a local server, and nothing leaves the device in the offline mode. The engine
+is off by default and it needs an address and a key.
+
+The button of the check asks the chosen engine to speak a short test text and plays the
+answer, so that the user hears that the engine works.
+
 ## The offline mode
 
 The switch "Offline only" of the provider screen is the master switch of the application: the
@@ -390,13 +434,14 @@ is not there.
 
 1. **The screens of the constructor are only in the search of the settings.** They are registered
    in the navigation (the group "Constructor", the task T23), but the group is not yet a row of
-   the home screen of the settings: the user reaches the four screens through the search.
+   the home screen of the settings: the user reaches the six screens through the search.
 2. **The built-in catalog of the packages is empty.** There is no asset `model-catalog.json` in
    the repository, so the source "Built in catalog" shows the empty list ("The catalog has no
    package yet.") and only the source "Your own url" works.
-3. **The texts inside the new screens are hardcoded in English.** The titles of the four screens are
+3. **The texts inside the new screens are hardcoded in English.** The titles of the six screens are
    in `java/res/values/strings.xml` (`constructor_menu_title`, `constructor_provider_title`,
-   `constructor_catalog_title`, `constructor_provider_log_title`, `constructor_quality_title`), but
+   `constructor_catalog_title`, `constructor_provider_log_title`, `constructor_quality_title`,
+   `constructor_transform_title`, `tts_menu_title`), but
    the texts of the screens themselves ("Provider requests", "Write the content of the requests
    and of the answers") are literals in the Kotlin files, and they are not translated.
 4. **The statistics only count what the user does with a suggestion.** The counters are fed by the
@@ -413,6 +458,3 @@ is not there.
    candidates of the local language model reach the suggestion strip through the upstream path of
    the product; the engine `local_lm` is written but is not published by the product path in this
    build.
-7. **The rewriting of a text has no screen yet.** The engine of the rewriting exists
-   (`engine/transform/`, it rewrites a text the user hands over with the provider of the user),
-   but nothing in the settings opens it: the user cannot rewrite a text with the keyboard yet.
