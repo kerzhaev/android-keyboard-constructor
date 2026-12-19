@@ -1484,11 +1484,12 @@ the user can hand the speech to a server of their own:
 
 - The live check on the emulator reached the application and stopped at the assets of the
   submodules: the APK installs, the keyboard is registered as an input method and the settings
-  activity starts, but the service of the keyboard dies with `FileNotFoundException:
-  layouts/mapping.yaml` — the submodule `java/assets/layouts` is not initialized in this checkout
-  (the upstream host answers at ~600 B/s). The stack trace proves the cause; it is not the code of
-  the fork. With a local stub of the two files of the layouts the service starts and the screens of
-  the constructor open.
+  activity starts, but the service of the keyboard dies with `FileNotFoundException:`
+  `layouts/mapping.yaml` when the worktree of an agent has no checkout of the submodule
+  `java/assets/layouts` (the upstream host answers at ~600 B/s). The stack trace proves the
+  cause; it is not the code of the fork. The main checkout holds the submodule exactly at the
+  pinned commit `fb4dad270790d980c32417b60359104bd0c32a1c`, therefore the APK that is built
+  there is complete and the screens of the constructor open.
 - The emulator of this machine dies with a QEMU access violation (0xC0000005) after a few minutes,
   with every configuration that was tried (headless and windowed, with and without a fresh data
   partition, 2 cores, 3 GB). The guest also shows a crash loop of the bluetooth service.
@@ -1498,3 +1499,46 @@ the user can hand the speech to a server of their own:
 - The native path (JNI) is not checkable on a plain JVM, the upstream Java tests of
   `HttpUrlConnectionBuilder` live in another source set and do not run in `:testUnstableDebugUnitTest`
   (T55 closed the important part of it with a test of their own).
+
+## Wave 12 (the review debt of wave 11 and the permission of the network)
+
+The independent review of the wave 11 (RV11) returned ACCEPT WITH NOTES: no blocker, one major
+finding and five minor findings. The wave 12 closes every one of them by a repair, never by a
+rebuild. In parallel, the live check on the emulator found a defect that no review of the code
+could see: the application of the fork never declared the permission of the network.
+
+| ID | Task | Branch | State |
+|---|---|---|---|
+| T57 | the delivery of the voice input becomes a testable seam | `agent/T57` | **merged** - `0ca9653` |
+| T58 | a refused request is not a failed request, the deadline of the server is 20000 | `agent/T58` | **merged** - `123dba5` |
+| T59 | the check of the server is asked again, the deadline is written, the tip is a pure function | `agent/T59` | **merged** - `7ee9b42` |
+| T60 | the application declares the permission of the network | `agent/T60` | **merged** - `6548fde` |
+
+### The findings of the review and what closed them
+
+| Finding of RV11 | Closed by |
+|---|---|
+| MAJOR: the promise "the voice input NEVER stays silent" had no test at all | T57 - the decision of the delivery became a pure function without Android, every path of the promise is pinned by a test on a plain JVM |
+| MINOR: a refusal of the transport was reported as a failure of the server | T58 - a request that was NOT sent is now `Refused`, never `Failed` |
+| MINOR: the deadline of the server was 1500 instead of the frozen 20000 | T58 - the default of the configuration is the frozen key `asr_server_timeout_ms` |
+| MINOR: the check of the server was not asked again after a change of the configuration | T59 - the change asks the check again, the checks are merged, the answer of a configuration that was not checked never reaches the state |
+| MINOR: the deadline was read but never written | T59 - the store writes it when it changed |
+| MINOR: two tests read the source of a file | T57 and T59 - the tests read the compiled class and the pure function instead |
+
+### The defect that the live check found
+
+The APK of the fork did not declare `android.permission.INTERNET`:
+
+    aapt2 dump permissions build/outputs/apk/unstable/debug/android-keyboard-unstable-debug.apk
+    -> uses-permission: name='android.permission.POST_NOTIFICATIONS'
+    -> ... (no android.permission.INTERNET)
+
+The upstream keyboard deliberately ships without that permission (its CI fails the build when
+it appears), because upstream has no network feature. The fork has three: the provider of the
+suggestions, the recognition of the speech on the server of the user and the download of the
+packages of the models. Every socket of the application failed with "Permission denied", so
+every one of those features was dead in the build, and the screen of the ASR said "the server of
+the user did not answer" even when the server answered 200 with the list of its models.
+
+T60 declares the permission in the manifest of the application and pins the declaration with a
+test; the proof that the permission reached the product is the dump of the built APK.

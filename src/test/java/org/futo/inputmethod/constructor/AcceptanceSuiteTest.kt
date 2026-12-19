@@ -2979,6 +2979,7 @@ class AcceptanceSuiteTest {
             // keyboard and carry no header of the project.
             "voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/RemoteTranscriber.kt",
             "voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/TranscriptionPolicy.kt",
+            "voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/VoiceDeliveryPolicy.kt",
         )
 
         /**

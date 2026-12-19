@@ -52,6 +52,7 @@ The files it changed are:
 `.gitignore`,
 `build.gradle`,
 `common/src/org/futo/inputmethod/latin/common/NativeSuggestOptions.java`,
+`java/AndroidManifest.xml`,
 `java/res/values/strings.xml`,
 `java/src/org/futo/inputmethod/latin/BinaryDictionary.java`,
 `java/src/org/futo/inputmethod/latin/DictionaryFacilitatorImpl.java`,
