@@ -23,9 +23,10 @@ Live status of the constructor project. Updated at every wave boundary by the or
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
 APK (54 975 773 bytes after wave 5) and compiles the native code for arm64-v8a, armeabi-v7a, x86 and
-x86_64. The unit tests of the whole repository run green: **560 tests, 0 failures, 0 errors, 0 skipped** in 38
-suites. The last full run on the merged tree (`e4b3d41`, after the merge of T34) took 1m 33s; the APK
-was rebuilt on the same tree at the end of wave 5 (`BUILD SUCCESSFUL in 2m 5s`).
+x86_64. The unit tests of the whole repository run green: **636 tests, 0 failures, 0 errors, 0 skipped** in 46
+suites. The last full run on the merged tree (`23e9e42`, after the merges of T48 and T50) took 2m 23s
+(`BUILD SUCCESSFUL`, 47 tasks executed); the APK was rebuilt on the same tree at the end of wave 5
+(`BUILD SUCCESSFUL in 2m 5s`).
 
 The tracked sources are now **pristine**: the temporary stubs of `EmojiAction.kt` and
 `xlm/ModelPaths.kt` were replaced by local placeholder resources (`java/res/raw/emoji_i18n.bin` and
@@ -1392,3 +1393,45 @@ then finished the verification of the branch himself (the build, the mutation ch
 
 **The inventory of the licences was recounted** after the wave: every file that the fork added carries
 the SPDX header, and the numbers of `docs/licensing.md` match the tree.
+
+## Wave 10 (the three minors of RV10)
+
+| ID | Task | Merge | What it closed |
+|---|---|---|---|
+| T48 | the screen of the ASR draws the tip through one condition | `23e9e42` | the minor 1 of RV10 |
+| T49 | the inventory of the licences names the real folder of the tests | `d5f95a0` | the minor 2 of RV10 |
+| T50 | the acceptance suite asserts the SPDX header of the harness of the agents | `d099380` | the minor 3 of RV10 |
+
+**The state of the tree after the merges (measured, not estimated):** `23e9e42` — **636 tests, 0
+failures, 0 errors, 0 skipped, 46 suites** (`--rerun-tasks`, the counters read from the XML reports of
+`build/test-results/testUnstableDebugUnitTest`, `BUILD SUCCESSFUL in 2m 23s`, 47 tasks executed).
+
+**What the three fixes became:**
+
+- **T48 (the screen of the ASR had its own copy of the condition).** The condition that tells whether
+  the server of the user is connected lives in the view model
+  (`AsrProviderViewModel.serverNotConnectedTipRes`). The screen drew the tip under a SECOND copy of
+  it (`state.mode == AsrMode.SERVER && !state.serverRecognitionConnected`), so the condition of the
+  test and the condition of the screen were two pieces of code that could drift apart unnoticed. The
+  screen now draws what the state says: `val serverNotConnectedTipRes = state.serverNotConnectedTipRes`
+  and `Tip(stringResource(serverNotConnectedTipRes))`. The behaviour is unchanged (the tip appears in
+  exactly the same cases) and `SERVER_RECOGNITION_IS_CONNECTED` stays `false`: the server path stays
+  reserved. The agent ran three mutations and each one broke exactly the tests that guard it: the
+  private copy put back (the guard of the source fails), the raw condition put back (the same guard
+  fails) and the product condition broken (`if (true)`) (the two behavioural tests fail).
+- **T49 (the wording of the inventory).** `docs/licensing.md` said "the unit tests, 47 files under
+  `src/test/java/org/futo/inputmethod/latin/`", but two of the 47 files live outside that folder
+  (`constructor/AcceptanceSuiteTest.kt` and `licenses/NoticeComponentsTest.kt`). The folder in the
+  wording is now the real one; the diff is one line.
+- **T50 (the harness of the agents was only printed).** The acceptance suite reported the files of
+  `tools/agent/**` without the SPDX header and did not fail on them. Now a file of the harness
+  without the header makes the test fail and the message names it. The exception of the working notes
+  (`WORKING_NOTES`) is untouched. The mutation check: the header was removed from
+  `tools/agent/wt.ps1`, the suite failed and named the file, the file was restored and the suite is
+  green again.
+
+**The honest limits of this wave:** the screen of the ASR is not rendered on a device and the project
+has no infrastructure for it, so the link between the screen and the state is covered by the
+behavioural test of the extension and by a guard on the source of the screen; the guard is a
+complement, not a proof. No APK was built in this wave: the run covers the compilation of Kotlin and
+Java and the unit tests.
