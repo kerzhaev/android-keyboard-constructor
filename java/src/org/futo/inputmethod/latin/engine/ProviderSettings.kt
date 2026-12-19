@@ -52,6 +52,13 @@ object ProviderSettings {
      */
     val LogWriteContent = SettingsKey(booleanPreferencesKey("ai_provider_log_write_content"), false)
 
+    /**
+     * Whether the journal of the provider keeps only the BEGINNING of the content of the
+     * requests and of the answers. It is off by default: the journal keeps the whole
+     * content, cut to its limit of 4000 characters.
+     */
+    val LogContentPrefixOnly = SettingsKey(booleanPreferencesKey("ai_provider_log_content_prefix_only"), false)
+
     /** Autocorrect confidence threshold; the current upstream default is 4.0. */
     val AutocorrectThreshold = SettingsKey(floatPreferencesKey("policy_autocorrect_threshold"), 4.0f)
 
