@@ -73,6 +73,13 @@ sealed class AsrServerOutcome {
 /**
  * Talks to the server of the user.
  *
+ * RESERVED: the client is prepared, but NO production code reaches it. The product
+ * always recognizes the speech on the device: the choice of the model of the voice
+ * input goes through `AsrModelProvider.modelFor`, which never asks the server of the
+ * user. The client waits for the task [RESERVED_SERVER_PATH_TASK]: the request of
+ * the recognition itself does not exist yet, the client only checks that the server
+ * is alive. It must NOT be deleted, that task will need it.
+ *
  * The class only checks that the server is usable: the recognition itself is not done
  * here. The transport is a constructor parameter, therefore a unit test can substitute a
  * fake and no test performs a real network call.
@@ -86,6 +93,7 @@ sealed class AsrServerOutcome {
  *  - a failure never escapes: the caller always gets an outcome and the voice input
  *    falls back to the local path.
  */
+@ReservedAsrServerPath
 class AsrServerClient(
     private val transport: ProviderHttpTransport = ProviderHttpClient.defaultTransport,
     private val networkPolicy: NetworkPolicy = NetworkSwitch.policy(),
@@ -99,7 +107,11 @@ class AsrServerClient(
      * that the server is alive, that it accepts the key of the user and that it knows
      * the model of the user. A server that does not answer, that answers with an error or
      * that does not know the model is a failure: the caller falls back to the local path.
+     *
+     * RESERVED: no production code calls this method, the product never asks the server
+     * of the user. It waits for the task [RESERVED_SERVER_PATH_TASK].
      */
+    @ReservedAsrServerPath
     suspend fun probe(config: AsrServerConfig): AsrServerOutcome {
         // The rule of the endpoint has ONE implementation: the client asks it and does
         // not decide on its own. A refused endpoint never reaches the transport.
@@ -244,9 +256,14 @@ class AsrServerClient(
 /**
  * The backend that recognizes the speech on the server of the user.
  *
+ * RESERVED: the backend is prepared, but NO production code reaches it. The product
+ * recognizes the speech on the device. It waits for the task
+ * [RESERVED_SERVER_PATH_TASK].
+ *
  * The server never breaks the voice input: when it cannot be used, the resolution falls
  * back to the local path and says why.
  */
+@ReservedAsrServerPath
 class ServerAsrProvider(
     private val client: AsrServerClient,
 ) : AsrProvider {

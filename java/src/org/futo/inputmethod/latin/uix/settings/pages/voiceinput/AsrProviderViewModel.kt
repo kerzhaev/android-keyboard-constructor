@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.futo.inputmethod.latin.R
 import org.futo.inputmethod.latin.engine.ProviderSettings
 import org.futo.inputmethod.latin.engine.asr.AsrMode
 import org.futo.inputmethod.latin.engine.asr.AsrModelPackage
@@ -382,8 +383,21 @@ class AsrProviderViewModel(
          * The mode "on your server" and its configuration are kept, but the speech is
          * always recognized on the device: the screen tells the user that instead of
          * offering a mode that silently does nothing.
+         *
+         * RESERVED: the path of the server is prepared in the layer of the ASR
+         * (`AsrRegistry`), but no production code reaches it. The flag becomes true
+         * when the task "the recognition on the server of the user" wires the mode
+         * "server" for real.
          */
         const val SERVER_RECOGNITION_IS_CONNECTED: Boolean = false
+
+        /**
+         * The tip that the screen shows when the mode of the server of the user is
+         * chosen and the recognition on the server is not connected.
+         *
+         * The tip is the one of the screen: `asr_server_not_connected`.
+         */
+        val SERVER_NOT_CONNECTED_TIP: Int = R.string.asr_server_not_connected
 
         /** The value of the setting of the mode that means the model on the device. */
         const val MODE_LOCAL: String = "local"
@@ -400,3 +414,19 @@ class AsrProviderViewModel(
             if (mode == AsrMode.SERVER) MODE_SERVER else MODE_LOCAL
     }
 }
+
+/**
+ * The tip that the state of the screen shows about the server of the user.
+ *
+ * The tip is in the state of the screen when the mode is the server of the user and
+ * the recognition on the server is not connected: the screen shows it, so that the
+ * user is not offered a mode that silently does nothing.
+ *
+ * The tip is null in the local mode: the server of the user is not even mentioned.
+ */
+val AsrUiState.serverNotConnectedTipRes: Int?
+    get() = if (mode == AsrMode.SERVER && !serverRecognitionConnected) {
+        AsrProviderViewModel.SERVER_NOT_CONNECTED_TIP
+    } else {
+        null
+    }

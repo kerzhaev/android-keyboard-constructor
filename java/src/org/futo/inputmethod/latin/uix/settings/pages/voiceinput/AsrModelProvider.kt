@@ -29,6 +29,14 @@ import java.io.File
  *
  * The recognition on a server of the user is not connected yet: the selection is
  * always local and the server of the user is never asked.
+ *
+ * RESERVED: the path of the server is prepared in the layer of the ASR
+ * (`AsrRegistry`), but NO production code reaches it: this bridge resolves the local
+ * path and nothing else. The path waits for the task "the recognition on the server
+ * of the user" (see `ReservedAsrServerPath`).
+ *
+ * The promise of this bridge is pinned by a test of the product path:
+ * `AsrServerModeProductPathTest`.
  */
 object AsrModelProvider {
 
@@ -38,6 +46,10 @@ object AsrModelProvider {
      * The package that the user chose is the model of the voice input. When nothing
      * was chosen, or when the chosen package is not installed any more, the model of
      * the device is used, exactly as before the choice of the model existed.
+     *
+     * The mode of the snapshot is ignored on purpose: the recognition on the server of
+     * the user is not connected yet, therefore the speech is always recognized on the
+     * device and the server of the user is never asked.
      */
     fun modelFor(
         snapshot: AsrSettingsSnapshot,
@@ -45,6 +57,8 @@ object AsrModelProvider {
         deviceModel: ModelLoader?,
     ): ModelLoader? {
         val selection = AsrSelection(
+            // The mode of the snapshot is ignored on purpose: the path of the server is
+            // reserved, the speech is always recognized on the device.
             mode = AsrMode.LOCAL,
             localPackageKey = snapshot.localPackageKey.takeIf { it.isNotBlank() },
         )
