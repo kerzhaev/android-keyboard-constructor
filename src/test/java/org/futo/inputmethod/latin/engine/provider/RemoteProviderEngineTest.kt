@@ -511,14 +511,15 @@ class RemoteProviderEngineTest {
     }
 
     @Test
-    fun theEnginePublishesTheStateOfTheMasterSwitch() = runBlocking {
+    fun theEngineDoesNotWriteTheStateOfTheMasterSwitch() = runBlocking {
         NetworkSwitch.setOfflineOnly(false)
         val engine = RemoteProviderEngine(FakeSettings(offlineOnly = true), RecordingTransport())
 
         engine.suggest(request(ngramContext("hello")))
 
-        // The other network paths of the application refuse their requests on this state.
-        assertFalse(NetworkSwitch.isNetworkAllowed())
+        // The engine asks the policy of its own snapshot: the state of the whole process
+        // is not written by the engine, the publisher owns it.
+        assertTrue(NetworkSwitch.isNetworkAllowed())
     }
 
     private fun JsonObject.string(key: String): String {

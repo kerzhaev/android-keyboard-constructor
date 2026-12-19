@@ -59,4 +59,28 @@ object OfflineSwitchPublisher {
     fun publish() {
         publish { DataStoreHelper.getSetting(ProviderSettings.OfflineOnly) }
     }
+
+    /**
+     * Publishes the given value of the master switch.
+     *
+     * The value comes from the part of the application that knows it: the screen of the
+     * provider publishes it when the user turns the switch. The publication goes through
+     * the publisher, so that the state of the process is written in ONE place only.
+     */
+    @JvmStatic
+    fun publishValue(offlineOnly: Boolean) {
+        publish { offlineOnly }
+    }
+
+    /**
+     * Publishes the default state of the master switch: the network is allowed.
+     *
+     * Only the path that forgets a configuration uses it: the reset of the wiring of the
+     * engines. A configuration that is forgotten must not keep the network of the process
+     * switched off.
+     */
+    @JvmStatic
+    fun reset() {
+        publish { false }
+    }
 }

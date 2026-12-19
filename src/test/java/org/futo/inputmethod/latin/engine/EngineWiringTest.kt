@@ -28,7 +28,6 @@ import org.futo.inputmethod.latin.settings.SettingsValuesForSuggestion
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -416,12 +415,12 @@ class EngineWiringTest {
     // ------------------------------------------------------- the master switch of the process
 
     @Test
-    fun theMasterSwitchIsPublishedWhenTheWiringIsConfigured() {
+    fun theWiringDoesNotPublishTheStateOfTheMasterSwitch() {
         EngineWiring.configure(FakeSettings(offlineOnly = true), OfflineOnlyNetworkPolicy { true })
 
-        // The state of the switch is published for the whole process without any provider
-        // request: the code that opens a connection has no Context.
-        assertFalse(NetworkSwitch.isNetworkAllowed())
+        // The publisher owns the state of the switch for the whole process: the wiring asks
+        // the policy it was given and writes nothing.
+        assertTrue(NetworkSwitch.isNetworkAllowed())
     }
 
     @Test
@@ -432,7 +431,7 @@ class EngineWiringTest {
     }
 
     @Test
-    fun theMasterSwitchIsRefreshedWhenTheRequestIsServed() {
+    fun theRequestDoesNotRefreshTheStateOfTheMasterSwitch() {
         val settings = FakeSettings(offlineOnly = false)
         EngineWiring.configure(settings, OfflineOnlyNetworkPolicy { settings.offlineOnly })
         assertTrue(NetworkSwitch.isNetworkAllowed())
@@ -440,10 +439,11 @@ class EngineWiringTest {
         // The user switches the offline mode on.
         settings.offlineOnly = true
 
-        // The next request refreshes the state of the switch for the whole process.
+        // The next request asks the policy and writes nothing: the state of the switch for
+        // the whole process belongs to the publisher.
         EngineWiring.remoteCandidates(EngineWiring.requestOf(context()))
 
-        assertFalse(NetworkSwitch.isNetworkAllowed())
+        assertTrue(NetworkSwitch.isNetworkAllowed())
     }
 
     // ------------------------------------------------------------------ the geometry of the gesture

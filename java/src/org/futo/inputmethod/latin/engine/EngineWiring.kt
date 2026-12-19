@@ -32,7 +32,6 @@ import org.futo.inputmethod.latin.engine.provider.ProviderSettingsSource
 import org.futo.inputmethod.latin.engine.provider.RemoteProviderEngine
 import org.futo.inputmethod.latin.engine.quality.SuggestionQualityStore
 import org.futo.inputmethod.latin.network.NetworkPolicy
-import org.futo.inputmethod.latin.network.NetworkSwitch
 import org.futo.inputmethod.latin.network.OfflineGuard
 import org.futo.inputmethod.latin.network.OfflineOnlyNetworkPolicy
 import org.futo.inputmethod.latin.settings.SettingsValuesForSuggestion
@@ -86,11 +85,12 @@ import kotlin.math.roundToInt
  *
  * The code that opens a connection usually has no Context: the transports are built without
  * one and the upstream network stack is plain Java. Such a code cannot read the settings
- * itself, so the state of the master switch is published for the whole process by the parts
- * of the application that read it. The wiring is one of them: it publishes the state of the
- * switch when it is configured and it refreshes it with every request, so that the promise of
- * the contract ("no network I/O at all" in the offline mode) holds before the first provider
- * request.
+ * itself, so the state of the master switch is published for the whole process by
+ * [OfflineSwitchPublisher], the only writer of that state.
+ *
+ * The wiring does NOT write that state: it asks the policy it was given, exactly like the
+ * engines do. A request of the suggestions never changes the state of the process. The only
+ * publication of the wiring is the one of its reset, and it goes through the publisher.
  *
  * ## The merge
  *
@@ -259,24 +259,8 @@ object EngineWiring {
         if (remoteEngine != null) {
             registerEngine(remoteEngine)
         }
-        // The state of the master switch is published for the whole process as soon as the
-        // wiring is configured, without waiting for a provider request: the code that opens a
-        // connection has no Context and cannot read the settings itself.
-        publishOfflineOnly(settingsSource)
-    }
-
-    /**
-     * Publishes the state of the master switch for the whole process.
-     *
-     * The publication is best effort: a settings source that cannot be read leaves the switch
-     * at its default and never breaks the keyboard.
-     */
-    private fun publishOfflineOnly(source: ProviderSettingsSource) {
-        try {
-            NetworkSwitch.setOfflineOnly(source.read().offlineOnly)
-        } catch (t: Throwable) {
-            // The wiring stays inert: no engine, no network, no change of the local path.
-        }
+        // The wiring writes nothing here: the state of the master switch belongs to
+        // [OfflineSwitchPublisher], and the wiring asks the policy it was given.
     }
 
     /**
@@ -319,8 +303,9 @@ object EngineWiring {
         EngineRegistry.unregister(LocalLmEngine.ID)
         EngineRegistry.unregister(RemoteProviderEngine.ID)
         // The master switch goes back to its default, so that a test that switched the
-        // network off does not block the network of the other suites.
-        NetworkSwitch.setOfflineOnly(false)
+        // network off does not block the network of the other suites. The publication goes
+        // through the publisher: the wiring never writes the state of the process itself.
+        OfflineSwitchPublisher.reset()
     }
 
     // ------------------------------------------------------------------ the request
@@ -618,10 +603,8 @@ object EngineWiring {
         } catch (t: Throwable) {
             return emptyList()
         }
-        // The state of the master switch is refreshed for the whole process with the value of
-        // the settings that was read for this request. The refresh happens with every request,
-        // so that the switch follows the setting even when no provider is configured.
-        NetworkSwitch.setOfflineOnly(config.offlineOnly)
+        // The request asks the policy it was given and writes nothing: the state of the
+        // master switch belongs to [OfflineSwitchPublisher].
 
         val engine = remoteEngine ?: return emptyList()
         // The provider is checked before the engine is called: no connection is opened when the
