@@ -1907,7 +1907,7 @@ declared in `ProviderSettings.kt` (the commit `2ef1d5e`).
 | ID | Task | Branch | State |
 |---|---|---|---|
 | T72 | the built-in index is checked strictly, the version of the application is compared with the manifest | `agent/T72` | 17469dc |
-| T73 | a package has a purpose: a voice package cannot become a model of the suggestions | `agent/T73` | @@T73@@ |
+| T73 | a package has a purpose: a voice package cannot become a model of the suggestions | `agent/T73` | 4c9cfbb |
 | T74 | the threshold of the autocorrection is migrated once, in the store and in the import | `agent/T74` | fe67ab4 |
 
 The order of the wave: T73 goes after T72, because the purpose of a package and the comparison of the
@@ -1927,6 +1927,24 @@ parsed into a manifest; `ModelPackageManifest.purpose()` delegates to it.
 if `manifest.minAppVersion <= appVersionCode`. The version code of the application is
 `BuildConfig.VERSION_CODE` and it comes as an argument: the version is never read out of the manifest of
 the package. There is no second copy of the comparison in the tree.
+**The refusal stands at three levels, and the name decides nothing.** The interface does not offer
+the assignment of a language to a package whose purpose is not `KEYBOARD_LM`; the logic of the
+activation refuses it; the resolver never returns such a package, EVEN WHEN the stored setting
+names it (the language of such a setting still works with the built-in model). The speech side
+offers only the packages whose purpose is `ASR`. Two packages of different purposes may carry the
+same name: the comparison of the packages never relies on the name alone.
+
+The version of the application is compared at the boundary of the use as well: the activation and
+the resolver refuse a package whose `min_app_version` is above the version code of the application,
+and the refusal reaches the screen of the speech too. The comparison is the ONE function of the
+validator, there is no second copy of it.
+
+The honest limits of the task: the interface level is proved through the pure function that decides
+the languages of the activation (there is no Robolectric in the tree, the screen cannot be drawn by a
+unit test), and the stored setting of the language keeps the frozen format `<language>:<modelName>`,
+which does not carry the purpose: two packages of the same name cannot be told apart by that
+setting, the screen tells them apart.
+
 
 
 ### The built-in index is checked strictly
