@@ -1542,3 +1542,61 @@ the user did not answer" even when the server answered 200 with the list of its 
 
 T60 declares the permission in the manifest of the application and pins the declaration with a
 test; the proof that the permission reached the product is the dump of the built APK.
+
+## Wave 13 (the plain http of the local server of the user)
+
+The live check on the emulator found a second defect that no review of the code could see: the
+platform of Android forbids the plain http for every application that targets API 28 or
+higher, and the fork declared no configuration of the network security. The rule of the
+endpoint of the fork allows a plain http towards a local server, therefore the promise of the
+fork and the platform contradicted each other, and every network feature of the fork that
+points at a local server was dead in the build.
+
+The proof of the defect is a live run on the emulator, not a reading of the code:
+
+- the server of the user ran INSIDE the device on the port 8102 and answered `200` with the
+  list of its models to a request of the shell (`toybox nc 127.0.0.1 8102`);
+- the application of the fork, with the permission of the network already declared (T60), made
+  the very same request and the server counted ZERO connections: the request died BEFORE the
+  socket was opened;
+- the engine logged `asr: the server of the user is unreachable` a moment after the screen
+  opened, and the screen showed "the recognition on your own server is not connected yet";
+- the log of the system held no denial of SELinux and no rule of the network: the only policy
+  that separates the application from the shell is the configuration of the network security of
+  the application, and the fork declared none.
+
+The implicit exception of the platform for `localhost` only exists from API 37 (Android 17);
+the fork targets API 35, therefore the exception has to be declared.
+
+| ID | Task | Branch | State |
+|---|---|---|---|
+| T61 | the plain http is declared for the loopback alone | `agent/T61` | **merged** - `afde0f4` |
+
+The contract of the wave is frozen in `docs/parallel/contracts.md` (the section "The wave 13:
+the plain http of the local server of the user", the commit `d7541c2`).
+
+T61 adds the configuration of the network security of the application: the base configuration
+forbids the plain http, and exactly one domain configuration allows it for the hosts of the
+rule of the endpoint (`localhost`, `127.0.0.1` and the two forms of the IPv6 loopback). The
+rule of the endpoint of the engine does not change: the plain http towards a host that is not
+local is still refused before the socket is opened, and the master switch of the network still
+refuses every request.
+### The proof of the fix on the device
+
+The merged tree of the wave 13 was built, installed and measured on the emulator (API 35):
+
+- the APK of the merged tree (`build/outputs/apk/unstable/debug/android-keyboard-unstable-debug.apk`,
+  54 810 654 bytes) declares the permission of the network, carries
+  `res/xml/network_security_config.xml` and the attribute `android:networkSecurityConfig` in
+  its packaged manifest;
+- the application started: the platform parsed the configuration of the network security (a
+  configuration that the platform refuses kills the application in a debug build, and the
+  crash buffer of the device is empty);
+- the server of the user, inside the device on the port 8102, counted the connection of the
+  application; before the fix it counted zero;
+- the screen of the ASR showed the string that the waves 12 and 13 were about:
+  "The audio of the speech leaves the device: the speech is recognized on your own server.";
+- the log of the engine holds no `asr:` line of a failure.
+
+The real numbers of the tests of the merged tree (`afde0f4`): **730 tests in 55 suites, 0
+failures, 0 errors, 0 skipped** (`--rerun-tasks`, the counters of the XML reports).

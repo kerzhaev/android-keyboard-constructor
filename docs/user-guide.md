@@ -352,6 +352,37 @@ The screen tells the truth about the server:
 When the server cannot be used, the speech is recognized on the device, if a local model exists.
 When there is no local model at all, the voice input reports the failure: it never stays silent.
 
+## The permission of the network
+
+The application of the fork declares the permission of the network
+(`android.permission.INTERNET`) in its manifest, therefore it is allowed to open a connection.
+The upstream FUTO Keyboard does not declare it: upstream has no network feature at all, and its
+own CI even fails the build when the permission appears in the manifest.
+
+The fork does have network features, and every one of them needs it:
+
+- the network provider of the suggestions (the user gives the address and the key of the server);
+- the recognition of the speech on the server of the user (the user gives the address, the key
+  and the model);
+- the download of the packages of the models.
+
+The permission allows the connection and nothing else. The application never contacts a server
+that the user did not name, the key of the user travels only in the header `Authorization`,
+never in the body and never in the url, and the master switch of the network (see "The offline
+mode") refuses every request before a socket is opened.
+
+### The plain http of a local server
+
+A server of your own that runs on the device itself, or on the computer that is next to it,
+often answers over a plain http and not over https. The application allows the plain http ONLY
+towards a local server: `localhost`, `127.0.0.1` and the IPv6 loopback. Towards every other
+host the plain http is refused before the socket is opened, so the key of the user never
+travels in clear text to a host that you did not choose yourself.
+
+The platform of Android forbids the plain http for every application that targets Android 9 or
+higher, unless the application says otherwise in a configuration of the network security. The
+application of the fork says so, and it says so only for the local server: the configuration
+forbids the plain http for every other host and allows it for the loopback alone.
 ## What the user cannot do yet
 
 These are the limits of this build. They are stated here so that nobody waits for a feature that

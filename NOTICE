@@ -30,6 +30,7 @@ License split
                                                            the screen of the quality of the suggestions
     java/src/org/futo/inputmethod/latin/xlm/InstalledModelResolver.kt
                                                            the resolver of the installed model packages
+    java/res/xml/network_security_config.xml               the configuration of the network security
     src/test/**                                             the tests of the modules above
     tools/agent/**                                          worktree harness for parallel task agents
     docs/**                                                 architecture, licensing and user documentation

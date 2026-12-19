@@ -2966,6 +2966,7 @@ class AcceptanceSuiteTest {
          * upstream keyboard.
          */
         val CONSTRUCTOR_SOURCE_FILES = listOf(
+            "java/res/xml/network_security_config.xml",
             "java/src/org/futo/inputmethod/latin/network/HttpTransportRules.kt",
             "java/src/org/futo/inputmethod/latin/network/NetworkPolicy.kt",
             "java/src/org/futo/inputmethod/latin/network/OfflineGuard.kt",

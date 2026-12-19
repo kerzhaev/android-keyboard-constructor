@@ -96,7 +96,7 @@ The full text of the Apache-2.0 license is in `NOTICE`, after the notice of the 
 
 ### The files that carry the header
 
-The constructor project added 126 files to the tree and EVERY one of them carries the SPDX header:
+The constructor project added 135 files to the tree and EVERY one of them carries the SPDX header:
 
 * the engine layer, 32 files:
   `java/src/org/futo/inputmethod/latin/engine/EngineRegistry.kt`,
@@ -141,7 +141,7 @@ The constructor project added 126 files to the tree and EVERY one of them carrie
   `java/src/org/futo/inputmethod/latin/network/HttpTransportRules.kt`,
   `java/src/org/futo/inputmethod/latin/network/NetworkPolicy.kt`,
   `java/src/org/futo/inputmethod/latin/network/OfflineGuard.kt`,
-* the screens, 23 files:
+* the screens, 24 files:
   `java/src/org/futo/inputmethod/latin/uix/settings/pages/constructor/ConstructorMenu.kt`,
   `java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogList.kt`,
   `java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogUiState.kt`,
@@ -165,20 +165,27 @@ The constructor project added 126 files to the tree and EVERY one of them carrie
   `java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrProviderSettings.kt`,
   `java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrProviderUiState.kt`,
   `java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrProviderViewModel.kt`,
-* the resolver of the model options, 2 file:
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/ServerAsrTranscriber.kt`,
+* the resources of the constructor, 1 file:
+  `java/res/xml/network_security_config.xml`,
+* the resolver of the model options, 2 files:
   `java/src/org/futo/inputmethod/latin/uix/actions/TransformAction.kt`,
   `java/src/org/futo/inputmethod/latin/xlm/InstalledModelResolver.kt`,
-* the seam of the voice input, 2 files:
+* the seam of the voice input, 3 files:
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/RemoteTranscriber.kt`,
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/TranscriptionPolicy.kt`,
-* the unit tests, 50 files under `src/test/java/org/futo/inputmethod/`:
+  `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/VoiceDeliveryPolicy.kt`,
+* the unit tests, 56 files under `src/test/java/org/futo/inputmethod/`:
   `src/test/java/org/futo/inputmethod/constructor/AcceptanceSuiteTest.kt`,
+  `src/test/java/org/futo/inputmethod/constructor/InternetPermissionTest.kt`,
+  `src/test/java/org/futo/inputmethod/constructor/NetworkSecurityConfigTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/EngineWiringRequestValuesTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/EngineWiringTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/NetworkSwitchSingleWriterTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/OfflineSwitchPublisherTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/ProviderSettingsKeysTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/asr/AsrProviderTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/asr/AsrServerConfigDeadlineTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/asr/AsrTranscriberTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/fusion/FusionPolicyTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/impl/LocalDictionaryEngineTest.kt`,
@@ -217,7 +224,10 @@ The constructor project added 126 files to the tree and EVERY one of them carrie
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrModelProviderTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrProviderViewModelTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrServerModeProductPathTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrServerScreenStateTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/ServerAsrTranscriberTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/TranscriptionPolicyTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/VoiceDeliveryPolicyTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/xlm/InstalledModelResolverTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/xlm/LanguageModelPolicyTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/xlm/ModelOptionsResolverTest.kt`,
@@ -258,9 +268,9 @@ LatinIME code up to commit `d847619a2b48945465f840b8d81644fa455cc115` stays unde
 and the modules added by the fork are released under Apache-2.0 with the SPDX header. The list of
 the modules in `NOTICE` is `java/src/org/futo/inputmethod/latin/engine/**`, `tools/agent/**` and
 `docs/**`. The files that this fork added OUTSIDE of that list, and that carry the header anyway,
-are the 3 files of `java/src/org/futo/inputmethod/latin/network/`, the 23 screens under
+are the 3 files of `java/src/org/futo/inputmethod/latin/network/`, the 24 screens under
 `java/src/org/futo/inputmethod/latin/uix/settings/pages/`, the file
-`java/src/org/futo/inputmethod/latin/xlm/InstalledModelResolver.kt` and the 50 unit tests.
+`java/src/org/futo/inputmethod/latin/xlm/InstalledModelResolver.kt` and the 56 unit tests.
 
 The last line of `NOTICE` is a separate attribution: "Includes Dictionaries © Lexiteria LLC.
 Used by permission."
