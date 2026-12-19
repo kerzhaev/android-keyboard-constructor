@@ -380,3 +380,64 @@ the other sections of this file.
 - The tip of the screen is a PURE function of the state (`AsrUiState.tipRes()`): the screen
   draws what the state says and keeps no second copy of the condition. The proof is a real
   test on the compiled code: a test that reads a source file is NOT a proof.
+## The wave 13: the plain http of the local server of the user
+
+This section is frozen. The tasks of the wave 13 implement it; they do not redesign it.
+It amends the section "The recognition on the server of the user" above; it does not touch
+the other sections of this file.
+
+### The defect
+
+- The rule of the endpoint (`ProviderEndpoint`) allows a plain `http` ONLY towards a local
+  server: `localhost`, `127.0.0.1`, `::1` and `0:0:0:0:0:0:0:1`. The promise of the fork is
+  therefore that the server of the user MAY be a local server that answers over a plain
+  http.
+- The platform of Android forbids the plain http for every application that targets API 28
+  or higher, unless the application declares a configuration of the network security. The
+  fork declares none: every plain http request of the fork therefore fails BEFORE the
+  socket is opened, and every network feature of the fork that points at a local server is
+  dead in the build.
+- The implicit exception of the platform for `localhost` only exists from API 37
+  (Android 17). The fork targets API 35: the exception has to be declared.
+
+### The configuration
+
+- A new resource `java/res/xml/network_security_config.xml`:
+  - the base configuration FORBIDS the plain http: `cleartextTrafficPermitted="false"`.
+    It is written explicitly, so that the file says what the platform does by default.
+  - exactly ONE domain configuration ALLOWS the plain http, and it holds exactly the
+    hosts of the rule of the endpoint: `localhost`, `127.0.0.1`, `[::1]` and
+    `[0:0:0:0:0:0:0:1]`. The form of an IPv6 literal carries the brackets, because that is
+    the host of the url that the platform compares.
+- The base manifest `java/AndroidManifest.xml` declares it on the element `application`:
+  `android:networkSecurityConfig="@xml/network_security_config"`. The manifest of the
+  source set `main` is the one of EVERY flavor of the fork, therefore every flavor gets
+  the configuration.
+- The hosts of the two lists are the SAME list. The configuration does not widen the rule
+  of the endpoint and does not narrow it.
+
+### The proof
+
+- The proof of the DECLARATION: a test reads the manifest of the application and the
+  resource that is shipped and proves that the manifest points at that resource.
+- The proof of the AGREEMENT: a test proves that the hosts that the configuration allows
+  as a plain http and the hosts that the rule of the endpoint allows as a plain http are
+  the same set, in BOTH directions. The set of the hosts of the rule of the endpoint must
+  be readable by the test: `ProviderEndpoint` gets a public read-only accessor for it, and
+  its documentation says that it exists for this proof.
+- The proof of the behaviour of the platform is NOT a unit test: the class that decides
+  (`android.security.NetworkSecurityPolicy`) is not available on a plain JVM. It is a live
+  run on a device: the application opens a plain http socket towards a local server and
+  the screen shows that the server of the user answered.
+- The check of the mutation: without the file, without the domain configuration, without
+  the hosts or without the attribute of the manifest, the test of the agreement FAILS.
+
+### Out of scope
+
+- `ProviderEndpoint` keeps its rule: the plain http is refused for every host that is not
+  local. The configuration of the network security does not widen it.
+- The master switch of the network (`offline_only`) does not change: it refuses the request
+  BEFORE the socket is opened.
+- The transports of the tree are not touched.
+- The manifests of the flavors `stable` and `playstore` are not touched.
+- The CI of upstream is not touched.
