@@ -162,6 +162,34 @@ class AsrProviderViewModelTest {
         assertFalse(viewModel.state.value.warnings.contains(AsrWarning.OFFLINE_SERVER))
     }
 
+    // ----------------------------------------- the recognition on the server
+
+    @Test
+    fun theRecognitionOnTheServerIsAnnouncedAsNotConnected() = runBlocking {
+        val backend = RecordingBackend()
+        val viewModel = viewModelOf(backend)
+        viewModel.load()
+
+        viewModel.onModeSelected(AsrMode.SERVER)
+
+        // The recognition on a server of the user does not exist yet: the screen must
+        // tell the user that the mode is not applied, instead of offering a mode that
+        // silently does nothing.
+        assertFalse(viewModel.state.value.serverRecognitionConnected)
+        assertFalse(AsrProviderViewModel.SERVER_RECOGNITION_IS_CONNECTED)
+    }
+
+    @Test
+    fun theRecognitionOnTheServerIsNotConnectedWhenTheModelOnTheDeviceIsChosen() = runBlocking {
+        val backend = RecordingBackend()
+        val viewModel = viewModelOf(backend)
+        viewModel.load()
+
+        // The mode of the recognition does not change that: the server of the user is
+        // never reached, therefore the notice stays true.
+        assertFalse(viewModel.state.value.serverRecognitionConnected)
+    }
+
     // ---------------------------------------------------- the packages on the device
 
     @Test

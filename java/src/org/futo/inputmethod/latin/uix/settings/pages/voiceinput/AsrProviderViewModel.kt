@@ -327,6 +327,7 @@ class AsrProviderViewModel(
         serverModel = snapshot.serverModel,
         offlineOnly = snapshot.offlineOnly,
         apiKeyMasked = API_KEY_IS_MASKED,
+        serverRecognitionConnected = SERVER_RECOGNITION_IS_CONNECTED,
     )
 
     /** The snapshot of the settings for a state of the screen. */
@@ -373,6 +374,15 @@ class AsrProviderViewModel(
          * always masked and there is no button that would unmask it.
          */
         const val API_KEY_IS_MASKED: Boolean = true
+
+        /**
+         * The recognition on the server of the user is not connected yet.
+         *
+         * The mode "on your server" and its configuration are kept, but the speech is
+         * always recognized on the device: the screen tells the user that instead of
+         * offering a mode that silently does nothing.
+         */
+        const val SERVER_RECOGNITION_IS_CONNECTED: Boolean = false
 
         /** The value of the setting of the mode that means the model on the device. */
         const val MODE_LOCAL: String = "local"

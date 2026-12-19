@@ -396,6 +396,8 @@ mobile devices. [CHAR LIMIT=25] -->
     <string name="asr_local_none">No model package is installed: the built in model is used.</string>
     <!-- The screen of the choice of the ASR model of the voice input. The title of the group of the server. -->
     <string name="asr_server_title">The server</string>
+    <!-- The screen of the choice of the ASR model of the voice input. The notice that the recognition on a server of the user is not connected yet. -->
+    <string name="asr_server_not_connected">The recognition on your own server is not connected yet: the speech is recognized on the device.</string>
     <!-- The screen of the choice of the ASR model of the voice input. The label of the field of the endpoint of the server. -->
     <string name="asr_server_base_url">Endpoint (URL)</string>
     <!-- The screen of the choice of the ASR model of the voice input. The label of the field of the key of the server. -->
