@@ -314,6 +314,44 @@ The refusal happens in the transports, before the connection is opened: no name 
 socket and no DNS query happen at all. The refusal is also made earlier, in the engine and in the
 wiring, so that the reason of the refusal reaches the journal of the requests.
 
+## The recognition on your own server
+
+The voice input of the keyboard recognizes the speech on the device: with the Whisper model that
+is built into the keyboard, or with a model package that you installed. It can also recognize the
+speech on a server of your own: the audio of the speech leaves the device and the server answers
+with the text.
+
+The screen "Voice input model" holds the choice:
+
+* "Where the speech is recognized": "On the device" or "On your server".
+* "The server": the endpoint of the server, the API key and the model.
+
+The request is the one of a compatible transcription service:
+`POST {endpoint}/v1/audio/transcriptions`, with a `multipart/form-data` body that holds the
+audio (a WAV file, 16 kHz, mono), the model and, when the keyboard knows the language of the
+speech, the language. The answer is a JSON object with the field `text`.
+
+The rules:
+
+* the API key travels only in the header `Authorization: Bearer <key>`: it never travels in the
+  body, never in the url and never in a message;
+* the endpoint follows the same rule as the provider of the words: `https` towards any host,
+  `http` only towards a local server (`localhost`, `127.0.0.1`, `::1`);
+* the master switch of the network (the offline mode) refuses the request before anything leaves
+  the device;
+* the request has its own deadline (the default is 20 seconds: the upload of the audio needs more
+  time than the deadline of the provider of the words).
+
+The screen tells the truth about the server:
+
+* when the server answered, the screen says that the speech is recognized on your own server;
+* when the server did not answer, the screen says that the recognition on your own server is not
+  connected and that the speech is recognized on the device;
+* in the offline mode the screen warns that the server cannot be used.
+
+When the server cannot be used, the speech is recognized on the device, if a local model exists.
+When there is no local model at all, the voice input reports the failure: it never stays silent.
+
 ## What the user cannot do yet
 
 These are the limits of this build. They are stated here so that nobody waits for a feature that

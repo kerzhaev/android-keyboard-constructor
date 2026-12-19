@@ -1435,3 +1435,66 @@ has no infrastructure for it, so the link between the screen and the state is co
 behavioural test of the extension and by a guard on the source of the screen; the guard is a
 complement, not a proof. No APK was built in this wave: the run covers the compilation of Kotlin and
 Java and the unit tests.
+
+## Wave 11 (the recognition on the server of the user)
+
+| ID | Task | Branch | State |
+|---|---|---|---|
+| T55 | the offline refusal of the upstream stack gets a test | `agent/T55` | **merged** - `4b8cbb3` + `68e4a30`. The upstream Java stack is proved on a plain JVM: with the offline mode on, the counter of the opened connections stays at ZERO |
+| T51 | the request of the recognition | `agent/T51` | **merged** - `b9196ce` + `32a7551`, 23 unit tests, 4 mutations |
+| T52 | the seam of the voice input | `agent/T52` | **merged** - `c5db293` + `301cea6`, 9 unit tests, 3 mutations |
+| T53 | the product wiring | `agent/T53` | **merged** - `29ad490` + `d53e7c0`, 2 new files, 3 mutations |
+| T54 | the state of the screen and the strings | `agent/T54` | **merged** - `1761003` + `22a2b16`, 2 new files, 3 mutations |
+| T56 | the acceptance suite of the feature | `agent/T56` | **merged** - `ced6581` + `b9cc1b7`, 6 new items, 5 mutations |
+
+**The state of the tree after the merges (measured, not estimated):** `b9cc1b7` — **695 tests, 0
+failures, 0 errors, 0 skipped, 51 suites** (`--rerun-tasks`, the counters read from the XML reports
+of `build/test-results/testUnstableDebugUnitTest`, `BUILD SUCCESSFUL in 2m 48s`, 47 tasks
+executed). The APK of the same tree: **54 795 397 bytes**, `assembleUnstableDebug` green.
+
+**What the wave built.** The voice input of the keyboard recognizes the speech on the device. Now
+the user can hand the speech to a server of their own:
+
+- the request is the one of a compatible transcription service: `POST {base}/v1/audio/transcriptions`,
+  a `multipart/form-data` body with the audio (a WAV file, 16 kHz, mono, 16 bit signed), the model
+  of the user and, when the user gave one, the language; the answer is a JSON object with the field
+  `text`;
+- the key of the user travels ONLY in the header `Authorization: Bearer <key>` — never in the body,
+  never in the url, never in the text of a failure (the acceptance suite checks it);
+- ONE HTTP stack: the binary body is a field of the existing `ProviderHttpRequest`
+  (`bodyBytes`, mutually exclusive with `body`), the rules of the connection, the redirects and
+  the offline guard stay in `network/HttpTransportRules.kt`;
+- the deadline of the recognition is its own: the new frozen key `asr_server_timeout_ms` (20000),
+  because the upload of the audio needs more time than the deadline of the provider of the words;
+- in the mode "server" the local Whisper model is NOT required: the recognizer does not refuse to
+  start when the device holds no model;
+- when the server cannot be used, the speech is recognized on the device, if a local model exists;
+  when there is no local model at all, the failure is reported to the listener — the voice input
+  NEVER stays silent;
+- the screen tells the truth: the state carries the real answer of the check of the engine
+  (`AsrServerClient.probe`), the tip `asr_server_not_connected` appears only when the server did
+  not answer, and the new string `asr_server_connected` says that the audio of the speech leaves
+  the device;
+- the path of the server is NOT reserved any more: the marker is removed from the registry, from
+  the client and from the engine. The marker stays only on the parsing of the manifest of an ASR
+  package, because the source of the catalog of the packages is not decided yet — that part waits
+  for the decision of the owner.
+
+**The honest limits of this wave:**
+
+- The live check on the emulator reached the application and stopped at the assets of the
+  submodules: the APK installs, the keyboard is registered as an input method and the settings
+  activity starts, but the service of the keyboard dies with `FileNotFoundException:
+  layouts/mapping.yaml` — the submodule `java/assets/layouts` is not initialized in this checkout
+  (the upstream host answers at ~600 B/s). The stack trace proves the cause; it is not the code of
+  the fork. With a local stub of the two files of the layouts the service starts and the screens of
+  the constructor open.
+- The emulator of this machine dies with a QEMU access violation (0xC0000005) after a few minutes,
+  with every configuration that was tried (headless and windowed, with and without a fresh data
+  partition, 2 cores, 3 GB). The guest also shows a crash loop of the bluetooth service.
+- No test performs a real network call: the transport of the provider is a fake everywhere. The
+  compatibility of the multipart body with a real server is proven by the shape of the request, not
+  by a live answer.
+- The native path (JNI) is not checkable on a plain JVM, the upstream Java tests of
+  `HttpUrlConnectionBuilder` live in another source set and do not run in `:testUnstableDebugUnitTest`
+  (T55 closed the important part of it with a test of their own).
