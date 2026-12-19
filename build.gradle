@@ -418,6 +418,10 @@ dependencies {
     implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
     implementation 'androidx.navigation:navigation-compose:2.10.0-alpha02'
 
+    // The engine of the constructor uses the coroutines directly, therefore the dependency
+    // is declared here: the version is the one the tree already resolves (1.9.0).
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0'
+
     implementation 'com.google.code.findbugs:jsr305:3.0.2'
 
     implementation 'androidx.datastore:datastore-preferences:1.1.7'
