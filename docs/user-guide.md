@@ -238,15 +238,22 @@ The switch "Write the content of the requests and of the answers" is off by defa
 then holds the metadata of the requests and not what the user typed. When the switch is on, the
 content of the request and the content of the answer are kept, cut to 4000 characters.
 
+The second switch of the screen, "Keep only the beginning of the content", shortens that: when it
+is on, the journal keeps only the first 200 characters of the content of the request and of the
+content of the answer. It only makes sense when the content is written at all, and it is off by
+default, so a user who never touched it keeps the whole content. The content that was cut is
+marked in the entry, so that the screen never shows a cut text as a whole text.
+
 The API key never reaches the journal: the entry has no field for it, the journal never sees the
 `Authorization` header, and the engine removes the key and any `Bearer` token from the content
-before it hands it over (`ProviderRequestLog.redact`).
+before it hands it over (`ProviderRequestLog.redact`). The removal happens BEFORE the cut, so
+the journal never keeps a secret, not even in the first characters.
 
-The option is a setting of the application: the switch of the screen writes the key
-`ai_provider_log_write_content` of `ProviderSettings` and the engine reads that key with every
-request, so the option survives a restart. The JOURNAL lives in the memory of the application and
-is empty again after a restart; the option that says whether the content is kept is stored, the
-entries are not.
+The options are settings of the application: the switches of the screen write the keys
+`ai_provider_log_write_content` and `ai_provider_log_content_prefix_only` of
+`ProviderSettings` and the engine reads them with every request, so the options survive a
+restart. The JOURNAL lives in the memory of the application and is empty again after a restart;
+the options that say what the journal keeps are stored, the entries are not.
 
 ### The lifetime of the journal
 
@@ -439,18 +446,17 @@ is not there.
    `constructor_catalog_title`, `constructor_provider_log_title`, `constructor_quality_title`,
    `constructor_transform_title`, `tts_menu_title`), but
    the texts of the screens themselves ("Provider requests", "Write the content of the requests
-   and of the answers") are literals in the Kotlin files, and they are not translated.
+   and of the answers") are literals in the Kotlin files, and they are not translated. The new
+   switch of the journal of the requests ("Keep only the beginning of the content") is the first
+   text of a screen that comes from `strings.xml` (`provider_log_prefix_only_title`); it is in
+   English too.
 3. **The statistics only count what the user does with a suggestion.** The counters are fed by the
    real flow of the input: a suggestion the user took from the strip, a word the user typed that was
    not a suggestion, and a correction of the keyboard that the user undid. What is still not
    counted: the replacement of a correction by the user inside a word (the move of the cursor erases
    the only record of the correction), the autocorrection that the user left alone, the path of the
    swipe and the words of the applications.
-4. **The option "write the content" of the journal keeps the whole request.** The option is a
-   setting of the application, so it survives a restart, and the engine keeps the content of the
-   request and of the answer as it is, cut to 4000 characters. There is no switch that would keep
-   only the beginning of the text.
-5. **The local language model of the constructor is not plugged into the suggestions.** The
+4. **The local language model of the constructor is not plugged into the suggestions.** The
    candidates of the local language model reach the suggestion strip through the upstream path of
    the product; the engine `local_lm` is written but is not published by the product path in this
    build.

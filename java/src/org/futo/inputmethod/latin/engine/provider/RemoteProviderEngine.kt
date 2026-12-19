@@ -41,6 +41,8 @@ import org.futo.inputmethod.latin.network.OfflineOnlyNetworkPolicy
  *    the rule of the endpoint has one implementation, in [ProviderEndpoint];
  *  - the content of the request and of the answer only reaches the journal when the
  *    option `ai_provider_log_write_content` is on, and the API key is redacted from it;
+ *    the option `ai_provider_log_content_prefix_only` says whether the journal keeps only
+ *    the beginning of the content, and the redaction happens BEFORE the cut;
  *  - the effective deadline is `min(deadline of the caller, configured timeout)` and it is
  *    held in time: the blocking transport call is interruptible;
  *  - a disabled provider, offline-only mode, a timeout or any failure degrade to an empty list,
@@ -96,9 +98,13 @@ class RemoteProviderEngine(
             emptyList()
         } finally {
             // One entry per request: the refusals, the failures and the answers alike.
-            // The option of the journal is the one of the settings of the request: it
-            // says whether the content of the request and of the answer may be written.
-            ProviderRequestLog.record(state.toEntry(), state.writeContent)
+            // The options of the journal are the ones of the settings of the request:
+            // they say whether the content of the request and of the answer may be
+            // written, and whether the journal keeps only the beginning of it.
+            // The content that arrives here is already redacted: the redaction happened
+            // above, BEFORE this call, therefore the cut of the journal can never keep
+            // a secret.
+            ProviderRequestLog.record(state.toEntry(), state.writeContent, state.prefixOnly)
         }
     }
 
@@ -109,9 +115,10 @@ class RemoteProviderEngine(
         val config = settingsSource.read()
         state.provider = config.type
         state.model = config.model
-        // The option of the journal comes from the settings: it survives a restart of
-        // the application and it is off unless the user allowed it.
+        // The options of the journal come from the settings: they survive a restart of
+        // the application and they are off unless the user allowed it.
         state.writeContent = config.logWriteContent
+        state.prefixOnly = config.logContentPrefixOnly
         // The engine writes nothing: the state of the master switch belongs to the publisher
         // of the application. The engine asks the policy of its own snapshot below.
         // The type is checked first: "off" (the default) and any unknown type disable the
@@ -171,6 +178,9 @@ class RemoteProviderEngine(
         // The content is only prepared when the option of the journal is on, and the API key is
         // removed from it: the key never reaches the journal. With the option off the
         // content is not even prepared.
+        // The redaction happens HERE, before the content is handed over to the journal:
+        // the journal cuts the content afterwards, therefore it can never keep a secret,
+        // not even in the first characters.
         state.requestContent = if (config.logWriteContent) {
             ProviderRequestLog.redact(requestText, config.apiKey)
         } else {
@@ -210,6 +220,8 @@ class RemoteProviderEngine(
             throw ProviderTimeoutException(timeoutMs)
         }
         state.httpStatus = response.statusCode
+        // The answer is redacted HERE, before the journal cuts it: the cut of the
+        // beginning can never keep a secret.
         state.responseContent = if (config.logWriteContent) {
             ProviderRequestLog.redact(response.body, config.apiKey)
         } else {
@@ -387,6 +399,15 @@ private class ProviderRequestState {
      * allowed it.
      */
     var writeContent: Boolean = false
+
+    /**
+     * Whether the journal keeps only the BEGINNING of the content.
+     *
+     * It is the value of the option of the settings, read with the same snapshot of the
+     * request: it survives a restart of the application and it is off unless the user
+     * asked for it.
+     */
+    var prefixOnly: Boolean = false
 
     /** The content of the request; only there when the option of the journal is on. */
     var requestContent: String? = null
