@@ -59,12 +59,23 @@ object OfflineGuard {
 
     /**
      * The policy of the application, it follows the master switch of the settings.
+     *
+     * It is a pure read: the setting is read when the policy is asked, and nothing is
+     * written anywhere. The state of the master switch of the process belongs to the
+     * publisher of the application.
      */
-    fun policyOf(context: Context): NetworkPolicy = OfflineOnlyNetworkPolicy {
-        val offlineOnly = context.getSetting(ProviderSettings.OfflineOnly)
-        // The state is published for the whole process: the code that opens a connection
-        // has no Context and cannot read the settings itself.
-        NetworkSwitch.setOfflineOnly(offlineOnly)
-        offlineOnly
+    fun policyOf(context: Context): NetworkPolicy = policyOf {
+        context.getSetting(ProviderSettings.OfflineOnly)
+    }
+
+    /**
+     * The policy of the master switch, read through the given reader.
+     *
+     * The reader is injected, so that the rule can be checked on a plain JVM, without
+     * Android. The policy asks the reader every time it is asked, so it always follows
+     * the setting of the moment.
+     */
+    fun policyOf(reader: () -> Boolean): NetworkPolicy = OfflineOnlyNetworkPolicy {
+        reader()
     }
 }

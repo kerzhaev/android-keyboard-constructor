@@ -18,10 +18,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import org.futo.inputmethod.latin.engine.OfflineSwitchPublisher
 import org.futo.inputmethod.latin.engine.ProviderSettings
 import org.futo.inputmethod.latin.engine.ProviderType
 import org.futo.inputmethod.latin.engine.provider.ProviderEndpoint
-import org.futo.inputmethod.latin.network.NetworkSwitch
 import org.futo.inputmethod.latin.uix.SettingsKey
 import org.futo.inputmethod.latin.uix.getSetting
 import org.futo.inputmethod.latin.uix.setSetting
@@ -141,7 +141,9 @@ class ContextProviderSettingsBackend(
     private fun publishNetworkState(key: SettingsKey<*>, value: Any?) {
         if (key != ProviderSettings.OfflineOnly) return
         if (value !is Boolean) return
-        NetworkSwitch.setOfflineOnly(value)
+        // The publication goes through the publisher: it is the only writer of the state
+        // of the master switch of the process.
+        OfflineSwitchPublisher.publishValue(value)
     }
 
     /**

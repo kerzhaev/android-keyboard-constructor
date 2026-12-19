@@ -23,7 +23,6 @@ import org.futo.inputmethod.latin.engine.SuggestEngine
 import org.futo.inputmethod.latin.engine.SuggestRequest
 import org.futo.inputmethod.latin.engine.SuggestionCandidate
 import org.futo.inputmethod.latin.network.NetworkPolicy
-import org.futo.inputmethod.latin.network.NetworkSwitch
 import org.futo.inputmethod.latin.network.OfflineGuard
 import org.futo.inputmethod.latin.network.OfflineOnlyNetworkPolicy
 
@@ -113,10 +112,8 @@ class RemoteProviderEngine(
         // The option of the journal comes from the settings: it survives a restart of
         // the application and it is off unless the user allowed it.
         state.writeContent = config.logWriteContent
-        // The state of the master switch is published for the whole process: the other
-        // network paths of the application (the model package download, the upstream
-        // network stack) have no settings source and refuse their requests on this state.
-        NetworkSwitch.setOfflineOnly(config.offlineOnly)
+        // The engine writes nothing: the state of the master switch belongs to the publisher
+        // of the application. The engine asks the policy of its own snapshot below.
         // The type is checked first: "off" (the default) and any unknown type disable the
         // provider whatever the "enabled" flag says, so that no context leaves the device.
         if (ProviderType.from(config.type) !in SUPPORTED_PROVIDER_TYPES) {
