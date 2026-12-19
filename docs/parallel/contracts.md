@@ -485,3 +485,31 @@ sections of this file.
 - The state of every wave names the numbers of the tests that were MEASURED on the tree of that
   wave. A number that was derived by addition is not a measurement and does not go into the
   documents.
+
+## The wave 15: the group of the constructor on the home screen of the settings
+
+This section is frozen. The tasks of the wave 15 implement it; they do not redesign it.
+It does not touch the other sections of this file.
+
+### The group of the constructor is a row of the home screen
+
+- The group "Constructor" holds six screens of the constructor: the settings of the network
+  provider, the catalog of the model packages, the journal of the requests to the provider, the
+  statistics of the quality of the suggestions, the transformation of a text and the synthesis
+  of the speech. Today the group is NOT a row of the home screen of the settings: the user
+  finds the six screens only through the search of the settings, and the guide of the user has
+  to admit that.
+- The home screen of the settings gains ONE row: the group itself, with the title of the group
+  (`constructor_menu_title`) and an icon of the resources of the fork.
+- The row opens the group screen that ALREADY exists. The route of the row is the route that
+  the group already owns (`ConstructorRoutes.MENU`), and that route is already registered in
+  the navigation of the settings (`registerNavPath = true`). NO new screen is introduced and
+  NO route is renamed.
+- The row is a primary row of the home screen (`NavigationItemStyle.HomePrimary`), like the
+  other rows of the home screen.
+- The six screens of the group do not change: their routes, their titles and their contents
+  are not touched by this wave.
+- The proof of the wave is a test that reads the list of the home screen, finds the row of the
+  group and compares the route that the row opens with the route of the group. The test must
+  fall when the row is removed from the home screen, and when the route of the row is another
+  one.
