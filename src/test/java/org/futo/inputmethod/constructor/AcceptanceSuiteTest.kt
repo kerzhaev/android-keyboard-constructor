@@ -9,6 +9,7 @@
 
 package org.futo.inputmethod.constructor
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -92,15 +93,23 @@ import org.futo.inputmethod.latin.uix.settings.pages.tts.TtsSettingsStore
 import org.futo.inputmethod.latin.uix.settings.pages.tts.TtsSystemVoiceProvider
 import org.futo.inputmethod.latin.uix.settings.pages.tts.TtsUiState
 import org.futo.inputmethod.latin.uix.settings.pages.tts.TtsViewModel
+import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrModelProvider
 import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrPackageItem
 import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrPackageSource
 import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrProviderViewModel
+import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrServerProbe
 import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrSettings
 import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrSettingsBackend
 import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrSettingsSnapshot
 import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrSettingsStore
 import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrUiState
 import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrWarning
+import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.serverConnectedTipRes
+import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.serverNotConnectedTipRes
+import org.futo.voiceinput.shared.types.ModelFileFile
+import org.futo.voiceinput.shared.types.RemoteTranscription
+import org.futo.voiceinput.shared.types.TranscriptionDecision
+import org.futo.voiceinput.shared.types.TranscriptionPolicy
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -189,6 +198,16 @@ import java.util.concurrent.CopyOnWriteArrayList
  *     -> item14_everyRouteOfTheConstructorOpensItsOwnScreen
  *     -> item14_theScreenOfTheModelOfTheVoiceInputIsRegisteredUnderItsOwnRoute
  *     -> item14_everyScreenOfTheConstructorMenuReceivesTheNavigatorOfTheSettings
+ * 15. the RECOGNITION on the server of the user: the path of the product, the deadline of
+ *     the frozen key, the promise of the offline mode, the secret of the user, the
+ *     fallback of the device and the truth of the screen
+ *     -> item15_theServerModeBuildsTheTranscriberOutOfTheSettingsOfTheUser
+ *     -> item15_theLocalModeKeepsTheBehaviourOfUpstream
+ *     -> item15_theDeadlineOfTheRecognitionComesFromTheFrozenKey
+ *     -> item15_theOfflineModeLeavesNotASingleByteOnTheDevice
+ *     -> item15_theKeyOfTheUserTravelsInTheHeaderOfTheRequestOnly
+ *     -> item15_theFailureOfTheServerFallsBackToTheDeviceAndIsReported
+ *     -> item15_theScreenShowsTheTipOfTheServerOnlyWhenTheServerDidNotAnswer
  *
  * The suite runs on a plain JVM: no Robolectric and no Android runtime. The seams are the ones
  * the product already has:
@@ -198,6 +217,10 @@ import java.util.concurrent.CopyOnWriteArrayList
  *  - the frozen keys of ProviderSettings;
  *  - the wiring of the engines, EngineWiring;
  *  - the layer of the voice input, AsrRegistry, with its transport and its policy;
+ *  - the bridge of the product of the voice input, AsrModelProvider, with the adapter of
+ *    the server of the user, ServerAsrTranscriber;
+ *  - the policy of the voice input, TranscriptionPolicy, and the check of the server of
+ *    the screen, AsrServerProbe;
  *  - the layer of the synthesis, TtsEngineSelector and RemoteTtsEngine, with its
  *    transport;
  *  - the layer of the rewriting, RemoteTransformEngine, with its transport;
@@ -1702,6 +1725,389 @@ class AcceptanceSuiteTest {
     }
 
     // ===================================================================================
+    // Item 15 of the checklist: the recognition on the server of the user.
+    // ===================================================================================
+
+    /**
+     * The path of the product of the mode "server": the bridge of the product builds
+     * the transcriber out of the settings of the user and the voice input receives it.
+     *
+     * The bridge is [AsrModelProvider], the adapter is the one of the product
+     * (ServerAsrTranscriber) and the seam of the voice input is [RemoteTranscriber]:
+     * the test walks the very path of the product, from the settings of the user to the
+     * request that leaves the device.
+     */
+    @Test
+    fun item15_theServerModeBuildsTheTranscriberOutOfTheSettingsOfTheUser() = runBlocking {
+        val transport = RecordingProviderTransport(body = """{"text":"hello world"}""")
+        val registry = asrRegistry(transport = transport)
+        val snapshot = serverSnapshotOfTheUser()
+
+        // The bridge of the product builds the plan of the voice input.
+        val plan = AsrModelProvider.planFor(
+            snapshot = snapshot,
+            registry = registry,
+            deviceModel = null,
+            serverTimeoutMs = snapshot.serverTimeoutMs,
+        )
+
+        // The mode of the user is the mode of the product.
+        assertEquals(AsrMode.SERVER, plan.mode)
+        // The transcriber of the server of the user is built out of the settings of the user.
+        val config = plan.serverConfig
+        assertNotNull("the mode server must build a configuration of the server", config)
+        assertEquals("https://asr.example.org", config!!.baseUrl)
+        assertEquals(USER_KEY, config.apiKey)
+        assertEquals("whisper-1", config.model)
+        assertNotNull("the mode server must build a transcriber", plan.remoteTranscriber)
+        // Nothing left the device before the user speaks.
+        assertEquals(
+            "nothing must leave the device before the user speaks",
+            0,
+            transport.callCount,
+        )
+
+        // The voice input receives the transcriber: it asks it and it gets the text of
+        // the speech of the server of the user.
+        val outcome = plan.remoteTranscriber!!.transcribe(floatArrayOf(0f, 0.5f, -0.5f), 16000)
+        assertTrue(
+            "the server must answer with the text: " + outcome,
+            outcome is RemoteTranscription.Text,
+        )
+        assertEquals("hello world", (outcome as RemoteTranscription.Text).text)
+
+        // The request really went to the server of the user.
+        assertEquals(1, transport.callCount)
+        val sent = transport.lastRequest
+        assertNotNull(sent)
+        assertEquals("https://asr.example.org/v1/audio/transcriptions", sent!!.url)
+        assertEquals("POST", sent.method)
+        // And the voice input decides with the transcriber of the plan: the server of
+        // the user does the work.
+        val decision = TranscriptionPolicy.decide(
+            remote = plan.remoteTranscriber,
+            localModelExists = false,
+        )
+        assertTrue(
+            "the server of the user must do the work: " + decision,
+            decision is TranscriptionDecision.Remote,
+        )
+    }
+
+    /**
+     * The mode "local" keeps the behaviour of upstream: the model of the device does
+     * the work, the server of the user is never asked and nothing leaves the device.
+     */
+    @Test
+    fun item15_theLocalModeKeepsTheBehaviourOfUpstream() = runBlocking {
+        val transport = RecordingProviderTransport()
+        val registry = asrRegistry(transport = transport)
+        val snapshot = AsrSettingsSnapshot(mode = AsrProviderViewModel.MODE_LOCAL)
+
+        val plan = AsrModelProvider.planFor(
+            snapshot = snapshot,
+            registry = registry,
+            deviceModel = null,
+            serverTimeoutMs = snapshot.serverTimeoutMs,
+        )
+
+        // The mode of the device: there is no transcriber of the server of the user.
+        assertEquals(AsrMode.LOCAL, plan.mode)
+        assertNull("the mode local must build no transcriber", plan.remoteTranscriber)
+        assertNull("the mode local must build no configuration of the server", plan.serverConfig)
+        // The voice input keeps the behaviour of upstream: the model of the device does
+        // the work.
+        val decision = TranscriptionPolicy.decide(
+            remote = plan.remoteTranscriber,
+            localModelExists = true,
+        )
+        assertTrue(
+            "the model of the device must do the work: " + decision,
+            decision is TranscriptionDecision.Local,
+        )
+        // And nothing left the device.
+        assertEquals("nothing must leave the device", 0, transport.callCount)
+        assertNull(transport.lastRequest)
+    }
+
+    /**
+     * The deadline of the recognition comes from the frozen key
+     * `asr_server_timeout_ms`.
+     *
+     * The key is read through the store of the screen of the choice, it travels to the
+     * configuration of the server of the user and it is the deadline of the request that
+     * leaves the device.
+     */
+    @Test
+    fun item15_theDeadlineOfTheRecognitionComesFromTheFrozenKey() = runBlocking {
+        // The frozen key of the deadline of the recognition.
+        assertEquals("asr_server_timeout_ms", ProviderSettings.AsrServerTimeoutMs.key.name)
+        assertEquals(20000, ProviderSettings.AsrServerTimeoutMs.default)
+
+        // The settings of the user hold the deadline: the store of the screen reads it
+        // from the frozen key.
+        val deadline = 4321
+        val backend = FakeSettingsBackend(
+            mutableMapOf<String, Any?>(ProviderSettings.AsrServerTimeoutMs.key.name to deadline),
+        )
+        val store = AsrSettingsStore(backend)
+        val snapshot = store.read()
+        assertEquals(deadline, snapshot.serverTimeoutMs)
+
+        // The bridge of the product gives the deadline to the request of the recognition.
+        val transport = RecordingProviderTransport(body = """{"text":"hello"}""")
+        val plan = AsrModelProvider.planFor(
+            snapshot = snapshot.copy(
+                mode = AsrProviderViewModel.MODE_SERVER,
+                serverBaseUrl = "https://asr.example.org",
+                serverModel = "whisper-1",
+            ),
+            registry = asrRegistry(transport = transport),
+            deviceModel = null,
+            serverTimeoutMs = snapshot.serverTimeoutMs,
+        )
+        assertEquals(deadline, plan.serverConfig!!.timeoutMs)
+        plan.remoteTranscriber!!.transcribe(floatArrayOf(0f, 0.5f), 16000)
+        assertEquals(
+            "the deadline of the request must come from the frozen key",
+            deadline,
+            transport.lastRequest!!.timeoutMs,
+        )
+
+        // And the default of the frozen key is the deadline of the request too.
+        val defaultTransport = RecordingProviderTransport(body = """{"text":"hello"}""")
+        val defaultPlan = AsrModelProvider.planFor(
+            snapshot = serverSnapshotOfTheUser(),
+            registry = asrRegistry(transport = defaultTransport),
+            deviceModel = null,
+            serverTimeoutMs = ProviderSettings.AsrServerTimeoutMs.default,
+        )
+        defaultPlan.remoteTranscriber!!.transcribe(floatArrayOf(0f, 0.5f), 16000)
+        assertEquals(
+            ProviderSettings.AsrServerTimeoutMs.default,
+            defaultTransport.lastRequest!!.timeoutMs,
+        )
+    }
+
+    /**
+     * The promise of the offline mode: with the master switch on, the counter of the
+     * transport of the server stays at ZERO. Nothing leaves the device, neither when the
+     * user speaks nor when the screen checks the server of the user.
+     */
+    @Test
+    fun item15_theOfflineModeLeavesNotASingleByteOnTheDevice() = runBlocking {
+        // The master switch of the network is on.
+        NetworkSwitch.setOfflineOnly(true)
+        try {
+            val transport = RecordingProviderTransport(body = """{"text":"hello"}""")
+            // The registry of the product follows the master switch of the application.
+            val registry = asrRegistry(
+                transport = transport,
+                networkPolicy = NetworkSwitch.policy(),
+            )
+            val snapshot = serverSnapshotOfTheUser()
+
+            val plan = AsrModelProvider.planFor(
+                snapshot = snapshot,
+                registry = registry,
+                deviceModel = null,
+                serverTimeoutMs = snapshot.serverTimeoutMs,
+            )
+            assertEquals(AsrMode.SERVER, plan.mode)
+
+            // The user speaks: the request is refused before the connection is opened.
+            val outcome = plan.remoteTranscriber!!.transcribe(floatArrayOf(0f, 0.5f), 16000)
+            assertTrue(
+                "the server of the user must not be used: " + outcome,
+                outcome is RemoteTranscription.Failed,
+            )
+
+            // Nothing left the device: the counter of the transport of the server is at zero.
+            assertEquals("nothing must leave the device", 0, transport.callCount)
+            assertNull(transport.lastRequest)
+
+            // The screen of the choice does not ask the server of the user either: the
+            // check is not sent when the master switch is on.
+            val probe = FakeAsrServerProbe(answer = true)
+            val screen = asrScreenWithProbe(snapshot.copy(offlineOnly = true), probe)
+            assertTrue("the check of the server must not be sent", probe.asked.isEmpty())
+            assertFalse(screen.state.value.serverRecognitionConnected)
+            assertEquals("nothing must leave the device", 0, transport.callCount)
+            assertNull(transport.lastRequest)
+        } finally {
+            NetworkSwitch.setOfflineOnly(false)
+        }
+    }
+
+    /**
+     * The secret of the user: the key travels in the header `Authorization` only. It is
+     * never in the body of the request, never in the url, never in a message and never
+     * in the printed form of the configuration, of the plan or of the resolution.
+     */
+    @Test
+    fun item15_theKeyOfTheUserTravelsInTheHeaderOfTheRequestOnly() = runBlocking {
+        val transport = RecordingProviderTransport(body = """{"text":"hello"}""")
+        val logger = RecordingProviderLogger()
+        val registry = asrRegistry(transport = transport, logger = logger)
+        val snapshot = serverSnapshotOfTheUser()
+
+        val plan = AsrModelProvider.planFor(
+            snapshot = snapshot,
+            registry = registry,
+            deviceModel = null,
+            serverTimeoutMs = snapshot.serverTimeoutMs,
+        )
+        plan.remoteTranscriber!!.transcribe(floatArrayOf(0f, 0.5f), 16000)
+
+        val sent = transport.lastRequest
+        assertNotNull(sent)
+        // The key travels in the header of the request.
+        assertEquals("Bearer " + USER_KEY, sent!!.headers["Authorization"])
+        // Never in the body: the body is the audio of the speech and the model of the user.
+        assertNull(sent.body)
+        val body = sent.bodyBytes
+        assertNotNull("the request must carry the body of the recognition", body)
+        assertFalse(
+            "the key must not be in the body of the request",
+            String(body!!, Charsets.ISO_8859_1).contains(USER_KEY),
+        )
+        // Never in the url.
+        assertFalse("the key must not be in the url", sent.url.contains(USER_KEY))
+        // Never in a message of the logger.
+        for (message in logger.messages) {
+            assertFalse("the key must not be in a message: " + message, message.contains(USER_KEY))
+        }
+        // Never in the printed form of the configuration of the server.
+        assertFalse("the key must not be printed", plan.serverConfig!!.toString().contains(USER_KEY))
+        assertFalse("the key must not be printed", plan.toString().contains(USER_KEY))
+        // Never in the printed form of the resolution of the layer.
+        val resolution = registry.resolve(
+            AsrSelection(
+                mode = AsrMode.SERVER,
+                server = AsrServerConfig(
+                    baseUrl = snapshot.serverBaseUrl,
+                    apiKey = snapshot.serverApiKey,
+                    model = snapshot.serverModel,
+                ),
+            ),
+        )
+        assertEquals(AsrMode.SERVER, resolution.mode)
+        assertFalse("the key must not be printed", resolution.toString().contains(USER_KEY))
+        assertFalse("the key must not be printed", resolution.server!!.toString().contains(USER_KEY))
+    }
+
+    /**
+     * The fallback: when the server of the user fails, the speech is recognized on the
+     * device when a local model exists, and the failure is REPORTED when there is none.
+     * The voice input never stays silent.
+     */
+    @Test
+    fun item15_theFailureOfTheServerFallsBackToTheDeviceAndIsReported() = runBlocking {
+        // The server of the user fails: it answers with an answer that holds no text.
+        val transport = RecordingProviderTransport(body = """{"text":""}""")
+        val registry = asrRegistry(transport = transport)
+        val snapshot = serverSnapshotOfTheUser()
+
+        // The device holds a model of the voice input.
+        val deviceModel = deviceModelOfTheTest()
+        val plan = AsrModelProvider.planFor(
+            snapshot = snapshot,
+            registry = registry,
+            deviceModel = deviceModel,
+            serverTimeoutMs = snapshot.serverTimeoutMs,
+        )
+
+        val outcome = plan.remoteTranscriber!!.transcribe(floatArrayOf(0f, 0.5f), 16000)
+        assertTrue(
+            "the server of the user must fail: " + outcome,
+            outcome is RemoteTranscription.Failed,
+        )
+        val reason = (outcome as RemoteTranscription.Failed).reason
+        assertTrue("the reason of the failure must not be empty", reason.isNotBlank())
+        // The plan carries the model of the device: the speech can be recognized on it.
+        assertNotNull("the plan must carry the model of the device", plan.model)
+
+        // The voice input holds a model of the device: the device takes the speech.
+        val withDevice = TranscriptionPolicy.decide(
+            remote = plan.remoteTranscriber,
+            localModelExists = true,
+            remoteFailedReason = reason,
+        )
+        assertTrue(
+            "the device must take the speech: " + withDevice,
+            withDevice is TranscriptionDecision.Local,
+        )
+
+        // The device holds no model at all: the failure is REPORTED to the listener of
+        // the voice input, it never stays silent.
+        val planWithoutDevice = AsrModelProvider.planFor(
+            snapshot = snapshot,
+            registry = registry,
+            deviceModel = null,
+            serverTimeoutMs = snapshot.serverTimeoutMs,
+        )
+        assertNull("the plan must carry no model of the device", planWithoutDevice.model)
+        val withoutDevice = TranscriptionPolicy.decide(
+            remote = planWithoutDevice.remoteTranscriber,
+            localModelExists = false,
+            remoteFailedReason = reason,
+        )
+        assertTrue(
+            "the failure must be reported: " + withoutDevice,
+            withoutDevice is TranscriptionDecision.Fail,
+        )
+        assertEquals(reason, (withoutDevice as TranscriptionDecision.Fail).reason)
+    }
+
+    /**
+     * The screen of the choice tells the truth: the tip of the server that did not answer
+     * appears only when the server did not answer.
+     *
+     * The check of the server of the user is a seam of the screen ([AsrServerProbe]):
+     * the test gives the screen the answer of a server that answered and the answer of a
+     * server that did not, and it looks at the state that the screen draws.
+     */
+    @Test
+    fun item15_theScreenShowsTheTipOfTheServerOnlyWhenTheServerDidNotAnswer() = runBlocking {
+        // The server of the user answers: the screen says that the speech is recognized
+        // on the server of the user and it does not warn the user.
+        val probe = FakeAsrServerProbe(answer = true)
+        val connected = asrScreenWithProbe(serverSnapshotOfTheUser(), probe)
+        assertTrue(
+            "the screen must know that the server answered",
+            connected.state.value.serverRecognitionConnected,
+        )
+        assertNull(
+            "the tip of the server that did not answer must not be shown",
+            connected.state.value.serverNotConnectedTipRes,
+        )
+        assertEquals(R.string.asr_server_connected, connected.state.value.serverConnectedTipRes)
+        // The check was asked with the settings of the user.
+        assertEquals(1, probe.asked.size)
+        assertEquals("https://asr.example.org", probe.asked[0].baseUrl)
+        assertEquals("whisper-1", probe.asked[0].model)
+
+        // The server of the user does not answer: the screen warns the user.
+        val silent = FakeAsrServerProbe(answer = false)
+        val notConnected = asrScreenWithProbe(serverSnapshotOfTheUser(), silent)
+        assertFalse(notConnected.state.value.serverRecognitionConnected)
+        assertEquals(R.string.asr_server_not_connected, notConnected.state.value.serverNotConnectedTipRes)
+        assertNull(
+            "the message of the server that answered must not be shown",
+            notConnected.state.value.serverConnectedTipRes,
+        )
+        assertEquals(1, silent.asked.size)
+
+        // The local mode: the server of the user is not even mentioned.
+        val local = asrScreenWithProbe(
+            AsrSettingsSnapshot(mode = AsrProviderViewModel.MODE_LOCAL),
+            FakeAsrServerProbe(answer = true),
+        )
+        assertNull(local.state.value.serverNotConnectedTipRes)
+        assertNull(local.state.value.serverConnectedTipRes)
+    }
+
+    // ===================================================================================
     // The helpers
     // ===================================================================================
 
@@ -2204,6 +2610,62 @@ class AcceptanceSuiteTest {
     }
 
     /**
+     * The choice of the user for the server of the user: the mode is the server of the
+     * user, the address, the key and the model of the user are given.
+     */
+    private fun serverSnapshotOfTheUser(): AsrSettingsSnapshot = AsrSettingsSnapshot(
+        mode = AsrProviderViewModel.MODE_SERVER,
+        serverBaseUrl = "https://asr.example.org",
+        serverApiKey = USER_KEY,
+        serverModel = "whisper-1",
+    )
+
+    /**
+     * The screen of the choice of the model of the voice input, with the check of the
+     * server of the user in it.
+     *
+     * The check of the server is the seam of the screen: the test gives it the answer of
+     * a server that answered and the answer of a server that did not, and the state of
+     * the screen is what the screen draws.
+     */
+    private suspend fun asrScreenWithProbe(
+        snapshot: AsrSettingsSnapshot,
+        probe: AsrServerProbe,
+    ): AsrProviderViewModel {
+        val backend = FakeSettingsBackend(
+            mutableMapOf<String, Any?>(
+                AsrSettings.Mode.key.name to snapshot.mode,
+                AsrSettings.LocalPackageKey.key.name to snapshot.localPackageKey,
+                AsrSettings.ServerBaseUrl.key.name to snapshot.serverBaseUrl,
+                AsrSettings.ServerApiKey.key.name to snapshot.serverApiKey,
+                AsrSettings.ServerModel.key.name to snapshot.serverModel,
+                ProviderSettings.AsrServerTimeoutMs.key.name to snapshot.serverTimeoutMs,
+                ProviderSettings.OfflineOnly.key.name to snapshot.offlineOnly,
+            ),
+        )
+        val store = AsrSettingsStore(backend)
+        val viewModel = AsrProviderViewModel(
+            store,
+            store,
+            EmptyAsrPackages(),
+            Dispatchers.Unconfined,
+            probe,
+        )
+        viewModel.load()
+        return viewModel
+    }
+
+    /**
+     * The model of the device: the built in model of the keyboard, as a file of the test.
+     */
+    private fun deviceModelOfTheTest(): ModelFileFile {
+        val root = temporaryStorage()
+        val file = File(root, "built-in-whisper.bin")
+        file.writeText("the built in model of the device", Charsets.UTF_8)
+        return ModelFileFile(R.string.settings_external_model_name, file)
+    }
+
+    /**
      * The selection of the voice input, built from the state of the screen of the
      * choice: the state is what the settings of the user hold.
      */
@@ -2424,6 +2886,23 @@ class AcceptanceSuiteTest {
     }
 
     /**
+     * The check of the server of the user of the tests: it answers what the test says
+     * and it keeps the configurations it was asked with.
+     */
+    private class FakeAsrServerProbe(
+        private val answer: Boolean,
+    ) : AsrServerProbe {
+
+        /** The configurations the check was asked with, in the order of the calls. */
+        val asked: MutableList<AsrServerConfig> = mutableListOf()
+
+        override suspend fun answered(config: AsrServerConfig): Boolean {
+            asked.add(config)
+            return answer
+        }
+    }
+
+    /**
      * The voices of the system of the device: none.
      */
     private class NoSystemVoices : TtsSystemVoiceProvider {
@@ -2495,6 +2974,11 @@ class AcceptanceSuiteTest {
             "java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogUiState.kt",
             "java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogViewModel.kt",
             "java/src/org/futo/inputmethod/latin/xlm/InstalledModelResolver.kt",
+            // The files of the constructor that live in the directory of the shared
+            // voice input: the other files of that directory belong to the upstream
+            // keyboard and carry no header of the project.
+            "voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/RemoteTranscriber.kt",
+            "voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/TranscriptionPolicy.kt",
         )
 
         /**
