@@ -40,6 +40,7 @@ import okio.source
 import org.futo.inputmethod.latin.ActiveSubtype
 import org.futo.inputmethod.latin.Subtypes
 import org.futo.inputmethod.latin.SubtypesSetting
+import org.futo.inputmethod.latin.engine.AutocorrectThresholdMigration
 import org.futo.inputmethod.latin.uix.theme.presets.ClassicMaterialDark
 import org.futo.inputmethod.v2keyboard.LayoutManager
 import java.io.File
@@ -178,7 +179,7 @@ fun forceUnlockDatastore(context: Context): DataStore<Preferences>? {
                         preferencesOf()
                     }
                 },
-                migrations = listOf(),
+                migrations = listOf(AutocorrectThresholdMigration.Migration),
                 scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
             ) {
                 context.getPreferencesDataStoreFile()
