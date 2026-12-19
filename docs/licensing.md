@@ -329,9 +329,11 @@ The submodules are declared in `.gitmodules`; `libs` is pinned at the commit
 which is what the index holds (`git ls-files -s libs` returns the mode 160000 and that commit).
 
 In this checkout the directory `libs/` is present with the nine files of the pin, but it is not
-tracked as ordinary files: `git status --short` prints `? libs`. `git submodule status` prints
-the pinned commit for `libs` and prints the other six submodules with the `-` marker, which
-means they are not initialized:
+tracked as ordinary files: `git status --short` prints ` ? libs` (the second column holds the
+`?`: the files of the submodule are not tracked as ordinary files of the parent tree).
+`git submodule status` prints the pinned commit for `libs` and the pinned commit for
+`voiceinput-shared/src/main/ml`, and prints the other FIVE submodules with the `-` marker,
+which means they are not initialized:
 
 ```
 -f5ebe55c609c1050c227d383ccc4afacf32a03c4 java/assets/futo-swipe
@@ -340,7 +342,7 @@ means they are not initialized:
 -d87d9dbdf3966bbe18413be375dab2f6c7bbdfdd java/res-large
  87d9a2d843280758a30937f3688eef8fad7ab902 libs ()
 -8cd47ae043e8d9fe23878ac7e473f4817b9e2681 translations
--7692bc6096c51c44beba716a3c429ff09dbfffd9 voiceinput-shared/src/main/ml
+ 7692bc6096c51c44beba716a3c429ff09dbfffd9 voiceinput-shared/src/main/ml ()
 ```
 
 ### The exact upstream swipe binary is not reachable from this machine
