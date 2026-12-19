@@ -94,8 +94,9 @@ the external server.
   `ProviderRequestLogEntry` and the object `ProviderRequestLog`. The journal is a ring buffer
   in the memory of the process; the setting `ai_provider_log_write_content` decides whether the
   content of the requests and of the answers is kept: the engine reads it with the settings of the
-  request and hands it over to `ProviderRequestLog.record`. The copy of the setting in the process,
-  `ProviderRequestLog.writeContent`, decides nothing.
+  request and hands it over to `ProviderRequestLog.record`. That argument is the ONE place that
+  decides what the journal keeps: the tree holds no copy of the setting in the process, so there is
+  nothing that can disagree with the setting of the user.
 
 The layer must not decide that a request is allowed: it asks the `NetworkPolicy` of the
 application. It must not write anything into the suggestion strip: it returns candidates.
