@@ -89,6 +89,16 @@ RESOLVED on 2026-12-19: the plan was topped up and the subagents work again. The
 every one of them came with a report, a real build and a mutation check. The tasks that the
 orchestrator had to finish alone (T13G, T25H) are merged and verified as well.
 
+**The ceiling was hit AGAIN on 2026-12-19, at 03:44, in the middle of the wave 8b.** The four
+agents (T36, T37, T38, T39) died in the same minute with the error 2067. Nothing was lost: the
+runtime restarted every one of them as a continuation, in the SAME worktree and on the SAME
+branch, and they went on with the work they had started. Two lessons for the orchestrator:
+- a branch that a live agent works on is NOT to be touched, not even to help: the orchestrator
+  wrote a second override of toString() into the file of T39 and had to take it back before it
+  broke the build of the agent;
+- a background build of the orchestrator can be killed by the gradlew --stop of an agent, so the
+  numbers of the orchestrator are only reliable when the run is made while the agents are quiet.
+
 The review debt that was written down here is still open: **T14, T16, T17, T19 and T24 were written
 without an independent reviewer.** T10, T11, T12 and T15 were reviewed by a verifier agent and every
 finding of those reviews is closed.
@@ -1125,6 +1135,19 @@ rewriting), RV8 (the independent review of the waves 6 and 7).
   `policy_autocorrect_threshold` and nobody reads `lm_autocorrect_threshold` any more, so a user
   who moved the slider in an earlier build loses the value silently and gets 4.0. The decision of
   the owner is still open.
+
+## Wave 8b (the fixes of the findings of RV8)
+
+| ID | Task | Branch | State |
+|---|---|---|---|
+| T36 | the acceptance suite covers the recognition, the synthesis and the rewriting | agent/T36 | **in work**. The agent wrote 21 new tests (items 11 to 14 of the checklist of the suite) and the suite was green with 581 tests when the quota took the agents down |
+| T37 | the choice of the model of the voice input is applied (MAJOR-1) | agent/T37 | **in work** |
+| T38 | the speech of the external engine is played (MAJOR-2) | agent/T38 | **in work** |
+| T39 | the key is never printed, the transport of the synthesis asks the policy, the publisher owns the state of the process | agent/T39 | **in work** |
+
+**The rule of this wave:** every finding of a review is closed by a SEPARATE task, and the wave is
+never rebuilt. The verdict of RV8 stays REJECT until the two majors are closed and the tree is
+green again.
 
 ## Review RV8 (the waves 6 and 7)
 
