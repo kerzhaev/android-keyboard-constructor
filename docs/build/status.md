@@ -1906,9 +1906,9 @@ declared in `ProviderSettings.kt` (the commit `2ef1d5e`).
 
 | ID | Task | Branch | State |
 |---|---|---|---|
-| T72 | the built-in index is checked strictly, the version of the application is compared with the manifest | `agent/T72` | @@T72@@ |
+| T72 | the built-in index is checked strictly, the version of the application is compared with the manifest | `agent/T72` | 17469dc |
 | T73 | a package has a purpose: a voice package cannot become a model of the suggestions | `agent/T73` | @@T73@@ |
-| T74 | the threshold of the autocorrection is migrated once, in the store and in the import | `agent/T74` | @@T74@@ |
+| T74 | the threshold of the autocorrection is migrated once, in the store and in the import | `agent/T74` | fe67ab4 |
 
 The order of the wave: T73 goes after T72, because the purpose of a package and the comparison of the
 version live in the files of T72 and must not be written twice.
@@ -1954,6 +1954,33 @@ no demonstration sha256 and no unverified manifest in it.
 
 ### The threshold of the autocorrection is migrated once
 
-@@B1@@
+**The threshold of the autocorrection is migrated once.** `AutocorrectThresholdMigration` (the file
+`engine/AutocorrectThresholdMigration.kt`) is a `DataMigration<Preferences>` that the existing
+`PreferenceDataStoreFactory` of `uix/Settings.kt` receives (`migrations = listOf(...)`), and ONE
+transform function does the work for the permanent store AND for the import of the settings
+(`SettingsExporter.applyImportedPreferences`).
+
+The presence of a key is checked on the raw snapshot of `Preferences` (`contains`, the operator `in`),
+never by a comparison with the default and never with the cached `getSetting()` that substitutes the
+default. The rule of the wave: the new key wins when it is present (including an explicitly written
+`4.0f`); otherwise the old value is transferred when it is a finite number in the range `0.0f..25.0f`
+(including an explicitly written `4.0f`); otherwise the default `4.0f` stays in force; a value that is
+`NaN`, infinite or outside the range is NOT transferred. The old key is removed in the SAME transform
+that transfers the value, and no flag of the completion of the migration exists: the repeated
+execution gives the same result, and the deliberate reset of the new key does not bring the old value
+back.
+
+The import keeps the semantics of the full replacement of the settings: the priority of the keys is
+decided inside the imported set, and the publication of `offline_only` after the import stays in
+force. The temporary `DefaultDataStore` of the direct boot is not migrated.
+
+Three mutations fall: the priority of the new key removed (`theNewKeyWinsOverTheOldKey`: expected
+4.0, got 6.5), the old key not removed (`theMigrationIsOneTime`), the import without the transform
+(`theImportOfAnOldBackupTransfersTheThresholdWithoutARestart`).
+
+The honest limits of the task: the migration is proved on the snapshots in memory (through `migrate`
+and `shouldMigrate`), the direct boot is proved by the code of the path and not by a live device, and
+the import is proved at the level of `applyImportedPreferences` and not with a real backup archive.
+
 
 **The real numbers of the tests of the fully merged tree: @@TESTS20@@**
