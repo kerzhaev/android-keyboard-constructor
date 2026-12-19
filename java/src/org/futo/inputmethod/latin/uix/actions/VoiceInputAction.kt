@@ -45,6 +45,7 @@ import org.futo.inputmethod.latin.uix.getSetting
 import org.futo.inputmethod.latin.uix.setSetting
 import org.futo.inputmethod.latin.uix.settings.SettingsActivity
 import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrModelProvider
+import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrNoLocalModel
 import org.futo.inputmethod.latin.uix.utils.ModelOutputSanitizer
 import org.futo.inputmethod.latin.xlm.UserDictionaryObserver
 import org.futo.inputmethod.updates.openURI
@@ -56,6 +57,7 @@ import org.futo.voiceinput.shared.RecordingSettings
 import org.futo.voiceinput.shared.SoundPlayer
 import org.futo.voiceinput.shared.types.Language
 import org.futo.voiceinput.shared.types.ModelLoader
+import org.futo.voiceinput.shared.types.RemoteTranscriber
 import org.futo.voiceinput.shared.types.getLanguageFromWhisperString
 import org.futo.voiceinput.shared.ui.MicrophoneDeviceState
 import org.futo.voiceinput.shared.whisper.DecodingConfiguration
@@ -116,7 +118,10 @@ class VoiceInputPersistentState(val manager: KeyboardManagerForAction) : Persist
 
 private class VoiceInputActionWindow(
     val manager: KeyboardManagerForAction, val state: VoiceInputPersistentState,
-    val model: ModelLoader, val locales: List<Locale>
+    val model: ModelLoader, val locales: List<Locale>,
+    // The transcriber of the server of the user: it is there in the mode "server",
+    // and it is null in the mode "local".
+    val remoteTranscriber: RemoteTranscriber?,
 ) : ActionWindow(), RecognizerViewListener {
     val context = manager.getContext()
 
@@ -161,7 +166,10 @@ private class VoiceInputActionWindow(
                 requestAudioFocus = requestAudioFocus,
                 canExpandSpace = canExpandSpace,
                 useVADAutoStop = useVAD
-            )
+            ),
+            // The server of the user: in the mode "server" the speech is recognized
+            // there, in the mode "local" there is no transcriber at all.
+            remoteTranscriber = remoteTranscriber
         )
     }
 
@@ -312,23 +320,29 @@ val VoiceInputAction = Action(icon = R.drawable.mic_fill,
         val locales = manager.getActiveLocales()
         val context = manager.getContext()
 
-        // The model of the voice input: the package that the user chose on the screen
-        // of the model of the voice input, or the model of the device when the user
-        // chose nothing.
-        val model = AsrModelProvider.modelFor(
+        // The plan of the voice input: the model on the device and, in the mode
+        // "server", the transcriber that recognizes the speech on the server of the
+        // user. The configuration of the server is the one of the user.
+        val plan = AsrModelProvider.planFor(
             snapshot = AsrModelProvider.readSnapshot(context),
             registry = AsrModelProvider.registry(context),
             deviceModel = ResourceHelper.tryFindingVoiceInputModelForLocale(
                 context, locales.firstOrNull() ?: Locale.ROOT
             ),
+            serverTimeoutMs = AsrModelProvider.readServerTimeoutMs(context),
         )
 
-        if(model == null) {
+        if(plan.model == null && plan.remoteTranscriber == null) {
+            // The mode "local" and no model at all: the user must install one.
             VoiceInputNoModelWindow(locales.firstOrNull() ?: Locale.ROOT)
         } else {
             VoiceInputActionWindow(
                 manager = manager, state = persistentState as VoiceInputPersistentState,
-                locales = locales, model = model
+                locales = locales,
+                // In the mode "server" the model on the device may be absent: the
+                // server of the user does the work.
+                model = plan.model ?: AsrNoLocalModel,
+                remoteTranscriber = plan.remoteTranscriber
             )
         }
     }

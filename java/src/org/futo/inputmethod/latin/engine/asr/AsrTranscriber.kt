@@ -73,11 +73,9 @@ sealed class AsrTranscriptionOutcome {
  * class never logs the body of the request, the samples of the speech and nothing that
  * carries the key.
  *
- * RESERVED: the class is prepared, but NO production code reaches it yet: the wiring of
- * the voice input is the task of the feature "the recognition on the server of the
- * user" ([RESERVED_SERVER_PATH_TASK]). The marker changes no behaviour.
+ * The class is on the path of the product: the bridge of the product builds it out of
+ * the settings of the user and the voice input asks it to recognize the speech.
  */
-@ReservedAsrServerPath
 class AsrTranscriber(
     private val transport: ProviderHttpTransport = ProviderHttpClient.defaultTransport,
     private val networkPolicy: NetworkPolicy = NetworkSwitch.policy(),
