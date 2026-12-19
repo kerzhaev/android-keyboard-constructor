@@ -124,6 +124,12 @@ fun AsrProviderSettingsScreen() {
         }
 
         ScreenTitle(stringResource(R.string.asr_server_title))
+        if (state.mode == AsrMode.SERVER && !state.serverRecognitionConnected) {
+            // The recognition on a server of the user is not connected yet: the speech
+            // is recognized on the device. The configuration is kept, the task that
+            // connects the server will use it.
+            Tip(stringResource(R.string.asr_server_not_connected))
+        }
         if (state.offlineOnly) {
             // The keyboard works offline: the server of the user cannot be used
             // and the layer of the voice input falls back to the local model.

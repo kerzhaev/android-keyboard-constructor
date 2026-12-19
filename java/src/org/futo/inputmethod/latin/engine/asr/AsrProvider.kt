@@ -42,7 +42,23 @@ data class AsrResolution(
     val server: AsrServerConfig?,
     val usedFallback: Boolean,
     val reason: String?,
-)
+) {
+
+    /**
+     * The key of the user never appears in the printed resolution.
+     *
+     * The generated `toString()` of a data class prints every field: the key of the
+     * user would end up in a crash report or in a log line. The configuration of the
+     * server prints the key masked, therefore the resolution prints it masked too.
+     */
+    override fun toString(): String = "AsrResolution(" +
+        "mode=$mode, " +
+        "localPackageKey=$localPackageKey, " +
+        "server=$server, " +
+        "usedFallback=$usedFallback, " +
+        "reason=$reason" +
+        ")"
+}
 
 /**
  * The layer that chooses the backend of the voice input.

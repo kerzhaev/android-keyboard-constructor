@@ -196,6 +196,62 @@ class AsrProviderTest {
         assertEquals(payload.absolutePath, (loader as ModelFileFile).file.absolutePath)
     }
 
+    @Test
+    fun theChosenPackageIsTheLoaderOfTheVoiceInput() {
+        val root = tempRoot()
+        val key = installPackage(root, withPayload = true)
+        val registry = AsrRegistry(packages = ModelPackageDownloader(root))
+
+        val loader = registry.modelLoaderFor(key)
+
+        // The payload of the package is opened by the loader of the existing voice input.
+        assertNotNull(loader)
+        assertTrue(loader is ModelFileFile)
+        val payload = File(root, key).resolve(PAYLOAD_NAME)
+        assertEquals(payload.absolutePath, (loader as ModelFileFile).file.absolutePath)
+    }
+
+    @Test
+    fun withoutAChoiceThereIsNoLoader() {
+        val registry = AsrRegistry(packages = ModelPackageDownloader(tempRoot()))
+
+        // Without a choice of the user the built in model of the device is used: the
+        // voice input must not open any file of the packages.
+        assertNull(registry.modelLoaderFor(null))
+        assertNull(registry.modelLoaderFor(""))
+    }
+
+    @Test
+    fun aPackageThatIsNotInstalledHasNoLoader() {
+        val root = tempRoot()
+        val key = installPackage(root, withPayload = false)
+        val registry = AsrRegistry(packages = ModelPackageDownloader(root))
+
+        assertNull(registry.modelLoaderFor(key))
+    }
+
+    @Test
+    fun theLocalResolutionNeverReachesTheNetwork() {
+        val root = tempRoot()
+        val key = installPackage(root, withPayload = true)
+        val transport = RecordingTransport()
+        val registry = AsrRegistry(
+            packages = ModelPackageDownloader(root),
+            transport = transport,
+        )
+
+        val resolution = registry.resolveLocal(
+            AsrSelection(mode = AsrMode.LOCAL, localPackageKey = key)
+        )
+
+        assertEquals(AsrMode.LOCAL, resolution.mode)
+        assertEquals(key, resolution.localPackageKey)
+        assertFalse(resolution.usedFallback)
+        // Nothing left the device.
+        assertEquals(0, transport.callCount)
+        assertNull(transport.lastRequest)
+    }
+
     // ------------------------------------------------ the server of the user
 
     @Test
@@ -348,6 +404,29 @@ class AsrProviderTest {
         // The text of the failure carries no secret.
         assertFalse(resolution.reason!!.contains(API_KEY))
         assertTrue(logger.messages.none { message -> message.contains(API_KEY) })
+    }
+
+    @Test
+    fun theKeyOfTheUserIsNeverPrinted() {
+        val config = AsrServerConfig(
+            baseUrl = "https://asr.example.org",
+            apiKey = API_KEY,
+            model = "whisper-1",
+        )
+        val resolution = AsrResolution(
+            mode = AsrMode.SERVER,
+            localPackageKey = null,
+            server = config,
+            usedFallback = false,
+            reason = null,
+        )
+
+        // The configuration of the server and the resolution are printed in a crash
+        // report: the key of the user must not be a part of them.
+        assertFalse(config.toString().contains(API_KEY))
+        assertTrue(config.toString().contains("apiKey=***"))
+        assertFalse(resolution.toString().contains(API_KEY))
+        assertTrue(resolution.toString().contains("apiKey=***"))
     }
 
     // ------------------------------------------------ the rule of the endpoint

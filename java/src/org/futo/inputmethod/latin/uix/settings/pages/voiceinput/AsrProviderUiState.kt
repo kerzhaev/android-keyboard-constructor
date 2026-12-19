@@ -77,6 +77,14 @@ data class AsrUiState(
     val apiKeyMasked: Boolean = true,
     /** True when the keyboard works offline: the server cannot be used then. */
     val offlineOnly: Boolean = false,
+    /**
+     * True when the recognition on the server of the user is connected.
+     *
+     * The recognition on a server of the user is not implemented yet: the speech is
+     * always recognized on the device. The screen says so instead of promising a
+     * recognition that does not happen.
+     */
+    val serverRecognitionConnected: Boolean = false,
     /** The warnings of the choice that cannot be honoured. */
     val warnings: List<AsrWarning> = emptyList(),
     /** True while a value is written into the settings. */
@@ -99,6 +107,7 @@ data class AsrUiState(
         "serverModel=$serverModel, " +
         "apiKeyMasked=$apiKeyMasked, " +
         "offlineOnly=$offlineOnly, " +
+        "serverRecognitionConnected=$serverRecognitionConnected, " +
         "warnings=$warnings, " +
         "busy=$busy" +
         ")"

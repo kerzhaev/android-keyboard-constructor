@@ -38,7 +38,22 @@ data class AsrServerConfig(
     val apiKey: String,
     val model: String,
     val timeoutMs: Int = 1500,
-)
+) {
+
+    /**
+     * The key of the user never appears in the printed configuration.
+     *
+     * The generated `toString()` of a data class prints every field: the key of the
+     * user would end up in a crash report or in a log line. The configuration prints
+     * the key masked, exactly like the state and the snapshot of the screen do.
+     */
+    override fun toString(): String = "AsrServerConfig(" +
+        "baseUrl=$baseUrl, " +
+        "apiKey=***, " +
+        "model=$model, " +
+        "timeoutMs=$timeoutMs" +
+        ")"
+}
 
 /**
  * The outcome of the check of the server of the user.

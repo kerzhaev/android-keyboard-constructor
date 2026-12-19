@@ -97,9 +97,19 @@ class LocalAsrProvider(
 
     override val requiresNetwork: Boolean = false
 
-    override suspend fun resolve(selection: AsrSelection): AsrResolution {
-        val key = selection.localPackageKey
-        if (key.isNullOrBlank()) {
+    override suspend fun resolve(selection: AsrSelection): AsrResolution =
+        resolveLocal(selection.localPackageKey)
+
+    /**
+     * The resolution of the local path, without any network.
+     *
+     * The local path never leaves the device: the resolution can be made at once,
+     * therefore the voice input can ask for the model of the device without a
+     * coroutine and without ever reaching the server of the user.
+     */
+    fun resolveLocal(localPackageKey: String?): AsrResolution {
+        val key = localPackageKey?.takeIf { it.isNotBlank() }
+        if (key == null) {
             // No package was chosen: the built in Whisper model, exactly as before this
             // layer existed.
             return AsrResolution(

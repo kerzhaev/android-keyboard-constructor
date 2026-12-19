@@ -44,6 +44,7 @@ import org.futo.inputmethod.latin.uix.VERBOSE_PROGRESS
 import org.futo.inputmethod.latin.uix.getSetting
 import org.futo.inputmethod.latin.uix.setSetting
 import org.futo.inputmethod.latin.uix.settings.SettingsActivity
+import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrModelProvider
 import org.futo.inputmethod.latin.uix.utils.ModelOutputSanitizer
 import org.futo.inputmethod.latin.xlm.UserDictionaryObserver
 import org.futo.inputmethod.updates.openURI
@@ -309,8 +310,18 @@ val VoiceInputAction = Action(icon = R.drawable.mic_fill,
     persistentState = { VoiceInputPersistentState(it) },
     windowImpl = { manager, persistentState ->
         val locales = manager.getActiveLocales()
+        val context = manager.getContext()
 
-        val model = ResourceHelper.tryFindingVoiceInputModelForLocale(manager.getContext(), locales.firstOrNull() ?: Locale.ROOT)
+        // The model of the voice input: the package that the user chose on the screen
+        // of the model of the voice input, or the model of the device when the user
+        // chose nothing.
+        val model = AsrModelProvider.modelFor(
+            snapshot = AsrModelProvider.readSnapshot(context),
+            registry = AsrModelProvider.registry(context),
+            deviceModel = ResourceHelper.tryFindingVoiceInputModelForLocale(
+                context, locales.firstOrNull() ?: Locale.ROOT
+            ),
+        )
 
         if(model == null) {
             VoiceInputNoModelWindow(locales.firstOrNull() ?: Locale.ROOT)
