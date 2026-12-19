@@ -6,6 +6,8 @@ variables:
   GIT_SUBMODULE_FORCE_HTTPS: "true"
   GIT_STRATEGY: clone
   GIT_DEPTH: 0
+  # The manifest of the application, the one of the source set "main". The guard of the permission of the network reads it in EVERY job that ships a release, the same way the test InternetPermissionTest reads it.
+  APPLICATION_MANIFEST: "java/AndroidManifest.xml"
 
 stages: # List of stages for jobs, and their order of execution
   - sync_translations
@@ -41,6 +43,8 @@ buildUnstableBranch:
     - echo $VERSION_CODE $VERSION_NAME
     - ./setUpPropertiesCI.sh
   script:
+    # The guard of the BASE manifest of the application: the permission of the network must be there, the same way the test InternetPermissionTest checks it. The guard must not be weaker than the test, therefore it stands in EVERY job that ships a release.
+    - if ! grep -q "android.permission.INTERNET" "$APPLICATION_MANIFEST"; then echo "The permission of the network is missing in the base manifest of the application"; exit 1; fi
     - gradle assembleUnstableRelease -s
     - mv build/outputs/apk/unstable/release/latinime-unstable-release.apk ./keyboard-unstable-$VERSION_NAME.apk
     - ./uploadNightlyBranch.sh ./keyboard-unstable-$VERSION_NAME.apk $VERSION_CODE $VERSION_NAME $GIT_BRANCH
@@ -61,6 +65,8 @@ buildUnstable:
     - echo $VERSION_CODE $VERSION_NAME
     - ./setUpPropertiesCI.sh
   script:
+    # The guard of the BASE manifest of the application: the permission of the network must be there, the same way the test InternetPermissionTest checks it. The guard must not be weaker than the test, therefore it stands in EVERY job that ships a release.
+    - if ! grep -q "android.permission.INTERNET" "$APPLICATION_MANIFEST"; then echo "The permission of the network is missing in the base manifest of the application"; exit 1; fi
     - gradle signingReport
     - gradle assembleUnstableRelease -s
     - mv build/outputs/apk/unstable/release/latinime-unstable-release.apk ./keyboard-unstable-$VERSION_NAME.apk
@@ -89,6 +95,8 @@ buildStable:
     - echo $VERSION_CODE $VERSION_NAME
     - ./setUpPropertiesCI.sh
   script:
+    # The guard of the BASE manifest of the application: the permission of the network must be there, the same way the test InternetPermissionTest checks it. The guard must not be weaker than the test, therefore it stands in EVERY job that ships a release.
+    - if ! grep -q "android.permission.INTERNET" "$APPLICATION_MANIFEST"; then echo "The permission of the network is missing in the base manifest of the application"; exit 1; fi
     - gradle updateBundleResources -s
     - gradle bundlePlaystoreRelease -s
     - gradle assembleStableRelease -s
