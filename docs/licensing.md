@@ -48,18 +48,32 @@ What the license allows, in the terms of `LICENSE.md`:
   modified copy must carry a prominent notice stating that the software was modified.
 
 The upstream files that the constructor project changed keep the license of the upstream project.
-The files it changed are: `.gitignore`, `NOTICE`, `README.md`,
+The files it changed are:
+`.gitignore`,
+`build.gradle`,
 `common/src/org/futo/inputmethod/latin/common/NativeSuggestOptions.java`,
+`java/res/values/strings.xml`,
 `java/src/org/futo/inputmethod/latin/BinaryDictionary.java`,
 `java/src/org/futo/inputmethod/latin/DictionaryFacilitatorImpl.java`,
+`java/src/org/futo/inputmethod/latin/inputlogic/InputLogic.java`,
+`java/src/org/futo/inputmethod/latin/LatinIME.kt`,
 `java/src/org/futo/inputmethod/latin/network/HttpUrlConnectionBuilder.java`,
+`java/src/org/futo/inputmethod/latin/uix/actions/Registry.kt`,
+`java/src/org/futo/inputmethod/latin/uix/actions/VoiceInputAction.kt`,
 `java/src/org/futo/inputmethod/latin/uix/settings/pages/AdvancedParameters.kt`,
+`java/src/org/futo/inputmethod/latin/uix/settings/pages/VoiceInput.kt`,
+`java/src/org/futo/inputmethod/latin/uix/settings/SettingsNavigator.kt`,
+`java/src/org/futo/inputmethod/latin/uix/SettingsExporter.kt`,
 `java/src/org/futo/inputmethod/latin/xlm/LanguageModel.kt`,
 `java/src/org/futo/inputmethod/latin/xlm/LanguageModelFacilitator.kt`,
 `java/src/org/futo/inputmethod/latin/xlm/ModelPaths.kt`,
 `java/src/org/futo/inputmethod/updates/UpdateChecking.kt`,
-`native/jni/src/suggest/core/policy/weighting.cpp` and
-`native/jni/src/suggest/core/suggest_options.h`.
+`native/jni/src/suggest/core/policy/weighting.cpp`,
+`native/jni/src/suggest/core/suggest_options.h`,
+`NOTICE`,
+`README.md`,
+`voiceinput-shared/src/main/java/org/futo/voiceinput/shared/AudioRecognizer.kt`,
+`voiceinput-shared/src/main/java/org/futo/voiceinput/shared/RecognizerView.kt`.
 
 ## The files added by the constructor project
 
