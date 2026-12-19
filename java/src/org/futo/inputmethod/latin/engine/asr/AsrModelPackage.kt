@@ -26,8 +26,8 @@ import org.futo.voiceinput.shared.types.ModelFileFile
  *
  * The installed package and its loader are on the path of the product: the voice input
  * opens the payload of the package that the user chose. The parsing of the manifest
- * belongs to the reserved path of the recognition on the server of the user, it is
- * marked as such.
+ * belongs to the reserved path of the catalog of the packages of the voice input, it
+ * is marked as such.
  */
 object AsrModelPackage {
 
@@ -41,12 +41,12 @@ object AsrModelPackage {
      * checksum rule and the known features are the same for every package. On top of that
      * the manifest of an ASR package must declare the feature [FEATURE].
      *
-     * RESERVED: no production code calls this function, only the tests of the reserved
-     * path do. It belongs to the prepared implementation of the feature "the
-     * recognition on the server of the user" and it waits for the task
-     * [RESERVED_SERVER_PATH_TASK]. It must NOT be deleted.
+     * RESERVED: no production code calls this function, only the tests of the layer do.
+     * It belongs to the catalog of the packages of the voice input: the source of that
+     * catalog is not decided yet, therefore it waits for the task
+     * [RESERVED_ASR_PACKAGE_CATALOG_TASK]. It must NOT be deleted.
      */
-    @ReservedAsrServerPath
+    @ReservedAsrPackageCatalogPath
     fun parseManifest(json: String): ModelPackageValidation {
         val validation = ModelPackageValidator.parseAndValidate(json)
         if (validation !is ModelPackageValidation.Valid) {

@@ -19,33 +19,29 @@ import org.futo.inputmethod.latin.network.NetworkSwitch
 import org.futo.voiceinput.shared.types.ModelLoader
 
 /**
- * The name of the task that the reserved path of the recognition waits for.
+ * The name of the task that the reserved path of the catalog of the packages of the
+ * voice input waits for.
  *
- * RESERVED: the path of the recognition on the server of the user is prepared in this
- * package, but it is NOT wired into the product. The task that will wire it is the
- * one of the feature "the recognition on the server of the user": it sends the
- * recognition request to the server of the user and it makes the mode "server" of
- * the screen of the choice real.
+ * RESERVED: the source of the catalog of the packages of the voice input is not
+ * decided yet. The path of the recognition on the server of the user is CONNECTED:
+ * the production code reaches it, the product builds the transcriber out of the
+ * settings of the user and the voice input uses it.
  */
-const val RESERVED_SERVER_PATH_TASK: String =
-    "the recognition on the server of the user (asr-server-recognition)"
+const val RESERVED_ASR_PACKAGE_CATALOG_TASK: String =
+    "the source of the catalog of the packages of the voice input (asr-package-catalog)"
 
 /**
- * Marks a member of the reserved path of the recognition on the server of the user.
+ * Marks a member of the reserved path of the catalog of the packages of the voice
+ * input.
  *
- * RESERVED: the member belongs to the prepared implementation of the feature
- * "the recognition on the server of the user". NO production code reaches it: the
- * product always recognizes the speech on the device, through
- * `AsrModelProvider.modelFor`, and the screen of the choice says so to the user
- * (the tip `asr_server_not_connected`).
+ * RESERVED: the member belongs to the catalog of the packages of the voice input:
+ * the source of that catalog is not decided yet, therefore the member waits for the
+ * task [RESERVED_ASR_PACKAGE_CATALOG_TASK].
  *
- * The reason: the request of the recognition itself does not exist yet, the client
- * of the server only checks that the server is alive and that it knows the model of
- * the user. The path waits for the task [RESERVED_SERVER_PATH_TASK] and it must NOT
- * be deleted: that task will need it.
+ * The path of the recognition on the server of the user is CONNECTED: it carries no
+ * marker any more, the production code reaches it.
  *
- * The marker changes no behaviour: the tests of the path keep working, they prove
- * that the prepared code is correct when it will be wired.
+ * The marker changes no behaviour: it only says what waits.
  */
 @Retention(AnnotationRetention.RUNTIME)
 @Target(
@@ -54,7 +50,7 @@ const val RESERVED_SERVER_PATH_TASK: String =
     AnnotationTarget.PROPERTY,
     AnnotationTarget.PROPERTY_GETTER,
 )
-annotation class ReservedAsrServerPath
+annotation class ReservedAsrPackageCatalogPath
 
 /**
  * The registry of the backends of the voice input.
@@ -66,12 +62,11 @@ annotation class ReservedAsrServerPath
  * hands it over. It does not read the datastore either, therefore the keys of the
  * settings of the voice input belong to the task of the user interface.
  *
- * RESERVED: the backend of the server of the user is prepared here, but NO
- * production code reaches it. The product always recognizes the speech on the
- * device: the choice of the model of the voice input goes through
- * `AsrModelProvider.modelFor`, which only asks the local path. The members that
- * lead to the server of the user carry the marker [ReservedAsrServerPath] and they
- * wait for the task [RESERVED_SERVER_PATH_TASK].
+ * The path of the server of the user is CONNECTED: the production code reaches it.
+ * The product builds the transcriber out of the settings of the user and the voice
+ * input uses it (see `AsrModelProvider`). The only reserved path of the layer is the
+ * catalog of the packages of the voice input: its members carry the marker
+ * [ReservedAsrPackageCatalogPath].
  */
 class AsrRegistry(
     /**
@@ -81,9 +76,9 @@ class AsrRegistry(
      * then falls back to the built in Whisper model.
      */
     private val packages: ModelPackageDownloader? = null,
-    transport: ProviderHttpTransport = ProviderHttpClient.defaultTransport,
-    networkPolicy: NetworkPolicy = NetworkSwitch.policy(),
-    logger: ProviderLogger = AndroidProviderLogger,
+    private val transport: ProviderHttpTransport = ProviderHttpClient.defaultTransport,
+    private val networkPolicy: NetworkPolicy = NetworkSwitch.policy(),
+    private val logger: ProviderLogger = AndroidProviderLogger,
 ) : AsrProvider {
 
     /**
@@ -100,12 +95,23 @@ class AsrRegistry(
     /**
      * The backend that recognizes the speech on the server of the user.
      *
-     * RESERVED: no production code reaches this backend. The product recognizes the
-     * speech on the device, therefore the server of the user is never asked. The
-     * backend waits for the task [RESERVED_SERVER_PATH_TASK].
+     * The backend is used by the product: it checks that the server of the user
+     * answers before the speech is sent to it.
      */
-    @get:ReservedAsrServerPath
     val server: AsrProvider = ServerAsrProvider(AsrServerClient(transport, networkPolicy, logger))
+
+    /**
+     * The engine that recognizes the speech on the server of the user.
+     *
+     * The engine is built with the transport, the policy of the network and the
+     * logger of the registry: there is ONE HTTP stack and ONE policy of the network
+     * in the tree.
+     *
+     * The configuration of the user (the address, the key, the model and the
+     * deadline) is given to the engine by the caller, at every request: it is the
+     * bridge of the product that reads it (see `AsrModelProvider`).
+     */
+    fun transcriber(): AsrTranscriber = AsrTranscriber(transport, networkPolicy, logger)
 
     override val id: String = ID
 
@@ -118,11 +124,10 @@ class AsrRegistry(
     /**
      * The backend of a mode.
      *
-     * RESERVED: the branch of the server of the user is prepared, but the product
-     * never asks for it: `AsrModelProvider.modelFor` resolves the local path
-     * instead. The function waits for the task [RESERVED_SERVER_PATH_TASK].
+     * The product asks for the backend of the mode of the user: the local backend
+     * for the mode "local", the backend of the server of the user for the mode
+     * "server".
      */
-    @ReservedAsrServerPath
     fun providerFor(mode: AsrMode): AsrProvider = when (mode) {
         AsrMode.LOCAL -> local
         AsrMode.SERVER -> server
@@ -131,12 +136,10 @@ class AsrRegistry(
     /**
      * The resolution of a selection, through the backend of its mode.
      *
-     * RESERVED: no production code calls this function. The product resolves the
-     * local path with [resolveLocal], therefore the speech is never recognized on the
-     * server of the user. The function waits for the task
-     * [RESERVED_SERVER_PATH_TASK].
+     * The resolution of the mode "server" asks the server of the user whether it can
+     * be used: a server that does not answer degrades to the local path, so that the
+     * voice input of the keyboard keeps working.
      */
-    @ReservedAsrServerPath
     override suspend fun resolve(selection: AsrSelection): AsrResolution =
         providerFor(selection.mode).resolve(selection)
 

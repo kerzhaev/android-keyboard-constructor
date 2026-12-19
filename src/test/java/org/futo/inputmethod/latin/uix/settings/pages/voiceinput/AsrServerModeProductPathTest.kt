@@ -23,7 +23,7 @@ import org.futo.inputmethod.latin.engine.asr.AsrRegistry
 import org.futo.inputmethod.latin.engine.asr.AsrSelection
 import org.futo.inputmethod.latin.engine.asr.AsrServerClient
 import org.futo.inputmethod.latin.engine.asr.AsrServerConfig
-import org.futo.inputmethod.latin.engine.asr.ReservedAsrServerPath
+import org.futo.inputmethod.latin.engine.asr.ReservedAsrPackageCatalogPath
 import org.futo.inputmethod.latin.engine.asr.ServerAsrProvider
 import org.futo.inputmethod.latin.engine.models.ModelPackageDownloader
 import org.futo.inputmethod.latin.engine.models.modelPackageManifestToJson
@@ -31,34 +31,33 @@ import org.futo.inputmethod.latin.engine.provider.ProviderHttpRequest
 import org.futo.inputmethod.latin.engine.provider.ProviderHttpResponse
 import org.futo.inputmethod.latin.engine.provider.ProviderHttpTransport
 import org.futo.inputmethod.latin.engine.provider.ProviderLogger
+import org.futo.inputmethod.latin.network.OfflineOnlyNetworkPolicy
 import org.futo.inputmethod.latin.uix.SettingsKey
 import org.futo.voiceinput.shared.types.ModelFileFile
 import org.futo.voiceinput.shared.types.ModelLoader
+import org.futo.voiceinput.shared.types.RemoteTranscription
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The promise of the product path of the recognition, pinned.
+ * The promise of the product path, pinned.
  *
  * The path of the product is: the snapshot of the settings of the user (the mode is
- * "server") -> [AsrModelProvider.modelFor] -> the model that the voice input really
- * uses, and the state of the screen of the choice.
+ * "server") -> [AsrModelProvider.planFor] -> the transcriber that the voice input
+ * really uses, and the state of the screen of the choice.
  *
- * The promise is: the mode "server" of the user does NOT recognize the speech on the
- * server of the user yet. The speech is recognized on the device, the server of the
- * user is never asked, and the screen says so to the user (the tip
- * `asr_server_not_connected`).
+ * The promise is: in the mode "server" the product builds the transcriber out of the
+ * settings of the user (the address, the key, the model and the deadline) and hands
+ * it to the voice input. The transport of the server stays untouched until the user
+ * speaks: nothing leaves the device before that.
  *
- * The tests of the reserved path itself live in the suite of the layer
- * (`AsrProviderTest`): they call `AsrRegistry.resolve`, a function that the
- * product never calls, therefore they prove that the prepared code is correct, not
- * that the product honours it. This suite proves the opposite: the product does NOT
- * reach the reserved path.
+ * The tests of the layer itself live in the suite of the layer (`AsrProviderTest`):
+ * they call `AsrRegistry.resolve`, the function that asks the server of the user
+ * whether it can be used.
  *
  * The tests run on a plain JVM: the transport of the server is a fake that counts
  * the calls, therefore no network call happens and the counter proves that nothing
@@ -69,7 +68,7 @@ class AsrServerModeProductPathTest {
     // ------------------------------------------- the promise of the product path
 
     @Test
-    fun theServerModeUsesTheModelOfTheDeviceAndNeverReachesTheServer() {
+    fun theServerModeBuildsTheTranscriberOutOfTheSettingsOfTheUser() = runBlocking {
         // The settings of the user: the mode is "server" and the server is configured.
         val snapshot = AsrSettingsSnapshot(
             mode = "server",
@@ -79,31 +78,44 @@ class AsrServerModeProductPathTest {
         )
         val transport = CountingTransport()
         val registry = registryOf(transport = transport)
-        val deviceModel = deviceModel()
 
-        val model = AsrModelProvider.modelFor(
+        val plan = AsrModelProvider.planFor(
             snapshot = snapshot,
             registry = registry,
-            deviceModel = deviceModel,
+            deviceModel = null,
+            serverTimeoutMs = ProviderSettings.AsrServerTimeoutMs.default,
         )
 
-        // The product uses the model of the device: the mode "server" is not connected
-        // yet, the speech is recognized on the device.
-        assertSame("the model of the device must be used", deviceModel, model)
+        // The mode of the user is the mode of the product: the speech is recognized
+        // on the server of the user.
+        assertEquals(AsrMode.SERVER, plan.mode)
+        assertNotNull("the mode server must build a transcriber", plan.remoteTranscriber)
 
-        // The server of the user is never asked: nothing left the device.
+        // The transcriber is built out of the settings of the user: the address, the
+        // key, the model and the deadline.
+        val config = plan.serverConfig
+        assertNotNull("the mode server must build a configuration", config)
+        assertEquals("https://asr.example.org", config!!.baseUrl)
+        assertEquals("the-key-of-the-user", config.apiKey)
+        assertEquals("whisper-1", config.model)
+        assertEquals(ProviderSettings.AsrServerTimeoutMs.default, config.timeoutMs)
+
+        // The transport of the server stays untouched until the user speaks: nothing
+        // left the device.
         assertEquals("the transport of the server must stay untouched", 0, transport.callCount)
         assertNull(transport.lastRequest)
 
-        // The screen says that the mode of the server is not connected.
-        val state = screenStateOf(snapshot)
-        assertEquals(AsrMode.SERVER, state.mode)
-        assertEquals(
-            "the screen must show the tip that says that the server mode is not connected",
-            R.string.asr_server_not_connected,
-            state.serverNotConnectedTipRes,
-        )
-        assertFalse("the recognition on the server is not connected", state.serverRecognitionConnected)
+        // When the user speaks, the request goes to the server of the user, and the
+        // key of the user travels in the header of the request only.
+        val outcome = plan.remoteTranscriber!!.transcribe(floatArrayOf(0f, 0.5f, -0.5f), 16000)
+        assertTrue("the server must answer with the text: " + outcome, outcome is RemoteTranscription.Text)
+        assertEquals("hello", (outcome as RemoteTranscription.Text).text)
+        assertEquals(1, transport.callCount)
+        val sent = transport.lastRequest
+        assertNotNull(sent)
+        assertEquals("https://asr.example.org/v1/audio/transcriptions", sent!!.url)
+        assertEquals("Bearer the-key-of-the-user", sent.headers["Authorization"])
+        assertNull(sent.body)
     }
 
     @Test
@@ -178,50 +190,53 @@ class AsrServerModeProductPathTest {
         )
     }
 
-    // ------------------------------------------------ the reserved path itself
+    // ------------------------------------------- the path of the server of the user
 
     @Test
-    fun theReservedServerPathIsMarkedAsReservedInTheCode() {
-        // The path exists and it is prepared, but no production code reaches it: the
-        // marker in the code says so, so that the path cannot rot silently.
-        assertTrue(
-            "the registry must mark the entry point of the reserved path",
+    fun thePathOfTheServerIsConnectedAndCarriesNoMarkerOfAReservedPath() {
+        // The path of the server is connected: the production code reaches it, the
+        // entry points carry no marker of a reserved path any more.
+        assertFalse(
+            "the registry must not mark the entry point of the path of the server",
             AsrRegistry::class.java.getDeclaredMethod("providerFor", AsrMode::class.java)
-                .isAnnotationPresent(ReservedAsrServerPath::class.java),
+                .isAnnotationPresent(ReservedAsrPackageCatalogPath::class.java),
         )
-        assertTrue(
-            "the registry must mark the resolution of the reserved path",
+        assertFalse(
+            "the registry must not mark the resolution of the path of the server",
             AsrRegistry::class.java.getDeclaredMethod(
                 "resolve",
                 AsrSelection::class.java,
                 Continuation::class.java,
-            ).isAnnotationPresent(ReservedAsrServerPath::class.java),
+            ).isAnnotationPresent(ReservedAsrPackageCatalogPath::class.java),
         )
-        assertTrue(
-            "the registry must mark the backend of the server of the user",
+        assertFalse(
+            "the registry must not mark the backend of the server of the user",
             AsrRegistry::class.java.getDeclaredMethod("getServer")
-                .isAnnotationPresent(ReservedAsrServerPath::class.java),
+                .isAnnotationPresent(ReservedAsrPackageCatalogPath::class.java),
         )
-        assertTrue(
-            "the client of the server must be marked as reserved",
-            AsrServerClient::class.java.isAnnotationPresent(ReservedAsrServerPath::class.java),
+        assertFalse(
+            "the client of the server must not be marked as reserved",
+            AsrServerClient::class.java.isAnnotationPresent(ReservedAsrPackageCatalogPath::class.java),
         )
-        assertTrue(
-            "the check of the server must be marked as reserved",
+        assertFalse(
+            "the check of the server must not be marked as reserved",
             AsrServerClient::class.java.getDeclaredMethod(
                 "probe",
                 AsrServerConfig::class.java,
                 Continuation::class.java,
-            ).isAnnotationPresent(ReservedAsrServerPath::class.java),
+            ).isAnnotationPresent(ReservedAsrPackageCatalogPath::class.java),
         )
-        assertTrue(
-            "the backend of the server must be marked as reserved",
-            ServerAsrProvider::class.java.isAnnotationPresent(ReservedAsrServerPath::class.java),
+        assertFalse(
+            "the backend of the server must not be marked as reserved",
+            ServerAsrProvider::class.java.isAnnotationPresent(ReservedAsrPackageCatalogPath::class.java),
         )
+        // The parsing of the manifest of an ASR package is still reserved: it belongs
+        // to the catalog of the packages of the voice input and the source of that
+        // catalog is not decided yet.
         assertTrue(
             "the parsing of the manifest of an ASR package must be marked as reserved",
             AsrModelPackage::class.java.getDeclaredMethod("parseManifest", String::class.java)
-                .isAnnotationPresent(ReservedAsrServerPath::class.java),
+                .isAnnotationPresent(ReservedAsrPackageCatalogPath::class.java),
         )
     }
 
@@ -236,6 +251,7 @@ class AsrServerModeProductPathTest {
     ): AsrRegistry = AsrRegistry(
         packages = ModelPackageDownloader(root),
         transport = transport,
+        networkPolicy = OfflineOnlyNetworkPolicy { false },
         logger = RecordingLogger(),
     )
 
@@ -361,7 +377,7 @@ class AsrServerModeProductPathTest {
         override fun execute(request: ProviderHttpRequest): ProviderHttpResponse {
             callCount++
             lastRequest = request
-            return ProviderHttpResponse(200, "{\"data\":[{\"id\":\"whisper-1\"}]}")
+            return ProviderHttpResponse(200, "{\"data\":[{\"id\":\"whisper-1\"}],\"text\":\"hello\"}")
         }
     }
 
