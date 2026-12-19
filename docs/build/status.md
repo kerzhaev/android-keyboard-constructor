@@ -1719,3 +1719,44 @@ The APK of the merged tree (`build/outputs/apk/unstable/debug/android-keyboard-u
   two hits), the log of the engine holds no `asr:` line of a failure, and the crash buffer of
   the device is empty;
 - the APK declares the permission of the network (`aapt2 dump permissions`).
+
+## Wave 16 (the manufacturer of the device is read safely)
+
+The upstream keyboard reads `Build.MANUFACTURER` in the property `UseTransparentNavbar` of the
+file `java/src/org/futo/inputmethod/latin/LatinIME.kt`. The platform of the unit tests leaves
+that field NULL, therefore the class of that file cannot be initialized on a plain JVM, and
+every test that reaches it dies with `NullPointerException: MANUFACTURER must not be null`
+before its first assertion. The test of the row of the home screen (the wave 15) had to work
+around that with `sun.misc.Unsafe` and a stub of the platform.
+
+The contract of the wave is frozen in `docs/parallel/contracts.md` (the section "The wave 16:
+the manufacturer of the device is read safely", the commit `4209589`, corrected by `060c95b`).
+
+| ID | Task | Branch | State |
+|---|---|---|---|
+| T66 | the manufacturer of the device is read safely | `agent/T66` | **merged** - `ff1a8db` |
+
+The line of the upstream reads the field safely now: `Build.MANUFACTURER.orEmpty()`. The
+compiler turns `orEmpty()` of a platform value into a BRANCH on the null, therefore the class
+initializes on a plain JVM, and the behaviour on a device does not change.
+
+The workaround goes with it: the test of the row of the home screen reads the list of the home
+screen directly, without `sun.misc.Unsafe` and without writing a `static final` field of the
+platform (-39/+5 lines in the test).
+
+### The proof of the wave is the bytecode, and the mutation is the product
+
+The proof of the promise is the BYTECODE of the compiled class (`javap -c -p`): the read of
+the field is followed by a branch on the null (`ifnonnull`), and not by a check that throws.
+
+The mutation of the orchestrator: the line was put back to the form of the upstream
+(`!Build.MANUFACTURER.lowercase()...`), the tree was rebuilt and the full suite FAILED: 731
+tests, 1 failure, `theHomeScreenHoldsOneRowOfTheConstructorAndItOpensTheRouteOfTheGroup ::
+java.lang.ExceptionInInitializerError`. The line was restored and the suite was green again.
+
+A build that runs CONCURRENTLY with another build in the same tree leaves a stale class in the
+output directory, therefore the numbers of the orchestrator are reliable only when no other
+build runs in that tree. The measurement of this wave was made with the tree free.
+
+The real numbers of the tests of the merged tree (`060c95b`): **731 tests in 56 suites,
+0 failures, 0 errors, 0 skipped** (`--rerun-tasks`, the counters of the XML reports).
