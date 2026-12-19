@@ -25,11 +25,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.delay
+import org.futo.inputmethod.latin.R
 import org.futo.inputmethod.latin.engine.provider.ProviderRequestLog
 import org.futo.inputmethod.latin.engine.provider.ProviderRequestLogEntry
 import org.futo.inputmethod.latin.uix.settings.BottomSpacer
@@ -58,6 +60,12 @@ import java.util.Locale
  * The switch of the content reads and writes the setting `ai_provider_log_write_content`
  * through the backend of the settings: the state that the screen shows is the one of the
  * setting and the value that the user chose is the one that the engine reads.
+ *
+ * The switch of the beginning does the same with the setting
+ * `ai_provider_log_content_prefix_only`: it says that the journal keeps only the first
+ * characters of the content, and it only makes sense when the content is written at all.
+ * The screen shows the mark of a content that was cut, so that a cut text is never shown
+ * as a whole text.
  *
  * The screen is exported but it is not registered in the navigation yet: the navigation of the
  * provider settings is the work of another task.
@@ -98,6 +106,19 @@ fun ProviderLogScreen(navController: NavHostController = rememberNavController()
             // The switch writes the setting of the application: the engine reads it with
             // the settings of the request and it decides what the journal writes.
             setValue = { value -> viewModel.onWriteContentChanged(value) },
+        )
+
+        SettingToggleRaw(
+            title = stringResource(R.string.provider_log_prefix_only_title),
+            subtitle = stringResource(
+                R.string.provider_log_prefix_only_subtitle,
+                ProviderRequestLog.CONTENT_PREFIX_CHARS,
+            ),
+            enabled = state.contentPrefixOnly,
+            // The switch writes the setting of the application: the engine reads it with
+            // the settings of the request and hands it over to the journal, which keeps
+            // only the beginning of the content.
+            setValue = { value -> viewModel.onContentPrefixOnlyChanged(value) },
         )
 
         ScreenTitle("Entries")
@@ -153,18 +174,28 @@ private fun ProviderLogEntryView(entry: ProviderRequestLogEntry, timeFormat: Sim
         )
         entry.requestContent?.let { content ->
             Text(
-                text = "request: $content",
+                text = "request: $content" + cutMark(entry.requestContentTruncated),
                 style = Typography.SmallMl,
             )
         }
         entry.responseContent?.let { content ->
             Text(
-                text = "answer: $content",
+                text = "answer: $content" + cutMark(entry.responseContentTruncated),
                 style = Typography.SmallMl,
             )
         }
     }
 }
+
+/**
+ * The mark of a content that was cut.
+ *
+ * The journal says which one of the two contents was cut, and the screen shows it: a cut
+ * text is never shown as a whole text.
+ */
+@Composable
+private fun cutMark(truncated: Boolean): String =
+    if (truncated) " (" + stringResource(R.string.provider_log_content_cut) + ")" else ""
 
 /**
  * The size of the request and its outcome, on one line.

@@ -414,4 +414,10 @@ mobile devices. [CHAR LIMIT=25] -->
     <string name="asr_warning_server_endpoint_refused">The endpoint of the server is refused: the model on the device is used instead.</string>
     <!-- The screen of the choice of the ASR model of the voice input. The warning of the model package that is not installed. -->
     <string name="asr_warning_local_package_missing">The chosen model package is not installed: the built in model is used instead.</string>
+    <!-- The screen of the journal of the requests to the provider. The name of the switch that keeps only the beginning of the content. -->
+    <string name="provider_log_prefix_only_title">Keep only the beginning of the content</string>
+    <!-- The screen of the journal of the requests to the provider. The description of the switch that keeps only the beginning of the content. -->
+    <string name="provider_log_prefix_only_subtitle">Only makes sense when the content is written. The journal then keeps the first %1$d characters of the request and of the answer, and nothing more.</string>
+    <!-- The screen of the journal of the requests to the provider. The mark of a content that was cut by the journal. -->
+    <string name="provider_log_content_cut">cut</string>
 </resources>

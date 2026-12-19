@@ -37,18 +37,23 @@ private val providerLogWriteScope = CoroutineScope(SupervisorJob() + Dispatchers
  *   the answers", as it is stored in the settings. It is the value of the frozen key
  *   `ai_provider_log_write_content`: the screen shows the setting and never a variable of
  *   the process.
+ * @property contentPrefixOnly the value of the option "keep only the beginning of the
+ *   content", as it is stored in the settings. It is the value of the frozen key
+ *   `ai_provider_log_content_prefix_only`: the screen shows the setting and never a
+ *   variable of the process.
  */
 data class ProviderLogUiState(
     val writeContent: Boolean = ProviderSettings.LogWriteContent.default,
+    val contentPrefixOnly: Boolean = ProviderSettings.LogContentPrefixOnly.default,
 )
 
 /**
  * The model of the screen of the journal of the requests to the provider.
  *
- * The model reads and writes the frozen setting `ai_provider_log_write_content` through the
- * backend of the settings: the switch of the screen is a real switch. The option survives a
- * restart of the application and the engine, which reads the settings of the request, sees
- * the value that the user chose.
+ * The model reads and writes the frozen settings `ai_provider_log_write_content` and
+ * `ai_provider_log_content_prefix_only` through the backend of the settings: the switches of
+ * the screen are real switches. The options survive a restart of the application and the
+ * engine, which reads the settings of the request, sees the values that the user chose.
  *
  * The model does not depend on the Android framework: the backend of the settings is
  * injected, so that the whole chain can be tested on a plain JVM.
@@ -87,7 +92,12 @@ class ProviderLogViewModel(
      */
     fun load() {
         scope.launch {
-            _state.update { it.copy(writeContent = backend.get(ProviderSettings.LogWriteContent)) }
+            _state.update {
+                it.copy(
+                    writeContent = backend.get(ProviderSettings.LogWriteContent),
+                    contentPrefixOnly = backend.get(ProviderSettings.LogContentPrefixOnly),
+                )
+            }
         }
     }
 
@@ -113,6 +123,35 @@ class ProviderLogViewModel(
                 // screen shows it again.
                 runCatching { backend.get(ProviderSettings.LogWriteContent) }
                     .onSuccess { stored -> _state.update { it.copy(writeContent = stored) } }
+            }
+        }
+    }
+
+    /**
+     * The user switched the option "keep only the beginning of the content".
+     *
+     * The value is written into the frozen setting through the backend of the settings, in
+     * the scope that outlives the composition: the write is never lost when the screen is
+     * closed right after the tap.
+     *
+     * The engine reads the setting with the snapshot of the request and hands it over to
+     * the journal, which keeps only the beginning of the content. The screen keeps no
+     * copy of its own either.
+     */
+    fun onContentPrefixOnlyChanged(value: Boolean) {
+        _state.update { it.copy(contentPrefixOnly = value) }
+        writeScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                // The value goes into the frozen setting and nowhere else: the engine reads
+                // it with the snapshot of the request and hands it over to the journal.
+                backend.set(ProviderSettings.LogContentPrefixOnly, value)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The write failed: the option keeps the value that is stored and the
+                // screen shows it again.
+                runCatching { backend.get(ProviderSettings.LogContentPrefixOnly) }
+                    .onSuccess { stored -> _state.update { it.copy(contentPrefixOnly = stored) } }
             }
         }
     }

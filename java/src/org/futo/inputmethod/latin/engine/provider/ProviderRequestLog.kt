@@ -13,9 +13,10 @@ package org.futo.inputmethod.latin.engine.provider
  * One entry of the journal of the requests to the provider.
  *
  * The entry describes the request and its outcome. The content of the request and the content
- * of the answer are only there when the option "write the content" is on, and they never carry
- * the API key: the key only travels in the `Authorization` header of the request and the
- * journal never sees that header.
+ * of the answer are only there when the option "write the content" is on, they are cut when
+ * they are too long, and the entry says which one of them was cut. They never carry the API
+ * key: the key only travels in the `Authorization` header of the request and the journal
+ * never sees that header.
  *
  * The class is a plain Kotlin data class: it has no Android dependency, so the journal can be
  * exercised by a unit test on a plain JVM.
@@ -49,6 +50,22 @@ data class ProviderRequestLogEntry(
     val requestContent: String? = null,
     /** The content of the answer; only there when the option "write the content" is on. */
     val responseContent: String? = null,
+    /**
+     * Whether the content of the request was cut by the journal.
+     *
+     * It is true when the journal kept only a part of the content: the whole content cut
+     * to [ProviderRequestLog.MAX_CONTENT_CHARS], or only the beginning of it, cut to
+     * [ProviderRequestLog.CONTENT_PREFIX_CHARS]. The screen shows the mark, so that a
+     * cut text is never shown as a whole text.
+     */
+    val requestContentTruncated: Boolean = false,
+    /**
+     * Whether the content of the answer was cut by the journal.
+     *
+     * It is the mark of the content of the answer, exactly like [requestContentTruncated]
+     * is the mark of the content of the request.
+     */
+    val responseContentTruncated: Boolean = false,
 )
 
 /**
@@ -63,12 +80,18 @@ data class ProviderRequestLogEntry(
  *    caller tells the journal whether they may be written (the value of the option of the
  *    settings, read with the request), and the journal drops the content of an entry when
  *    they may not;
- *  - the option of the settings decides in exactly ONE place: the argument `writeContent` of
- *    [record]. The engine reads the option with the snapshot of the request and hands it
- *    over there. The journal holds no copy of the option, so there is no second value that
- *    could decide otherwise;
+ *  - when the content is written, it is kept as it is, cut to [MAX_CONTENT_CHARS] (4000
+ *    characters), or, when the caller asks for the beginning only, cut to
+ *    [CONTENT_PREFIX_CHARS] (200 characters). The cut is marked in the entry, so that the
+ *    screen never shows a cut text as a whole text;
+ *  - the options of the settings decide in exactly ONE place: the arguments `writeContent`
+ *    and `prefixOnly` of [record]. The engine reads the options with the snapshot of the
+ *    request and hands them over there. The journal holds no copy of them, so there is no
+ *    second value that could decide otherwise;
  *  - the API key never reaches the journal: the object has no field for it, the engine never
- *    gives it, and the helper [redact] removes the key from a content before it is stored;
+ *    gives it, and the helper [redact] removes the key from a content before it is stored.
+ *    The redaction happens in the engine, BEFORE the content reaches the journal, therefore
+ *    the cut of the beginning can never keep a secret;
  *  - the journal never breaks the suggestion: every failure of the journal is swallowed.
  *
  * The object has no Android dependency, so a unit test on a plain JVM can exercise it.
@@ -80,6 +103,12 @@ object ProviderRequestLog {
 
     /** The number of characters of a content that are kept in one entry. */
     const val MAX_CONTENT_CHARS: Int = 4000
+
+    /**
+     * The number of characters of the BEGINNING of a content that are kept in one entry
+     * when the option "keep only the beginning" is on.
+     */
+    const val CONTENT_PREFIX_CHARS: Int = 200
 
     /** The text that replaces a secret in a content. */
     const val REDACTED: String = "[redacted]"
@@ -160,13 +189,27 @@ object ProviderRequestLog {
      * The content of the entry is dropped when it is off: the journal never keeps the
      * content of a request by accident. The oldest entry falls out when the journal is full.
      *
-     * This is the only place where the option decides: the journal keeps no copy of it.
+     * The parameter `prefixOnly` is the value of the option "keep only the beginning" of the
+     * request that is recorded: it comes from the setting
+     * `ai_provider_log_content_prefix_only`, read with the same snapshot of the request.
+     * When it is on, the journal keeps only the first [CONTENT_PREFIX_CHARS] characters of
+     * the content of the request and of the content of the answer; when it is off, the
+     * journal keeps the whole content, cut to [MAX_CONTENT_CHARS].
+     *
+     * The content that arrives here is ALREADY redacted: the engine removes the key before
+     * it hands the content over, therefore the cut of the beginning can never keep a secret.
+     *
+     * This is the only place where the options decide: the journal keeps no copy of them.
      *
      * The function never throws: a failure of the journal must not break the suggestion.
      */
-    fun record(entry: ProviderRequestLogEntry, writeContent: Boolean = false) {
+    fun record(
+        entry: ProviderRequestLogEntry,
+        writeContent: Boolean = false,
+        prefixOnly: Boolean = false,
+    ) {
         try {
-            val stored = if (writeContent) entry.truncated() else entry.withoutContent()
+            val stored = if (writeContent) entry.cut(prefixOnly) else entry.withoutContent()
             synchronized(lock) {
                 appendLocked(stored)
             }
@@ -249,13 +292,31 @@ object ProviderRequestLog {
     private fun ProviderRequestLogEntry.withoutContent(): ProviderRequestLogEntry = copy(
         requestContent = null,
         responseContent = null,
+        requestContentTruncated = false,
+        responseContentTruncated = false,
     )
 
-    /** The entry with its content cut to the accepted length. */
-    private fun ProviderRequestLogEntry.truncated(): ProviderRequestLogEntry = copy(
-        requestContent = requestContent?.take(MAX_CONTENT_CHARS),
-        responseContent = responseContent?.take(MAX_CONTENT_CHARS),
-    )
+    /**
+     * The entry with its content cut, and with the mark of the cut.
+     *
+     * The content of the request and the content of the answer are cut one by one, and
+     * each one of them is marked when it was really cut: the screen shows the mark, so
+     * that a cut text is never shown as a whole text.
+     *
+     * The limit is [CONTENT_PREFIX_CHARS] when the caller asks for the beginning only, and
+     * [MAX_CONTENT_CHARS] otherwise.
+     */
+    private fun ProviderRequestLogEntry.cut(prefixOnly: Boolean): ProviderRequestLogEntry {
+        val limit = if (prefixOnly) CONTENT_PREFIX_CHARS else MAX_CONTENT_CHARS
+        val request = requestContent
+        val response = responseContent
+        return copy(
+            requestContent = request?.take(limit),
+            responseContent = response?.take(limit),
+            requestContentTruncated = request != null && request.length > limit,
+            responseContentTruncated = response != null && response.length > limit,
+        )
+    }
 
     /**
      * A bearer token, in both spellings: `Bearer <token>` and `bearer: <token>`.

@@ -52,6 +52,16 @@ data class ProviderConfig(
      * the user typed is never written unless the user allowed it.
      */
     val logWriteContent: Boolean = false,
+    /**
+     * Whether the journal of the provider keeps only the BEGINNING of the content of the
+     * requests and of the answers.
+     *
+     * It is read from the frozen key `ai_provider_log_content_prefix_only`, the way
+     * [logWriteContent] is read, so the option survives a restart of the application. It
+     * is off by default: a user who never touched the setting keeps the whole content,
+     * cut to the limit of the journal.
+     */
+    val logContentPrefixOnly: Boolean = false,
 ) {
 
     /**
@@ -70,7 +80,8 @@ data class ProviderConfig(
         "maxContextTokens=$maxContextTokens, " +
         "timeoutMs=$timeoutMs, " +
         "type=$type, " +
-        "logWriteContent=$logWriteContent" +
+        "logWriteContent=$logWriteContent, " +
+        "logContentPrefixOnly=$logContentPrefixOnly" +
         ")"
 }
 
@@ -99,6 +110,7 @@ class ContextProviderSettingsSource(private val context: Context) : ProviderSett
         timeoutMs = context.getSetting(ProviderSettings.TimeoutMs),
         type = context.getSetting(ProviderSettings.Type),
         logWriteContent = context.getSetting(ProviderSettings.LogWriteContent),
+        logContentPrefixOnly = context.getSetting(ProviderSettings.LogContentPrefixOnly),
     )
 }
 
