@@ -528,14 +528,17 @@ It does not touch the other sections of this file.
   before its first assertion.
 - The fork needs the list of the home screen of the settings on a plain JVM (the row of the
   group "Constructor", the task T65), and it needs the classes of the screens to be loadable.
-- The line of the upstream must read the field safely. The value of the platform must be
-  read into a value of the NULLABLE type first (`private val DeviceManufacturer: String? =
-  Build.MANUFACTURER`), and only then used (`DeviceManufacturer.orEmpty()`). A call on
-  the platform value itself is NOT enough: the compiler inserts a null check for a platform
-  type BEFORE any call on it, so `Build.MANUFACTURER.orEmpty()` still dies with
-  "MANUFACTURER must not be null" on a plain JVM. The behaviour on a device does not
-  change: the manufacturer of a device is never null, and the value of the property is
-  the same as before.
+- The line of the upstream must read the field safely: `Build.MANUFACTURER.orEmpty()`. The
+  compiler turns `orEmpty()` of a platform value into a BRANCH on the null, so the
+  initialization of the class does not die on a plain JVM, where the platform leaves the
+  field NULL. The behaviour on a device does not change: the manufacturer of a device is
+  never null, and the value of the property is the same as before.
+- The proof of this promise is the BYTECODE of the compiled class (`javap -c -p`): the read of
+  the field must be followed by a branch on the null (`ifnonnull`), and NOT by a check that
+  throws ("MANUFACTURER must not be null"). A build that runs CONCURRENTLY with another
+  build in the same tree can leave a stale class in the output directory: the proof is
+  therefore the bytecode of the tree that is measured, and the measurement is reliable
+  only when no other build runs in that tree.
 - The test of the fork must not need a stub of the platform any more: the test of the row of
   the home screen reads the list of the home screen directly, without `sun.misc.Unsafe` and
   without writing a `static final` field of the platform.
