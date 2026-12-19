@@ -40,8 +40,9 @@ import org.futo.voiceinput.shared.types.ModelInferenceCallback
 import org.futo.voiceinput.shared.types.ModelLoader
 import org.futo.voiceinput.shared.types.RemoteTranscriber
 import org.futo.voiceinput.shared.types.RemoteTranscription
-import org.futo.voiceinput.shared.types.TranscriptionDecision
-import org.futo.voiceinput.shared.types.TranscriptionPolicy
+import org.futo.voiceinput.shared.types.VoiceDeliveryPlan
+import org.futo.voiceinput.shared.types.VoiceDeliveryPolicy
+import org.futo.voiceinput.shared.types.VoiceDeliveryStage
 import org.futo.voiceinput.shared.ui.MicrophoneDeviceState
 import org.futo.voiceinput.shared.whisper.DecodingConfiguration
 import org.futo.voiceinput.shared.whisper.ModelManager
@@ -615,10 +616,12 @@ class AudioRecognizer(
 
         val floatArray = floatSamples.array().sliceArray(0 until floatSamples.position())
 
+        // The samples of the recorder: the server of the user and the local model take
+        // the VERY SAME samples, there is no second recording and no copy of the floats.
         val remote = settings.remoteTranscriber
-        if (remote != null) {
-            // The server of the user does the work: the local model does not run.
-            // The samples are the ones that the recorder collected: 16 kHz, mono.
+        val stage = if (remote == null) {
+            VoiceDeliveryStage.NoServer
+        } else {
             val outcome = try {
                 remote.transcribe(floatArray, SAMPLE_RATE)
             }catch(e: CancellationException) {
@@ -627,50 +630,48 @@ class AudioRecognizer(
                 RemoteTranscription.Failed(e.message ?: "the recognition on the server failed")
             }
 
-            when (outcome) {
-                is RemoteTranscription.Text -> {
-                    deliverText(outcome.text.trim())
-                    return
-                }
-                is RemoteTranscription.Failed -> {
-                    val decision = TranscriptionPolicy.decide(
-                        remote = remote,
-                        localModelExists = localModelExists(),
-                        remoteFailedReason = outcome.reason,
-                    )
-
-                    if (decision is TranscriptionDecision.Fail) {
-                        // Neither the server nor the device: the failure is
-                        // reported, no text is delivered.
-                        deliverFailure()
-                        return
-                    }
-
-                    // The decision is Local: the local runner takes the very
-                    // same samples, below.
-                }
-            }
+            VoiceDeliveryStage.Server(remote, outcome)
         }
 
-        yield()
-        val outputText = try {
-             modelRunner.run(
-                floatArray,
-                settings.modelRunConfiguration,
-                settings.decodingConfiguration,
-                runnerCallback
-            ).trim()
-        }catch(e: InferenceCancelledException) {
+        // The decision is a pure function: it is the only place that decides what the
+        // voice input delivers.
+        val hasLocalModel = localModelExists()
+        var plan = VoiceDeliveryPolicy.decide(
+            stage = stage,
+            localModelExists = hasLocalModel,
+            samples = floatArray,
+        )
+
+        if (plan is VoiceDeliveryPlan.Device) {
+            // The local model takes the VERY SAME samples that the recorder collected.
             yield()
-            return
+            val outputText = try {
+                modelRunner.run(
+                    plan.samples,
+                    settings.modelRunConfiguration,
+                    settings.decodingConfiguration,
+                    runnerCallback
+                )
+            }catch(e: InferenceCancelledException) {
+                yield()
+                return
+            }
+
+            plan = VoiceDeliveryPolicy.decide(
+                stage = VoiceDeliveryStage.Device(outputText),
+                localModelExists = hasLocalModel,
+                samples = floatArray,
+            )
         }
 
-        val text = when {
-            isBlankResult(outputText) -> ""
-            else -> outputText
+        when (plan) {
+            // The text of the speech: the listener receives it.
+            is VoiceDeliveryPlan.Text -> deliverText(plan.text)
+            // The failure: the listener receives it. The voice input NEVER stays silent.
+            is VoiceDeliveryPlan.Failure -> deliverFailure()
+            // The local model always answers: this case does not happen here.
+            is VoiceDeliveryPlan.Device -> Unit
         }
-
-        deliverText(text)
     }
 
     private fun onFinishRecording() {

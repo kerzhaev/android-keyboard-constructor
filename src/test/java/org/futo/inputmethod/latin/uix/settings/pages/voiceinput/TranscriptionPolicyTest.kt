@@ -9,12 +9,12 @@
 
 package org.futo.inputmethod.latin.uix.settings.pages.voiceinput
 
-import java.io.File
 import kotlin.coroutines.Continuation
 import org.futo.voiceinput.shared.types.RemoteTranscriber
 import org.futo.voiceinput.shared.types.RemoteTranscription
 import org.futo.voiceinput.shared.types.TranscriptionDecision
 import org.futo.voiceinput.shared.types.TranscriptionPolicy
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -140,17 +140,6 @@ class TranscriptionPolicyTest {
 
     @Test
     fun thePolicyNeedsNoAndroid() {
-        val source = policySource()
-
-        assertFalse(
-            "the policy must not use Android",
-            source.contains(ANDROID_IMPORT),
-        )
-        assertFalse(
-            "the policy must not use Android",
-            Regex("""\bandroid\.""").containsMatchIn(source),
-        )
-
         // The decision is a plain Kotlin type: it does not live in Android.
         val types = listOf(
             TranscriptionDecision::class.java,
@@ -183,6 +172,14 @@ class TranscriptionPolicyTest {
                 parameter.name.startsWith("android."),
             )
         }
+
+        // The COMPILED policy mentions no class of Android: the source of the file
+        // is not read, the class that the JVM loads is.
+        val compiled = compiledVoiceInputClass("org.futo.voiceinput.shared.types.TranscriptionPolicy")
+        assertFalse(
+            "the policy must not use Android",
+            compiled.contains("android/"),
+        )
     }
 
     @Test
@@ -227,23 +224,6 @@ class TranscriptionPolicyTest {
 
     @Test
     fun theSeamOfTheVoiceInputHasTheFrozenShape() {
-        val source = File(repoRoot(), SEAM_SOURCE).readText()
-
-        assertTrue(
-            "the transcriber must have the frozen signature",
-            source.contains(
-                "suspend fun transcribe(samples: FloatArray, sampleRate: Int): RemoteTranscription"
-            ),
-        )
-        assertTrue(
-            "the outcome of the text must have the frozen shape",
-            source.contains("data class Text(val text: String) : RemoteTranscription()"),
-        )
-        assertTrue(
-            "the outcome of the failure must have the frozen shape",
-            source.contains("data class Failed(val reason: String) : RemoteTranscription()"),
-        )
-
         // The transcriber is a suspending function: the continuation is the
         // last parameter of the method.
         val transcribe = RemoteTranscriber::class.java.getDeclaredMethod(
@@ -259,6 +239,25 @@ class TranscriptionPolicyTest {
             parameters[parameters.size - 1],
         )
 
+        // The frozen signature: the samples, the rate of the samples and the
+        // transcription of the speech. The type of the result of a suspending
+        // function is the type of its continuation: it is read from the compiled
+        // class, never from the source of the file.
+        assertEquals(
+            "the transcriber must take the samples, the rate of the samples and the continuation",
+            listOf(
+                FloatArray::class.java,
+                Int::class.javaPrimitiveType,
+                Continuation::class.java,
+            ),
+            parameters.toList(),
+        )
+        val generic = transcribe.genericParameterTypes
+        assertTrue(
+            "the transcriber must return the transcription of the speech: " + generic[generic.size - 1],
+            generic[generic.size - 1].typeName.contains("RemoteTranscription"),
+        )
+
         assertSame(
             "the text of the speech is an outcome of the transcription",
             RemoteTranscription::class.java,
@@ -272,7 +271,6 @@ class TranscriptionPolicyTest {
     }
 
     // ----------------------------------------------------------------- helpers
-
     /**
      * The transcriber of the tests: it never runs, the policy only asks
      * whether there is a server at all.
@@ -282,33 +280,5 @@ class TranscriptionPolicyTest {
     ) : RemoteTranscriber {
         override suspend fun transcribe(samples: FloatArray, sampleRate: Int): RemoteTranscription =
             outcome
-    }
-
-    /**
-     * The root of the repository, the one the sources of the product live in.
-     */
-    private fun repoRoot(): File {
-        var dir: File? = File("").absoluteFile
-        while (dir != null) {
-            if (File(dir, POLICY_SOURCE).isFile) {
-                return dir
-            }
-            dir = dir.parentFile
-        }
-        throw AssertionError("the root of the repository was not found")
-    }
-
-    /** The source of the policy of the recognition. */
-    private fun policySource(): String = File(repoRoot(), POLICY_SOURCE).readText()
-
-    private companion object {
-        // The needle is built in pieces: the file of the policy does not
-        // contain it, therefore the check does not find itself.
-        private const val ANDROID_IMPORT = "import " + "android"
-
-        private const val POLICY_SOURCE =
-            "voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/TranscriptionPolicy.kt"
-        private const val SEAM_SOURCE =
-            "voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/RemoteTranscriber.kt"
     }
 }
