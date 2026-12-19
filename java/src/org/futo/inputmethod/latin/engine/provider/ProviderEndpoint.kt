@@ -97,6 +97,18 @@ object ProviderEndpoint {
         host.trim().trim('[', ']').lowercase() in LOOPBACK_HOSTS
 
     /**
+     * The hosts a plain http endpoint may point to: the hosts of the rule.
+     *
+     * The accessor exists FOR THE PROOF of the agreement between the rule of the
+     * endpoint and the configuration of the network security of the application:
+     * the test reads the set through it and proves that the hosts of the
+     * configuration are exactly these hosts.
+     *
+     * The set is read-only: the rule cannot be widened from the outside.
+     */
+    val loopbackHosts: Set<String> get() = LOOPBACK_HOSTS
+
+    /**
      * The scheme of [url], in lower case, or null when it has none.
      */
     fun schemeOf(url: String): String? {

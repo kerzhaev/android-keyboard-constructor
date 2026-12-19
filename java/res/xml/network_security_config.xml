@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    SPDX-License-Identifier: Apache-2.0
+
+    Keyboard Constructor project - additions to FUTO Keyboard.
+    The upstream FUTO Keyboard code in this repository is licensed under the
+    FUTO Source First License 1.1-kb (see LICENSE.md); these new files are ours
+    and are licensed under Apache-2.0.
+-->
+
+<!--
+    The plain http of the local server of the user.
+
+    The platform of Android forbids the plain http for every application that
+    targets API 28 or higher, unless the application declares a configuration of
+    the network security. The fork declares none, therefore every plain http
+    request of the fork failed BEFORE the socket was opened.
+
+    The base configuration forbids the plain http: it is written explicitly, so
+    that the file says what the platform does by default.
+
+    Exactly ONE domain configuration allows the plain http, and it holds exactly
+    the hosts of the rule of the endpoint (ProviderEndpoint): localhost,
+    127.0.0.1 and the two forms of the IPv6 loopback. The form of an IPv6 literal
+    carries the brackets, because that is the host of the url that the platform
+    compares.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">[::1]</domain>
+        <domain includeSubdomains="false">[0:0:0:0:0:0:0:1]</domain>
+    </domain-config>
+</network-security-config>
