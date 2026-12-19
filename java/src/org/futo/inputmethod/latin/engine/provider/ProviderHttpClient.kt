@@ -112,6 +112,14 @@ class UrlConnectionProviderTransport(
 ) : ProviderHttpTransport {
 
     override fun execute(request: ProviderHttpRequest): ProviderHttpResponse {
+        // The body of a request is EITHER a text OR a sequence of bytes: a request
+        // that carries both is a programming error. The transport refuses it instead
+        // of choosing one of them by chance.
+        if (request.body != null && request.bodyBytes != null) {
+            throw IllegalArgumentException(
+                "the request carries a text body and a body of bytes: exactly one of them is allowed"
+            )
+        }
         if (!OfflineGuard.isAllowed(policy)) {
             // The request is refused before the connection is opened: no name resolution,
             // no socket and no DNS query happen at all. The caller gets the same empty
@@ -127,11 +135,21 @@ class UrlConnectionProviderTransport(
         // decided there, once.
         return HttpTransportRules.useConnection(connection) { conn ->
             configure(conn, request)
-            val body = request.body
-            if (body != null) {
+            // The body is written once: either the bytes of the request or its
+            // text, never both and never twice.
+            val bodyBytes = request.bodyBytes
+            if (bodyBytes != null) {
                 conn.doOutput = true
                 conn.outputStream.use { stream ->
-                    stream.write(body.toByteArray(Charsets.UTF_8))
+                    stream.write(bodyBytes)
+                }
+            } else {
+                val body = request.body
+                if (body != null) {
+                    conn.doOutput = true
+                    conn.outputStream.use { stream ->
+                        stream.write(body.toByteArray(Charsets.UTF_8))
+                    }
                 }
             }
             val statusCode = conn.responseCode

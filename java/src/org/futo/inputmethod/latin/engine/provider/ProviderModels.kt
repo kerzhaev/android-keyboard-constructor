@@ -107,6 +107,10 @@ class ContextProviderSettingsSource(private val context: Context) : ProviderSett
  *
  * [timeoutMs] is the effective deadline of the request: the transport derives its connect
  * and read timeouts from it.
+ *
+ * The body of the request is EITHER a text ([body]) OR a sequence of bytes
+ * ([bodyBytes]): exactly ONE of them is not null. A request that carries both is a
+ * programming error and the transport refuses it.
  */
 data class ProviderHttpRequest(
     val url: String,
@@ -114,6 +118,16 @@ data class ProviderHttpRequest(
     val headers: Map<String, String>,
     val body: String?,
     val timeoutMs: Int,
+    /**
+     * The body of the request, when it is not a text.
+     *
+     * It is the way a request that carries a binary payload (the audio of a
+     * recognition) travels through the ONE HTTP stack of the tree, without a second
+     * client and without a second rule of the connection.
+     *
+     * It is mutually exclusive with [body]: exactly ONE of the two is not null.
+     */
+    val bodyBytes: ByteArray? = null,
 )
 
 /**
