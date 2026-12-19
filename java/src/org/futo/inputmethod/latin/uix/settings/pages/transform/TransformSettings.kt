@@ -157,6 +157,10 @@ fun TransformTextAction(text: String) {
     val state by viewModel.state.collectAsState()
     var chosen by remember(text) { mutableStateOf<String?>(null) }
 
+    // The label of the text in the clipboard is a resource of the application:
+    // the action reads it before it hands the text over to the clipboard.
+    val clipLabel = stringResource(R.string.transform_clip_label)
+
     // The text is transformed once, when the action opens. The values of the
     // settings are read first: the kind of the operation is one of them.
     LaunchedEffect(text) {
@@ -168,7 +172,7 @@ fun TransformTextAction(text: String) {
     val applied = state.applied
     LaunchedEffect(applied) {
         if (applied != null) {
-            if (applyText(context, applied)) {
+            if (applyText(context, applied, clipLabel)) {
                 viewModel.onApplied()
             } else {
                 viewModel.reportNotApplied()
@@ -275,19 +279,16 @@ private fun TransformField(
  * connection - the action was opened outside of the keyboard - the text is
  * copied into the clipboard, so that the user does not lose it.
  */
-private fun applyText(context: Context, text: String): Boolean {
+private fun applyText(context: Context, text: String, clipLabel: String): Boolean {
     val connection = (context as? LatinIME)?.currentInputConnection
     if (connection != null) {
         return connection.commitText(text, 1)
     }
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         ?: return false
-    clipboard.setPrimaryClip(ClipData.newPlainText(CLIP_LABEL, text))
+    clipboard.setPrimaryClip(ClipData.newPlainText(clipLabel, text))
     return true
 }
-
-/** The label of the text in the clipboard of the device. */
-private const val CLIP_LABEL = "Transformation"
 
 /**
  * The name of a kind of the operation, as the screen shows it.

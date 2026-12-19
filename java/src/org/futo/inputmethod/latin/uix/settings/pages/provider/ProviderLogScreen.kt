@@ -95,13 +95,13 @@ fun ProviderLogScreen(navController: NavHostController = rememberNavController()
     }
 
     ScrollableList {
-        ScreenTitle("Provider requests", showBack = true, navController)
+        ScreenTitle(stringResource(R.string.constructor_provider_log_title), showBack = true, navController)
 
-        Tip("The journal of the requests to the provider. It lives in the memory of the application, nothing is written to a file, and the API key is never written in it.")
+        Tip(stringResource(R.string.provider_log_tip))
 
         SettingToggleRaw(
-            title = "Write the content of the requests and of the answers",
-            subtitle = "Off by default. The content is the text of the last words that were sent.",
+            title = stringResource(R.string.provider_log_write_content_title),
+            subtitle = stringResource(R.string.provider_log_write_content_subtitle),
             enabled = state.writeContent,
             // The switch writes the setting of the application: the engine reads it with
             // the settings of the request and it decides what the journal writes.
@@ -121,15 +121,15 @@ fun ProviderLogScreen(navController: NavHostController = rememberNavController()
             setValue = { value -> viewModel.onContentPrefixOnlyChanged(value) },
         )
 
-        ScreenTitle("Entries")
+        ScreenTitle(stringResource(R.string.provider_log_entries_title))
         Text(
-            text = "${entries.size} entries",
+            text = stringResource(R.string.provider_log_entries_count, entries.size),
             style = Typography.SmallMl,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
 
         if (entries.isEmpty()) {
-            Tip("No request to the provider was recorded yet.")
+            Tip(stringResource(R.string.provider_log_empty))
         }
 
         entries.forEach { entry ->
@@ -137,7 +137,7 @@ fun ProviderLogScreen(navController: NavHostController = rememberNavController()
         }
 
         NavigationItem(
-            title = "Erase the journal",
+            title = stringResource(R.string.provider_log_erase),
             style = NavigationItemStyle.Misc,
             navigate = {
                 ProviderRequestLog.erase()
@@ -161,7 +161,11 @@ private fun ProviderLogEntryView(entry: ProviderRequestLogEntry, timeFormat: Sim
             .padding(8.dp)
     ) {
         Text(
-            text = "${timeFormat.format(Date(entry.timestampMs))}  ${entry.provider}",
+            text = stringResource(
+                R.string.provider_log_entry_head,
+                timeFormat.format(Date(entry.timestampMs)),
+                entry.provider,
+            ),
             style = Typography.Body.MediumMl,
         )
         Text(
@@ -174,13 +178,13 @@ private fun ProviderLogEntryView(entry: ProviderRequestLogEntry, timeFormat: Sim
         )
         entry.requestContent?.let { content ->
             Text(
-                text = "request: $content" + cutMark(entry.requestContentTruncated),
+                text = stringResource(R.string.provider_log_request, content) + cutMark(entry.requestContentTruncated),
                 style = Typography.SmallMl,
             )
         }
         entry.responseContent?.let { content ->
             Text(
-                text = "answer: $content" + cutMark(entry.responseContentTruncated),
+                text = stringResource(R.string.provider_log_answer, content) + cutMark(entry.responseContentTruncated),
                 style = Typography.SmallMl,
             )
         }
@@ -195,20 +199,37 @@ private fun ProviderLogEntryView(entry: ProviderRequestLogEntry, timeFormat: Sim
  */
 @Composable
 private fun cutMark(truncated: Boolean): String =
-    if (truncated) " (" + stringResource(R.string.provider_log_content_cut) + ")" else ""
+    if (truncated) {
+        stringResource(
+            R.string.provider_log_content_cut_mark,
+            stringResource(R.string.provider_log_content_cut),
+        )
+    } else {
+        ""
+    }
 
 /**
  * The size of the request and its outcome, on one line.
  */
+@Composable
 private fun sizeAndStatus(entry: ProviderRequestLogEntry): String {
-    val size = "${entry.requestWords} words, ${entry.requestChars} characters"
+    val size = stringResource(
+        R.string.provider_log_size,
+        entry.requestWords,
+        entry.requestChars,
+    )
     val status = when {
         entry.httpStatus != null && entry.reason != ProviderRequestLog.REASON_OK ->
-            "HTTP ${entry.httpStatus} (${entry.reason})"
-        entry.httpStatus != null -> "HTTP ${entry.httpStatus}"
+            stringResource(
+                R.string.provider_log_http_status_reason,
+                entry.httpStatus,
+                entry.reason,
+            )
+        entry.httpStatus != null ->
+            stringResource(R.string.provider_log_http_status, entry.httpStatus)
         else -> entry.reason
     }
-    return "$size - $status"
+    return stringResource(R.string.provider_log_size_and_status, size, status)
 }
 
 /** The interval between two refreshes of the screen, in milliseconds. */

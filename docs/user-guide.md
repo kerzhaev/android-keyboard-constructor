@@ -441,22 +441,13 @@ is not there.
 1. **The built-in catalog of the packages is empty.** There is no asset `model-catalog.json` in
    the repository, so the source "Built in catalog" shows the empty list ("The catalog has no
    package yet.") and only the source "Your own url" works.
-2. **The texts inside the new screens are hardcoded in English.** The titles of the six screens are
-   in `java/res/values/strings.xml` (`constructor_menu_title`, `constructor_provider_title`,
-   `constructor_catalog_title`, `constructor_provider_log_title`, `constructor_quality_title`,
-   `constructor_transform_title`, `tts_menu_title`), but
-   the texts of the screens themselves ("Provider requests", "Write the content of the requests
-   and of the answers") are literals in the Kotlin files, and they are not translated. The new
-   switch of the journal of the requests ("Keep only the beginning of the content") is the first
-   text of a screen that comes from `strings.xml` (`provider_log_prefix_only_title`); it is in
-   English too.
-3. **The statistics only count what the user does with a suggestion.** The counters are fed by the
+2. **The statistics only count what the user does with a suggestion.** The counters are fed by the
    real flow of the input: a suggestion the user took from the strip, a word the user typed that was
    not a suggestion, and a correction of the keyboard that the user undid. What is still not
    counted: the replacement of a correction by the user inside a word (the move of the cursor erases
    the only record of the correction), the autocorrection that the user left alone, the path of the
    swipe and the words of the applications.
-4. **The local language model of the constructor is not plugged into the suggestions.** The
+3. **The local language model of the constructor is not plugged into the suggestions.** The
    candidates of the local language model reach the suggestion strip through the upstream path of
    the product; the engine `local_lm` is written but is not published by the product path in this
    build.

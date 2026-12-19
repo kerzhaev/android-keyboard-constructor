@@ -33,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
@@ -41,6 +42,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import org.futo.inputmethod.latin.R
 import org.futo.inputmethod.latin.engine.ModelPackageManifest
 import org.futo.inputmethod.latin.engine.models.ModelDownloadRequest
 import org.futo.inputmethod.latin.engine.models.ModelDownloadProgressListener
@@ -100,11 +102,11 @@ fun CatalogList(
     modifier: Modifier = Modifier,
 ) {
     ScrollableList(modifier = modifier) {
-        ScreenTitle("Model packages", showBack = true)
+        ScreenTitle(stringResource(R.string.constructor_catalog_title), showBack = true)
 
-        Tip("A model package is downloaded into the private storage of the keyboard. The checksum of the package is always checked before it is installed.")
+        Tip(stringResource(R.string.catalog_tip))
 
-        ScreenTitle("Source")
+        ScreenTitle(stringResource(R.string.catalog_source_title))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -113,17 +115,17 @@ fun CatalogList(
         ) {
             if (state.source == CatalogSource.BUILT_IN) {
                 Button(onClick = { onSourceChange(CatalogSource.BUILT_IN) }) {
-                    Text("Built in catalog")
+                    Text(stringResource(R.string.catalog_source_builtin))
                 }
                 OutlinedButton(onClick = { onSourceChange(CatalogSource.CUSTOM_URL) }) {
-                    Text("Your own url")
+                    Text(stringResource(R.string.catalog_source_custom_url))
                 }
             } else {
                 OutlinedButton(onClick = { onSourceChange(CatalogSource.BUILT_IN) }) {
-                    Text("Built in catalog")
+                    Text(stringResource(R.string.catalog_source_builtin))
                 }
                 Button(onClick = { onSourceChange(CatalogSource.CUSTOM_URL) }) {
-                    Text("Your own url")
+                    Text(stringResource(R.string.catalog_source_custom_url))
                 }
             }
         }
@@ -133,13 +135,13 @@ fun CatalogList(
                 TextField(
                     value = state.customUrl,
                     onValueChange = onCustomUrlChange,
-                    label = { Text("Url of the manifest of the package") },
+                    label = { Text(stringResource(R.string.catalog_custom_url_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(onClick = onLoadCustomUrl, enabled = !state.busy) {
-                    Text("Load")
+                    Text(stringResource(R.string.catalog_load_button))
                 }
             }
         }
@@ -150,7 +152,7 @@ fun CatalogList(
         }
 
         if (state.packages.isEmpty()) {
-            Tip("The catalog has no package yet.")
+            Tip(stringResource(R.string.catalog_empty))
         }
 
         state.packages.forEach { pkg ->
@@ -217,31 +219,44 @@ private fun CatalogPackageCard(
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Text(pkg.name, style = Typography.Heading.Medium)
-        Text("Version " + pkg.version, style = Typography.Body.RegularMl)
-        Text("Size: " + humanReadableByteCountSI(pkg.sizeBytes), style = Typography.Body.RegularMl)
-        Text("License: " + pkg.license, style = Typography.Body.RegularMl)
-        Text("Languages: " + pkg.languages.joinToString(", "), style = Typography.Body.RegularMl)
-        Text("Author: " + pkg.author, style = Typography.Body.RegularMl)
+        Text(stringResource(R.string.catalog_package_version, pkg.version), style = Typography.Body.RegularMl)
+        Text(
+            stringResource(R.string.catalog_package_size, humanReadableByteCountSI(pkg.sizeBytes)),
+            style = Typography.Body.RegularMl,
+        )
+        Text(stringResource(R.string.catalog_package_license, pkg.license), style = Typography.Body.RegularMl)
+        Text(
+            stringResource(
+                R.string.catalog_package_languages,
+                pkg.languages.joinToString(stringResource(R.string.catalog_languages_separator)),
+            ),
+            style = Typography.Body.RegularMl,
+        )
+        Text(stringResource(R.string.catalog_package_author, pkg.author), style = Typography.Body.RegularMl)
 
         if (progress != null) {
             Text(
-                "Downloaded " + progress.downloadedBytes + " of " + progress.totalBytes + " bytes",
+                stringResource(
+                    R.string.catalog_package_downloaded,
+                    progress.downloadedBytes,
+                    progress.totalBytes,
+                ),
                 style = Typography.Body.MediumMl,
             )
         }
         if (pkg.installed) {
-            Text("Installed", style = Typography.Body.MediumMl)
+            Text(stringResource(R.string.catalog_package_installed), style = Typography.Body.MediumMl)
         }
 
         Spacer(modifier = Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!pkg.installed) {
                 Button(onClick = onInstall, enabled = !busy) {
-                    Text("Install")
+                    Text(stringResource(R.string.catalog_install_button))
                 }
             } else {
                 OutlinedButton(onClick = onDelete, enabled = !busy) {
-                    Text("Delete")
+                    Text(stringResource(R.string.catalog_delete_button))
                 }
                 CatalogLanguageButton(
                     languages = pkg.languages,
@@ -269,13 +284,21 @@ private fun CatalogLanguageButton(
     var expanded by remember { mutableStateOf(false) }
     Box {
         OutlinedButton(onClick = { expanded = true }, enabled = enabled) {
-            Text("Activate for a language")
+            Text(stringResource(R.string.catalog_activate_button))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             languages.forEach { language ->
                 val isActive = activeModels[language] == activeName
                 DropdownMenuItem(
-                    text = { Text(if (isActive) language + " (active)" else language) },
+                    text = {
+                        Text(
+                            if (isActive) {
+                                stringResource(R.string.catalog_language_active, language)
+                            } else {
+                                language
+                            },
+                        )
+                    },
                     onClick = {
                         expanded = false
                         onActivate(language)

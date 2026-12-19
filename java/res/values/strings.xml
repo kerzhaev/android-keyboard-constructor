@@ -420,4 +420,132 @@ mobile devices. [CHAR LIMIT=25] -->
     <string name="provider_log_prefix_only_subtitle">Only makes sense when the content is written. The journal then keeps the first %1$d characters of the request and of the answer, and nothing more.</string>
     <!-- The screen of the journal of the requests to the provider. The mark of a content that was cut by the journal. -->
     <string name="provider_log_content_cut">cut</string>
+    <!-- The screen of the journal of the requests to the provider. The tip that explains what the journal is. -->
+    <string name="provider_log_tip">The journal of the requests to the provider. It lives in the memory of the application, nothing is written to a file, and the API key is never written in it.</string>
+    <!-- The screen of the journal of the requests to the provider. The name of the switch that writes the content of the requests and of the answers. -->
+    <string name="provider_log_write_content_title">Write the content of the requests and of the answers</string>
+    <!-- The screen of the journal of the requests to the provider. The description of the switch that writes the content of the requests and of the answers. -->
+    <string name="provider_log_write_content_subtitle">Off by default. The content is the text of the last words that were sent.</string>
+    <!-- The screen of the journal of the requests to the provider. The title of the group of the entries. -->
+    <string name="provider_log_entries_title">Entries</string>
+    <!-- The screen of the journal of the requests to the provider. The number of the entries of the journal. -->
+    <string name="provider_log_entries_count">%1$d entries</string>
+    <!-- The screen of the journal of the requests to the provider. The text that is shown when the journal is empty. -->
+    <string name="provider_log_empty">No request to the provider was recorded yet.</string>
+    <!-- The screen of the journal of the requests to the provider. The button that erases the journal. -->
+    <string name="provider_log_erase">Erase the journal</string>
+    <!-- The screen of the journal of the requests to the provider. The line of an entry: the time of the request and the provider. -->
+    <string name="provider_log_entry_head">%1$s  %2$s</string>
+    <!-- The screen of the journal of the requests to the provider. The line of an entry: the content of the request. -->
+    <string name="provider_log_request">request: %1$s</string>
+    <!-- The screen of the journal of the requests to the provider. The line of an entry: the content of the answer. -->
+    <string name="provider_log_answer">answer: %1$s</string>
+    <!-- The screen of the journal of the requests to the provider. The mark of a content that was cut, around the word that names it. -->
+    <string name="provider_log_content_cut_mark"> (%1$s)</string>
+    <!-- The screen of the journal of the requests to the provider. The size of the request: the words and the characters. -->
+    <string name="provider_log_size">%1$d words, %2$d characters</string>
+    <!-- The screen of the journal of the requests to the provider. The outcome of the request: the status of the answer of the server. -->
+    <string name="provider_log_http_status">HTTP %1$d</string>
+    <!-- The screen of the journal of the requests to the provider. The outcome of the request: the status of the answer of the server and the reason of the refusal. -->
+    <string name="provider_log_http_status_reason">HTTP %1$d (%2$s)</string>
+    <!-- The screen of the journal of the requests to the provider. The line of an entry: the size of the request and its outcome. -->
+    <string name="provider_log_size_and_status">%1$s - %2$s</string>
+    <!-- The screen of the settings of the network provider. The tip that explains what the provider does. -->
+    <string name="provider_settings_tip">The network provider can ask a server of your own for better suggestions: it sends the last words of your context to it.</string>
+    <!-- The screen of the settings of the network provider. The title of the group of the type of the provider. -->
+    <string name="provider_settings_type_title">Type</string>
+    <!-- The screen of the settings of the network provider. The name of the type of the provider that is off. -->
+    <string name="provider_type_off">Off</string>
+    <!-- The screen of the settings of the network provider. The name of the type of the provider that speaks the protocol of OpenAI. -->
+    <string name="provider_type_openai_compatible">OpenAI compatible</string>
+    <!-- The screen of the settings of the network provider. The name of the type of the provider that is a server of Ollama. -->
+    <string name="provider_type_ollama">Ollama</string>
+    <!-- The screen of the settings of the network provider. The name of the type of the provider that is a server of llama.cpp. -->
+    <string name="provider_type_llamacpp_server">llama.cpp server</string>
+    <!-- The screen of the settings of the network provider. The name of the type of the provider that is the one of the user. -->
+    <string name="provider_type_custom">Custom</string>
+    <!-- The screen of the settings of the network provider. The title of the group of the endpoint. -->
+    <string name="provider_settings_endpoint_title">Endpoint</string>
+    <!-- The screen of the settings of the network provider. The label of the field of the endpoint. -->
+    <string name="provider_settings_endpoint_label">Endpoint (URL)</string>
+    <!-- The screen of the settings of the network provider. The label of the field of the key. -->
+    <string name="provider_settings_api_key_label">API key</string>
+    <!-- The screen of the settings of the network provider. The label of the field of the model. -->
+    <string name="provider_settings_model_label">Model</string>
+    <!-- The screen of the settings of the network provider. The label of the field of the limit of the context. -->
+    <string name="provider_settings_max_context_label">Limit of the context (words)</string>
+    <!-- The screen of the settings of the network provider. The label of the field of the timeout. -->
+    <string name="provider_settings_timeout_label">Timeout (ms)</string>
+    <!-- The screen of the settings of the network provider. The title of the group of the switches. -->
+    <string name="provider_settings_switches_title">Switches</string>
+    <!-- The screen of the settings of the network provider. The name of the switch that enables the provider. -->
+    <string name="provider_settings_enabled_title">Enabled</string>
+    <!-- The screen of the settings of the network provider. The description of the switch that enables the provider. -->
+    <string name="provider_settings_enabled_subtitle">The provider is used to suggest the words.</string>
+    <!-- The screen of the settings of the network provider. The name of the switch that forbids the network. -->
+    <string name="provider_settings_offline_only_title">Offline only</string>
+    <!-- The screen of the settings of the network provider. The description of the switch that forbids the network. -->
+    <string name="provider_settings_offline_only_subtitle">The keyboard sends nothing to the network.</string>
+    <!-- The screen of the settings of the network provider. The title of the group of what leaves the device. -->
+    <string name="provider_settings_leaves_device_title">What leaves the device</string>
+    <!-- The screen of the settings of the network provider. What leaves the device: the words of the context and the name of the model. -->
+    <string name="provider_settings_leaves_device_context">The last %1$d words of the context and the name of the model are sent to the endpoint you configured.</string>
+    <!-- The screen of the settings of the network provider. What leaves the device: the key of the user never leaves in the text. -->
+    <string name="provider_settings_leaves_device_key">The API key is never sent as a part of the text: it only travels in the Authorization header of the request. Nothing else leaves the device.</string>
+    <!-- The screen of the statistics of the quality of the suggestions. The title of the screen. -->
+    <string name="quality_title">Suggestion quality</string>
+    <!-- The screen of the statistics of the quality of the suggestions. The text that is shown when no suggestion was used yet. -->
+    <string name="quality_empty">No suggestion was used yet.</string>
+    <!-- The screen of the statistics of the quality of the suggestions. The counters of one language. -->
+    <string name="quality_row_counters">accepted %1$d, rejected %2$d, corrected %3$d</string>
+    <!-- The screen of the statistics of the quality of the suggestions. The title of the group of the totals. -->
+    <string name="quality_totals_title">All languages</string>
+    <!-- The screen of the statistics of the quality of the suggestions. The totals of all the languages. -->
+    <string name="quality_totals_counters">accepted %1$d, rejected %2$d, corrected %3$d, total %4$d</string>
+    <!-- The screen of the statistics of the quality of the suggestions. The name of the button that exports the counters. -->
+    <string name="quality_export_title">Export the statistics</string>
+    <!-- The screen of the statistics of the quality of the suggestions. The description of the button that exports the counters. -->
+    <string name="quality_export_subtitle">The counters of the suggestions, by language.</string>
+    <!-- The screen of the statistics of the quality of the suggestions. The name of the button that copies the export into the clipboard. -->
+    <string name="quality_copy_title">Copy to the clipboard</string>
+    <!-- The action of the transformation of a text. The label of the text in the clipboard of the device. -->
+    <string name="transform_clip_label">Transformation</string>
+    <!-- The screen of the catalog of the model packages. The tip that explains what a model package is. -->
+    <string name="catalog_tip">A model package is downloaded into the private storage of the keyboard. The checksum of the package is always checked before it is installed.</string>
+    <!-- The screen of the catalog of the model packages. The title of the group of the source of the packages. -->
+    <string name="catalog_source_title">Source</string>
+    <!-- The screen of the catalog of the model packages. The name of the source that is built into the application. -->
+    <string name="catalog_source_builtin">Built in catalog</string>
+    <!-- The screen of the catalog of the model packages. The name of the source that is the url of the user. -->
+    <string name="catalog_source_custom_url">Your own url</string>
+    <!-- The screen of the catalog of the model packages. The label of the field of the url of the manifest of the package. -->
+    <string name="catalog_custom_url_label">Url of the manifest of the package</string>
+    <!-- The screen of the catalog of the model packages. The button that reads the manifest of the url of the user. -->
+    <string name="catalog_load_button">Load</string>
+    <!-- The screen of the catalog of the model packages. The text that is shown when the catalog is empty. -->
+    <string name="catalog_empty">The catalog has no package yet.</string>
+    <!-- The screen of the catalog of the model packages. The version of a package. -->
+    <string name="catalog_package_version">Version %1$d</string>
+    <!-- The screen of the catalog of the model packages. The size of the payload of a package. -->
+    <string name="catalog_package_size">Size: %1$s</string>
+    <!-- The screen of the catalog of the model packages. The license of a package. -->
+    <string name="catalog_package_license">License: %1$s</string>
+    <!-- The screen of the catalog of the model packages. The languages of a package. -->
+    <string name="catalog_package_languages">Languages: %1$s</string>
+    <!-- The screen of the catalog of the model packages. The separator of the languages of a package. -->
+    <string name="catalog_languages_separator">, </string>
+    <!-- The screen of the catalog of the model packages. The author of a package. -->
+    <string name="catalog_package_author">Author: %1$s</string>
+    <!-- The screen of the catalog of the model packages. The progress of the download of a package. -->
+    <string name="catalog_package_downloaded">Downloaded %1$d of %2$d bytes</string>
+    <!-- The screen of the catalog of the model packages. The mark of a package that is installed. -->
+    <string name="catalog_package_installed">Installed</string>
+    <!-- The screen of the catalog of the model packages. The button that installs a package. -->
+    <string name="catalog_install_button">Install</string>
+    <!-- The screen of the catalog of the model packages. The button that deletes a package. -->
+    <string name="catalog_delete_button">Delete</string>
+    <!-- The screen of the catalog of the model packages. The button that activates a package for a language. -->
+    <string name="catalog_activate_button">Activate for a language</string>
+    <!-- The screen of the catalog of the model packages. The name of a language whose model is the active one. -->
+    <string name="catalog_language_active">%1$s (active)</string>
 </resources>
