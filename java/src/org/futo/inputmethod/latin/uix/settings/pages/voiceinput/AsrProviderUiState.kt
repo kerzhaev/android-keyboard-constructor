@@ -117,3 +117,16 @@ data class AsrUiState(
         "busy=$busy" +
         ")"
 }
+
+/**
+ * The tip that the screen of the choice of the ASR model draws.
+ *
+ * The tip is a PURE function of the state of the screen: the screen draws what the
+ * state says and it keeps no second copy of the condition. The condition that tells
+ * whether the server of the user answered lives in the state only, in
+ * [serverNotConnectedTipRes] and in [serverConnectedTipRes].
+ *
+ * The tip is null in the local mode: the server of the user is not even mentioned.
+ */
+fun AsrUiState.tipRes(): Int? =
+    serverNotConnectedTipRes ?: serverConnectedTipRes

@@ -172,21 +172,21 @@ class AsrServerModeProductPathTest {
     }
 
     @Test
-    fun theScreenDrawsTheTipThroughTheStateAndKeepsNoCopyOfTheCondition() {
-        val source = screenSource()
-
-        // The screen reads the tip from the state of the screen: there is ONE
-        // condition, the one of the state.
-        assertTrue(
-            "the screen must draw the tip through the state of the screen",
-            source.contains("state.serverNotConnectedTipRes"),
+    fun theTipOfTheScreenIsTheOneOfTheState() {
+        // The server of the user did not answer: the tip of the screen says that
+        // the server is not connected.
+        val notConnected = AsrUiState(mode = AsrMode.SERVER, serverRecognitionConnected = false)
+        assertEquals(
+            R.string.asr_server_not_connected,
+            notConnected.tipRes(),
         )
-        // The screen keeps no copy of the condition: a second copy could drift away
-        // from the one of the state without anybody noticing.
-        assertFalse(
-            "the screen must not keep its own copy of the condition of the tip",
-            source.filterNot { it.isWhitespace() }
-                .contains(PRIVATE_CONDITION.filterNot { it.isWhitespace() }),
+
+        // The server of the user answered: the tip of the screen says that the
+        // speech is recognized on the server of the user.
+        val connected = AsrUiState(mode = AsrMode.SERVER, serverRecognitionConnected = true)
+        assertEquals(
+            R.string.asr_server_connected,
+            connected.tipRes(),
         )
     }
 
@@ -254,23 +254,6 @@ class AsrServerModeProductPathTest {
         networkPolicy = OfflineOnlyNetworkPolicy { false },
         logger = RecordingLogger(),
     )
-
-    /**
-     * The root of the repository, the one the sources of the product live in.
-     */
-    private fun repoRoot(): File {
-        var dir: File? = File("").absoluteFile
-        while (dir != null) {
-            if (File(dir, SCREEN).isFile) {
-                return dir
-            }
-            dir = dir.parentFile
-        }
-        throw AssertionError("the root of the repository was not found")
-    }
-
-    /** The source of the screen of the choice of the ASR model. */
-    private fun screenSource(): String = File(repoRoot(), SCREEN).readText()
 
     /**
      * The state of the screen of the choice, for a snapshot of the settings.
@@ -392,10 +375,6 @@ class AsrServerModeProductPathTest {
     }
 
     private companion object {
-        private const val SCREEN =
-            "java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrProviderSettings.kt"
-        private const val PRIVATE_CONDITION =
-            "state.mode == AsrMode.SERVER && !state.serverRecognitionConnected"
         private const val SHA256 =
             "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
         private const val PACKAGE_NAME = "asr-en"

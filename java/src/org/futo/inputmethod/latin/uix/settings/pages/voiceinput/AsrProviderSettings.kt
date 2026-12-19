@@ -132,7 +132,7 @@ fun AsrProviderSettingsScreen() {
         // The tip comes from the state of the screen: the condition that tells whether
         // the server of the user answered lives in the view model, the screen only
         // draws what the state says.
-        val serverTipRes = state.serverNotConnectedTipRes ?: state.serverConnectedTipRes
+        val serverTipRes = state.tipRes()
         if (serverTipRes != null) {
             // The server of the user did not answer, or it answered: the state of
             // the screen says which one of the two it is.
