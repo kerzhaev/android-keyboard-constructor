@@ -544,3 +544,63 @@ It does not touch the other sections of this file.
   without writing a `static final` field of the platform.
 - No other line of the upstream changes. The behaviour of the keyboard on a device does not
   change.
+
+## The wave 17: the findings of the review RV13
+
+This section is frozen. The tasks of the wave 17 implement it; they do not redesign it.
+It does not touch the other sections of this file.
+
+### The NOTICE names only the files that carry the header
+
+- The NOTICE gives the Apache-2.0 license to the modules of the fork. A glob that covers a file
+  of the upstream that carries NO SPDX header gives that file a license it does not have: three
+  globs of the NOTICE cover fourteen files of the upstream.
+- The rule of the wave: a path that the NOTICE names covers ONLY the files that carry the header
+  `SPDX-License-Identifier: Apache-2.0`. Every file that the fork wrote is covered by the
+  NOTICE: by a module, by an explicit file, or by both.
+- The proof of the rule is a test with TWO directions:
+  - every file of the fork that carries the header is covered by a path of the NOTICE;
+  - every file that a path of the NOTICE covers exists in the tree and carries the header.
+- The paragraph of `docs/licensing.md` that describes the NOTICE describes the NOTICE as it is.
+
+### The inventory of the fork is measured on the tree
+
+- The number of the files of the fork is MEASURED, not derived. The list of
+  `docs/licensing.md` names every file of the fork, and the number that the document states is
+  the number of the names.
+- A test reads the tree and compares it with the list of the document, in both directions.
+
+### The assertion about the samples of the recorder measures what it claims
+
+- The counter of the copies of the wave 14 counts the calls of six methods (`copyOf`,
+  `copyOfRange`, `copyOfInto`, `copyInto`, `arraycopy`, `clone`). A manual copy
+  (`FloatArray(size) { i -> src[i] }`) calls NONE of them, therefore the assertion stays green
+  when the recognizer copies the samples of the recorder.
+- The assertion must fall for EVERY copy of the samples, whatever the way of the copy. Two
+  forms are acceptable:
+  - the behavioural proof: the array that reaches the model is THE VERY SAME array that the
+    recorder filled (the identity of the array);
+  - the counter of EVERY allocation of a float array in the compiled class (the instruction
+    `newarray` of the type float) together with the list of the copy methods. A manual copy
+    allocates a float array, therefore such a counter sees it.
+- The mutation decides: the manual copy is added to the recognizer, the module is rebuilt, the
+  test must FAIL.
+- The dead code goes: a helper that scans only the upper level of a directory of the classes is
+  removed together with the branch that used it.
+
+### The guard of the pipeline is not weaker than the test
+
+- The guard of the fork checks the manifests of the artifacts that are shipped. The test
+  `InternetPermissionTest` checks the BASE manifest and the manifests of the flavors. The
+  guard must not be weaker: it checks the base manifest as well, and it stands in EVERY job
+  that ships a release.
+- The guard stays a guard: it fails the build when the permission of the network is missing.
+
+### The row of the group carries the style and the icon of the fork
+
+- The row of the group "Constructor" is a primary row of the home screen
+  (`NavigationItemStyle.HomePrimary`) and it carries an icon of the RESOURCES OF THE FORK: the
+  file `java/res/drawable/ic_constructor.xml`. The icon of the upstream (`R.drawable.cpu`) does
+  not satisfy the contract of the wave 15.
+- The test of the row proves the style of the row and the icon of the row. The proof reads the
+  product, it does not read the source of a file.
