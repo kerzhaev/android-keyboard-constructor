@@ -1600,3 +1600,23 @@ The merged tree of the wave 13 was built, installed and measured on the emulator
 
 The real numbers of the tests of the merged tree (`afde0f4`): **730 tests in 55 suites, 0
 failures, 0 errors, 0 skipped** (`--rerun-tasks`, the counters of the XML reports).
+### The negative proof on the device: the door did not open wider
+
+The same live run measured the other side of the promise: a plain http towards a host that is
+NOT local must still be refused, and the key of the user must never travel in clear text to a
+host that the user did not choose. The endpoint of the screen was changed from
+`http://127.0.0.1:8102` (the loopback of the device) to `http://10.0.2.15:8102` (the address
+of the device in the network of the emulator), and the server of the user counted every
+connection with the time of it:
+
+- with the endpoint `http://10.0.2.15:8102`: the tip of the screen said "the recognition on your
+  own server is not connected yet", the server counted **ZERO** connections (the file of the
+  counters did not even exist), and the engine logged `asr: the endpoint of the server is
+  refused, no request is sent`;
+- with the endpoint `http://127.0.0.1:8102`: the tip said "the audio of the speech leaves the
+  device: the speech is recognized on your own server", and the server counted the
+  connections of the application.
+
+The configuration of the network security therefore opens the plain http for the loopback alone,
+and the rule of the endpoint of the engine still refuses every other host BEFORE the socket is
+opened.
