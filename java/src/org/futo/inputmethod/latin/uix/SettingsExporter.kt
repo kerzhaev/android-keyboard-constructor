@@ -22,6 +22,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.PreferencesSerializer
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
@@ -35,6 +37,7 @@ import okio.sink
 import okio.source
 import org.futo.inputmethod.engine.GlobalIMEMessage
 import org.futo.inputmethod.engine.IMEMessage
+import org.futo.inputmethod.latin.engine.OfflineSwitchPublisher
 import org.futo.inputmethod.engine.general.ChineseIME
 import org.futo.inputmethod.engine.general.mozcUserProfileDir
 import org.futo.inputmethod.latin.R
@@ -307,6 +310,28 @@ object SettingsExporter {
 
     private fun String.splitSlash(): String = split("/", limit = 2)[1]
 
+    /**
+     * The step of the import that replaces the preferences.
+     *
+     * The datastore gets the imported set and the state of the master switch of the
+     * network is published at once. The import writes the whole set of the preferences
+     * around the publisher, so the state of the process would keep its old value until
+     * the process is restarted, and the promise of the offline mode would be broken for
+     * the paths that follow the state of the process.
+     *
+     * The datastore is given as it is: the step can therefore be tested on a plain JVM,
+     * without an Android context.
+     */
+    internal suspend fun applyImportedPreferences(
+        preferences: Preferences,
+        datastore: DataStore<Preferences>,
+    ) {
+        datastore.updateData { preferences }
+        // The state of the master switch follows the imported setting, without a restart
+        // of the process.
+        OfflineSwitchPublisher.publishFrom(preferences)
+    }
+
     suspend fun loadSettings(
         context: Context,
         inputStream: InputStream,
@@ -355,7 +380,7 @@ object SettingsExporter {
                 entry.name == datastoreFileName -> {
                     val prefsData = zipIn.readAllBytesCompat()
                     val prefs = PreferencesSerializer.readFrom(prefsData.inputStream().source().buffer())
-                    context.dataStore.updateData { prefs }
+                    applyImportedPreferences(prefs, context.dataStore)
                 }
 
                 entry.name == sharedPreferencesFileName -> {

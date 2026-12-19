@@ -9,6 +9,7 @@
 
 package org.futo.inputmethod.latin.engine
 
+import androidx.datastore.preferences.core.Preferences
 import org.futo.inputmethod.latin.network.NetworkSwitch
 import org.futo.inputmethod.latin.uix.DataStoreHelper
 
@@ -70,6 +71,22 @@ object OfflineSwitchPublisher {
     @JvmStatic
     fun publishValue(offlineOnly: Boolean) {
         publish { offlineOnly }
+    }
+
+    /**
+     * Publishes the state of the master switch that the given preferences carry.
+     *
+     * The import of a configuration replaces the WHOLE set of the preferences: the state
+     * of the process must follow the imported value at once, without a restart of the
+     * process. The value is read from the imported preferences themselves and not from the
+     * cache of the settings, so that the published state is exactly the state that the
+     * datastore holds after the import.
+     */
+    @JvmStatic
+    fun publishFrom(preferences: Preferences) {
+        publishValue(
+            preferences[ProviderSettings.OfflineOnly.key] ?: ProviderSettings.OfflineOnly.default
+        )
     }
 
     /**
