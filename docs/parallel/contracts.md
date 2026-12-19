@@ -337,3 +337,46 @@ sealed class RemoteTranscription {
   answered, the screen says that the speech is recognized on the server of the user.
 - The warning `asr_warning_offline_server` stays: in the offline mode the server cannot be used and
   the speech is recognized on the device.
+
+## The wave 12: the promises that the review RV11 found unproven
+
+This section is frozen. The tasks of the wave 12 implement it; they do not redesign it.
+It amends the section "The recognition on the server of the user" above; it does not touch
+the other sections of this file.
+
+### The delivery of the voice input is a pure decision
+
+- The decision that tells what happens after the recognition of the server of the user is a
+  PURE function, without Android, therefore it is tested on a plain JVM. It is the only place
+  that decides.
+- The promise: the voice input NEVER stays silent. Every path ends with one of the two events
+  of the listener: the text of the speech (`finished`) or the failure (`modelLoadingFailed`).
+  There is no third path that returns without an event.
+- After the failure of the server the local model takes the VERY SAME samples that the
+  recorder collected.
+
+### A refused request is not a failed request
+
+- `Refused` means that the request was NOT sent. A request that the transport refuses
+  (`ProviderHttpClient.REFUSED_STATUS_CODE`) is therefore `Refused` and NOT `Failed`.
+- `Failed` means that the request was sent and the server did not answer properly.
+
+### The deadline of the server
+
+- The default deadline of `AsrServerConfig` is the frozen value of
+  `ProviderSettings.AsrServerTimeoutMs` (20000). The value 1500 (the deadline of the LLM
+  provider) belongs to another path and must not appear in the ASR path.
+- The store of the screen of the ASR writes the deadline when it changes, exactly like it
+  writes the other values of the server.
+
+### The check of the server is asked again
+
+- After the user changes the address, the key or the model of the server, the check of the
+  server is asked AGAIN. The answer of the previous configuration is over: the state never
+  carries the answer of a configuration that was not checked.
+- The checks are MERGED: a new change cancels the pending check, and the check is asked after
+  a short quiet period. The screen never asks the server on every keystroke. The quiet period
+  is a constant of the view model, and a test may set it to zero.
+- The tip of the screen is a PURE function of the state (`AsrUiState.tipRes()`): the screen
+  draws what the state says and keeps no second copy of the condition. The proof is a real
+  test on the compiled code: a test that reads a source file is NOT a proof.
