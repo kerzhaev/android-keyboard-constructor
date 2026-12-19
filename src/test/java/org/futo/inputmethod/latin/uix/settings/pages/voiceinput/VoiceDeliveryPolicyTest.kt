@@ -11,7 +11,9 @@ package org.futo.inputmethod.latin.uix.settings.pages.voiceinput
 
 import java.io.File
 import java.net.URLDecoder
+import java.util.jar.JarEntry
 import java.util.jar.JarFile
+import java.util.jar.JarOutputStream
 import org.futo.voiceinput.shared.types.RemoteTranscriber
 import org.futo.voiceinput.shared.types.RemoteTranscription
 import org.futo.voiceinput.shared.types.VoiceDeliveryPlan
@@ -40,7 +42,8 @@ import org.junit.Test
  * The counter of the samples counts the CALL SITES of the bytecode of the recognizer,
  * and not the tokens of the class file: the constant pool of a class file holds every
  * name only ONCE, therefore a counter of the tokens cannot see a second call of the
- * same method.
+ * same method. The counter counts the ALLOCATIONS of a float array as well, because
+ * a copy of the samples of the recorder always writes a float array.
  */
 class VoiceDeliveryPolicyTest {
 
@@ -325,13 +328,23 @@ class VoiceDeliveryPolicyTest {
      * of the same method, and the counter of the wave 12 stayed green when the
      * recognizer sliced the samples of the recorder twice.
      *
-     * What the counter measures, exactly:
+     * What the counter measures, exactly: the BYTECODE of the COMPILED class of the
+     * recognizer and of its inner classes, and nothing else. Three counts:
      * - the calls that slice a FLOAT array (a call named "sliceArray" whose
      *   descriptor starts with "([F"): there must be exactly ONE, the slice of the
      *   samples of the recorder;
      * - the calls of the methods that copy an array (copyOf, copyOfRange,
-     *   copyOfInto, copyInto, arraycopy, clone): there must be NONE. The slice above
-     *   is the only allocation of the samples of the recorder.
+     *   copyOfInto, copyInto, arraycopy, clone): there must be NONE;
+     * - the allocations of a float array (the instruction "newarray" of the type
+     *   float): there must be NONE. The recognizer writes no float array of its own,
+     *   therefore EVERY copy of the samples that the recognizer writes ITSELF is seen
+     *   here: a manual copy (`FloatArray(size) { i -> src[i] }`) writes a float array
+     *   and calls none of the methods above, therefore the counter of the wave 14
+     *   alone did not see that copy and the assertion stayed green.
+     *
+     * The limit of the measurement: a copy that the recognizer asks a LIBRARY to
+     * write (a copy that allocates nothing in the recognizer itself) is seen only
+     * when the call of the library is one of the methods of the list above.
      */
     @Test
     fun theSamplesOfTheRecorderAreSlicedOnlyOnceAndAreNeverCopied() {
@@ -350,6 +363,69 @@ class VoiceDeliveryPolicyTest {
             countOfCalls(classes) { _, name, _ ->
                 name in ARRAY_COPY_METHODS
             },
+        )
+        assertEquals(
+            "the samples of the recorder must never be copied: the recognizer must not write " +
+                "a float array of its own (a manual copy of the floats writes one)",
+            0,
+            countOfFloatArrayAllocations(classes),
+        )
+    }
+
+    /**
+     * The reader of a directory of classes works: the classes of a package live in the
+     * directory of their package, and the reader finds the class of the recognizer and
+     * its inner classes there. The reader of a directory is not dead code.
+     */
+    @Test
+    fun theClassesOfTheRecognizerAreReadFromTheDirectoryOfTheirPackage() {
+        val entry = "org/futo/voiceinput/shared/AudioRecognizer.class"
+        val directory = moduleClassesDirectory(entry)
+
+        val classes = classFilesIn(directory, entry)
+
+        assertTrue(
+            "the reader of the directory must find the class of the recognizer in " + directory,
+            classes.containsKey("AudioRecognizer.class"),
+        )
+        assertTrue(
+            "the reader of the directory must find the inner classes of the recognizer",
+            classes.keys.any { it.startsWith("AudioRecognizer" + "$") },
+        )
+    }
+
+    /**
+     * The reader of a jar of classes works: the classes of the jar are read like the
+     * classes of a directory. The reader of a jar is not dead code.
+     */
+    @Test
+    fun theClassesOfTheRecognizerAreReadFromAJar() {
+        val entry = "org/futo/voiceinput/shared/AudioRecognizer.class"
+        val files = classFilesIn(moduleClassesDirectory(entry), entry)
+        assertTrue(
+            "the classes of the recognizer must be in the tree of the build",
+            files.isNotEmpty(),
+        )
+
+        val jar = File.createTempFile("voiceinput-shared", ".jar")
+        jar.deleteOnExit()
+        JarOutputStream(jar.outputStream()).use { out ->
+            for ((name, bytes) in files) {
+                out.putNextEntry(JarEntry(entry.substringBeforeLast('/') + "/" + name))
+                out.write(bytes)
+            }
+        }
+
+        val classes = JarFile(jar).use { jarFile -> classFilesIn(jarFile, entry) }
+
+        assertTrue(
+            "the reader of the jar must find the class of the recognizer",
+            classes.containsKey(entry),
+        )
+        assertEquals(
+            "the jar must hold the same classes as the directory",
+            files.keys.toSet(),
+            classes.keys.map { it.substringAfterLast('/') }.toSet(),
         )
     }
 
@@ -561,15 +637,8 @@ internal fun compiledVoiceInputClassFiles(binaryName: String): Map<String, ByteA
     }
 
     // The classes of the build of the module.
-    var dir: File? = File("").absoluteFile
-    while (dir != null) {
-        val classes = File(dir, "voiceinput-shared/build/tmp/kotlin-classes")
-        for (variant in classes.listFiles() ?: emptyArray<File>()) {
-            val files = classFilesIn(variant, entry)
-            if (files.isNotEmpty()) return files
-        }
-        dir = dir.parentFile
-    }
+    val files = classFilesIn(moduleClassesDirectory(entry), entry)
+    if (files.isNotEmpty()) return files
 
     throw AssertionError("the compiled class " + entry + " was not found")
 }
@@ -577,12 +646,18 @@ internal fun compiledVoiceInputClassFiles(binaryName: String): Map<String, ByteA
 /**
  * The class files of a class and of its inner classes, read from a directory of
  * classes.
+ *
+ * The classes of a package live in the directory of their package: the root of the
+ * classes holds the PACKAGES, and not the classes, therefore the directory of the
+ * package of the class is the one that is read.
  */
 private fun classFilesIn(directory: File, entry: String): Map<String, ByteArray> {
     // The name of the file of the class: the directory holds the names, not the paths.
     val name = entry.substringAfterLast('/')
     val prefix = name.removeSuffix(".class")
-    val files = directory.listFiles() ?: return emptyMap()
+    // The directory of the package of the class: the root holds the packages.
+    val packageDirectory = File(directory, entry.substringBeforeLast('/', ""))
+    val files = packageDirectory.listFiles() ?: return emptyMap()
     val classes = LinkedHashMap<String, ByteArray>()
     for (file in files) {
         if (file.isFile && (file.name == name || file.name.startsWith(prefix + "$"))) {
@@ -590,6 +665,24 @@ private fun classFilesIn(directory: File, entry: String): Map<String, ByteArray>
         }
     }
     return classes
+}
+
+/**
+ * The directory of the classes of the module in the tree of the build: the variant
+ * of the build that holds the directory of the package of the class.
+ */
+private fun moduleClassesDirectory(entry: String): File {
+    var dir: File? = File("").absoluteFile
+    while (dir != null) {
+        val classes = File(dir, "voiceinput-shared/build/tmp/kotlin-classes")
+        for (variant in classes.listFiles() ?: emptyArray<File>()) {
+            // The variant that holds the class of the package is the one of the build.
+            if (File(variant, entry).isFile) return variant
+        }
+        dir = dir.parentFile
+    }
+
+    throw AssertionError("the classes of the module were not found in the tree of the build")
 }
 
 /**
@@ -624,10 +717,32 @@ internal fun countOfCalls(
 ): Int {
     var count = 0
     for (bytes in classes.values) {
-        count += countOfCallsInClass(bytes, matches)
+        count += countOfCallsInClass(bytes, matches).calls
     }
     return count
 }
+
+/**
+ * How many times the COMPILED classes ALLOCATE a float array: the instruction
+ * "newarray" of the type float.
+ *
+ * A copy of the samples of the recorder always writes a float array, therefore this
+ * counter sees a manual copy (a copy that calls none of the methods that copy an
+ * array).
+ */
+internal fun countOfFloatArrayAllocations(classes: Map<String, ByteArray>): Int {
+    var count = 0
+    for (bytes in classes.values) {
+        count += countOfCallsInClass(bytes) { _, _, _ -> false }.floatArrayAllocations
+    }
+    return count
+}
+
+/**
+ * The counts of the COMPILED classes: the CALL SITES of the methods that match, and
+ * the ALLOCATIONS of a float array.
+ */
+private class Counts(val calls: Int, val floatArrayAllocations: Int)
 
 /**
  * A call of the bytecode: the class that holds the method, the name of the method and
@@ -724,7 +839,7 @@ private fun readConstantPool(reader: ClassFileReader): ConstantPool {
 private fun countOfCallsInClass(
     bytes: ByteArray,
     matches: (owner: String, name: String, descriptor: String) -> Boolean,
-): Int {
+): Counts {
     val reader = ClassFileReader(bytes)
     if (reader.u4() != 0xCAFEBABE.toInt()) {
         throw AssertionError("the file is not a class file")
@@ -738,7 +853,8 @@ private fun countOfCallsInClass(
     reader.skip(2 * reader.u2()) // the interfaces
     repeat(reader.u2()) { skipMember(reader) } // the fields
 
-    var count = 0
+    var calls = 0
+    var floatArrayAllocations = 0
     repeat(reader.u2()) { // the methods
         reader.u2() // the access flags
         reader.u2() // the name of the method
@@ -747,13 +863,15 @@ private fun countOfCallsInClass(
             val name = pool.utf8(reader.u2())
             val length = reader.u4()
             if (name == "Code") {
-                count += countOfCallsInCode(reader, pool, matches)
+                val counts = countOfCallsInCode(reader, pool, matches)
+                calls += counts.calls
+                floatArrayAllocations += counts.floatArrayAllocations
             } else {
                 reader.skip(length)
             }
         }
     }
-    return count
+    return Counts(calls, floatArrayAllocations)
 }
 
 /**
@@ -777,7 +895,7 @@ private fun countOfCallsInCode(
     reader: ClassFileReader,
     pool: ConstantPool,
     matches: (owner: String, name: String, descriptor: String) -> Boolean,
-): Int {
+): Counts {
     reader.u2() // the maximum of the stack
     reader.u2() // the maximum of the locals
     val length = reader.u4()
@@ -798,22 +916,27 @@ private fun countOfCallsInCode(
     code: ByteArray,
     pool: ConstantPool,
     matches: (owner: String, name: String, descriptor: String) -> Boolean,
-): Int {
-    var count = 0
+): Counts {
+    var calls = 0
+    var floatArrayAllocations = 0
     var pc = 0
     while (pc < code.size) {
         when (val opcode = code[pc].toInt() and 0xFF) {
             0xB6, 0xB7, 0xB8 -> { // invokevirtual, invokespecial, invokestatic
                 val call = pool.method(u2At(code, pc + 1))
-                if (call != null && matches(call.owner, call.name, call.descriptor)) count++
+                if (call != null && matches(call.owner, call.name, call.descriptor)) calls++
                 pc += 3
             }
             0xB9 -> { // invokeinterface
                 val call = pool.method(u2At(code, pc + 1))
-                if (call != null && matches(call.owner, call.name, call.descriptor)) count++
+                if (call != null && matches(call.owner, call.name, call.descriptor)) calls++
                 pc += 5
             }
             0xBA -> pc += 5 // invokedynamic
+            0xBC -> { // newarray: the allocation of an array of a primitive type
+                if (code[pc + 1].toInt() and 0xFF == TYPE_OF_FLOAT) floatArrayAllocations++
+                pc += 2
+            }
             0xAA -> { // tableswitch
                 var next = pc + 1
                 next += (4 - (next % 4)) % 4
@@ -840,7 +963,7 @@ private fun countOfCallsInCode(
             }
         }
     }
-    return count
+    return Counts(calls, floatArrayAllocations)
 }
 
 /**
@@ -870,6 +993,11 @@ private val ARRAY_COPY_METHODS = setOf(
     "arraycopy",
     "clone",
 )
+
+/**
+ * The type of the array that the instruction "newarray" allocates: the float.
+ */
+private const val TYPE_OF_FLOAT = 6
 
 /**
  * The length of every instruction of the bytecode: the instructions that carry an
