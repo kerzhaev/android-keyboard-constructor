@@ -396,13 +396,36 @@ class RemoteTransformEngineTest {
     }
 
     @Test
-    fun theEnginePublishesTheStateOfTheMasterSwitch() = runBlocking {
+    fun theEngineDoesNotWriteTheStateOfTheMasterSwitch() = runBlocking {
+        // The publisher of the application owns the state of the master switch: the
+        // rewriting asks the policy of its own snapshot and writes nothing.
         NetworkSwitch.setOfflineOnly(false)
-        val engine = RemoteTransformEngine(FakeSettings(offlineOnly = true), RecordingTransport())
+        val transport = RecordingTransport(response = response("Fixed text"))
+        val engine = RemoteTransformEngine(FakeSettings(offlineOnly = true), transport)
+
+        val result = engine.transform(request(text = "hello wrold"))
+
+        // The refusal of the offline mode still happens before the transport is touched:
+        // the text never left the device.
+        assertEquals(0, transport.callCount)
+        assertNull(transport.lastRequest)
+        assertFalse(result.changed)
+        assertEquals("hello wrold", result.transformed)
+        // And the state of the whole process is not written by the rewriting.
+        assertTrue(NetworkSwitch.isNetworkAllowed())
+    }
+
+    @Test
+    fun theEngineDoesNotTurnTheNetworkOnForTheWholeProcess() = runBlocking {
+        // The master switch of the application is on: the state that the publisher set
+        // stays as it is, the rewriting does not publish another one.
+        NetworkSwitch.setOfflineOnly(true)
+        val transport = RecordingTransport(response = response("Fixed text"))
+        val engine = RemoteTransformEngine(FakeSettings(offlineOnly = false), transport)
 
         engine.transform(request(text = "hello wrold"))
 
-        // The other network paths of the application refuse their requests on this state.
+        assertEquals(1, transport.callCount)
         assertFalse(NetworkSwitch.isNetworkAllowed())
     }
 

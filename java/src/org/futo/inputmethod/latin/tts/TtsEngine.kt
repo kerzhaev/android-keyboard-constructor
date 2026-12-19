@@ -65,6 +65,25 @@ data class TtsConfig(
     /** The deadline of a request of the external engine, in milliseconds. */
     val timeoutMs: Int = DEFAULT_TIMEOUT_MS,
 ) {
+
+    /**
+     * The API key never appears in the printed configuration.
+     *
+     * The generated `toString()` of a data class prints every field: the key would end
+     * up in a crash report or in a log line. The configuration prints the key masked, the
+     * way the configuration of the provider does it.
+     */
+    override fun toString(): String = "TtsConfig(" +
+        "enabled=$enabled, " +
+        "offlineOnly=$offlineOnly, " +
+        "baseUrl=$baseUrl, " +
+        "apiKey=***, " +
+        "model=$model, " +
+        "voice=$voice, " +
+        "language=$language, " +
+        "timeoutMs=$timeoutMs" +
+        ")"
+
     companion object {
         /** The deadline of a request of the external engine when the caller gave none. */
         const val DEFAULT_TIMEOUT_MS: Int = 15000
