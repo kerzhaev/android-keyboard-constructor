@@ -68,4 +68,52 @@ object ProviderSettings {
 
     /** Per-language threshold overrides, stored as a JSON object: {"en": 4.5, "de": 3.8}. */
     val AutocorrectThresholdOverrides = SettingsKey(stringPreferencesKey("policy_autocorrect_overrides"), "{}")
+
+    // ---------------------------------------------------------------- the speech
+
+    /**
+     * The engine of the synthesis the user chose: "system" (the engine of the
+     * device, the default) or "remote" (the service of the user).
+     */
+    val TtsEngine = SettingsKey(stringPreferencesKey("tts_engine"), "system")
+
+    /** The address of the external service of the synthesis. */
+    val TtsServerBaseUrl = SettingsKey(stringPreferencesKey("tts_server_base_url"), "")
+
+    /** The key of the user for the external service of the synthesis. */
+    val TtsServerApiKey = SettingsKey(stringPreferencesKey("tts_server_api_key"), "")
+
+    /** The model of the external service of the synthesis. */
+    val TtsServerModel = SettingsKey(stringPreferencesKey("tts_server_model"), "")
+
+    /** The voice that the synthesis uses. */
+    val TtsVoiceId = SettingsKey(stringPreferencesKey("tts_voice_id"), "")
+
+    // ------------------------------------------------------- the model of the voice
+
+    /** The mode of the recognition: "local" (the model of the device) or "server". */
+    val AsrMode = SettingsKey(stringPreferencesKey("asr_mode"), "local")
+
+    /** The package of the local model of the recognition that the user chose. */
+    val AsrLocalPackageKey = SettingsKey(stringPreferencesKey("asr_local_package_key"), "")
+
+    /** The address of the server of the recognition. */
+    val AsrServerBaseUrl = SettingsKey(stringPreferencesKey("asr_server_base_url"), "")
+
+    /** The key of the user for the server of the recognition. */
+    val AsrServerApiKey = SettingsKey(stringPreferencesKey("asr_server_api_key"), "")
+
+    /** The model of the server of the recognition. */
+    val AsrServerModel = SettingsKey(stringPreferencesKey("asr_server_model"), "")
+
+    // ------------------------------------------------------------- the rewriting
+
+    /** The kind of the rewriting: "fix", "shorten", "expand", "translate". */
+    val TransformKind = SettingsKey(stringPreferencesKey("transform_kind"), "fix")
+
+    /** The language the rewriting writes in; empty means "the language of the text". */
+    val TransformTargetLanguage = SettingsKey(stringPreferencesKey("transform_target_language"), "")
+
+    /** The instruction of the user that the rewriting follows. */
+    val TransformInstruction = SettingsKey(stringPreferencesKey("transform_instruction"), "")
 }

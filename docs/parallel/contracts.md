@@ -74,6 +74,19 @@ object EngineRegistry {
 | `policy_min_context_len` | int | 1 |
 | `policy_personal_weight` | float | 1.0 |
 | `policy_enable_local_lm` | boolean | true |
+| `tts_engine` | string | system |
+| `tts_server_base_url` | string | empty |
+| `tts_server_api_key` | string | empty |
+| `tts_server_model` | string | empty |
+| `tts_voice_id` | string | empty |
+| `asr_mode` | string | local |
+| `asr_local_package_key` | string | empty |
+| `asr_server_base_url` | string | empty |
+| `asr_server_api_key` | string | empty |
+| `asr_server_model` | string | empty |
+| `transform_kind` | string | fix |
+| `transform_target_language` | string | empty |
+| `transform_instruction` | string | empty |
 
 ## Model package manifest (JSON)
 
