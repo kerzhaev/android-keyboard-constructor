@@ -91,9 +91,13 @@ data class QualityLanguageRow(
     /** The number of the decisions of the user that the line holds. */
     val total: Long get() = accepted + rejected + correctedByHand
 
-    /** The line as it is written on the screen. */
-    fun describe(): String =
-        "accepted " + accepted + ", rejected " + rejected + ", corrected " + correctedByHand
+    /**
+     * The line as it is written on the screen.
+     *
+     * The format is a resource of the application: the screen hands it over, so that
+     * the text of the line can be translated.
+     */
+    fun describe(format: String): String = format.format(accepted, rejected, correctedByHand)
 
     companion object {
 
@@ -132,10 +136,14 @@ data class QualityScreenState(
     val exported: String? = null,
 ) {
 
-    /** The totals as they are written on the screen. */
-    fun describeTotals(): String =
-        "accepted " + accepted + ", rejected " + rejected + ", corrected " + correctedByHand +
-            ", total " + total
+    /**
+     * The totals as they are written on the screen.
+     *
+     * The format is a resource of the application: the screen hands it over, so that
+     * the text of the totals can be translated.
+     */
+    fun describeTotals(format: String): String =
+        format.format(accepted, rejected, correctedByHand, total)
 }
 
 /**
@@ -201,27 +209,27 @@ fun QualityScreen(
     val context = LocalContext.current
 
     ScrollableList {
-        ScreenTitle(QUALITY_TITLE, showBack = true, navController)
+        ScreenTitle(stringResource(R.string.quality_title), showBack = true, navController)
 
         if (state.rows.isEmpty()) {
-            Tip(QUALITY_EMPTY)
+            Tip(stringResource(R.string.quality_empty))
         }
 
         state.rows.forEach { row ->
             SettingItem(
                 title = row.language,
-                subtitle = row.describe(),
+                subtitle = row.describe(stringResource(R.string.quality_row_counters)),
             ) {}
         }
 
         SettingItem(
-            title = QUALITY_TOTALS_TITLE,
-            subtitle = state.describeTotals(),
+            title = stringResource(R.string.quality_totals_title),
+            subtitle = state.describeTotals(stringResource(R.string.quality_totals_counters)),
         ) {}
 
         SettingItem(
-            title = QUALITY_EXPORT_TITLE,
-            subtitle = QUALITY_EXPORT_SUBTITLE,
+            title = stringResource(R.string.quality_export_title),
+            subtitle = stringResource(R.string.quality_export_subtitle),
             onClick = {
                 state = model.export()
             },
@@ -230,9 +238,12 @@ fun QualityScreen(
 
     val exported = state.exported
     if (exported != null) {
+        // The title of the export is a resource: it is read once, and the button
+        // of the dialog hands it over to the clipboard as the label of the text.
+        val exportTitle = stringResource(R.string.quality_export_title)
         AlertDialog(
             title = {
-                Text(QUALITY_EXPORT_TITLE)
+                Text(exportTitle)
             },
             text = {
                 Text(exported)
@@ -244,10 +255,10 @@ fun QualityScreen(
                 TextButton(onClick = {
                     val clipboard =
                         context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText(QUALITY_EXPORT_TITLE, exported))
+                    clipboard.setPrimaryClip(ClipData.newPlainText(exportTitle, exported))
                     state = state.copy(exported = null)
                 }) {
-                    Text(QUALITY_COPY_TITLE)
+                    Text(stringResource(R.string.quality_copy_title))
                 }
             },
             dismissButton = {
@@ -261,11 +272,3 @@ fun QualityScreen(
     }
 }
 
-// The labels of the screen are literals: the file of the string resources belongs to
-// another task, so the labels are moved there when that task allows it.
-private const val QUALITY_TITLE = "Suggestion quality"
-private const val QUALITY_EMPTY = "No suggestion was used yet."
-private const val QUALITY_TOTALS_TITLE = "All languages"
-private const val QUALITY_EXPORT_TITLE = "Export the statistics"
-private const val QUALITY_EXPORT_SUBTITLE = "The counters of the suggestions, by language."
-private const val QUALITY_COPY_TITLE = "Copy to the clipboard"

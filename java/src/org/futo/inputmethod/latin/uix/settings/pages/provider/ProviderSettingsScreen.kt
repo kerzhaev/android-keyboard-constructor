@@ -24,12 +24,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
+import org.futo.inputmethod.latin.R
 import org.futo.inputmethod.latin.engine.ProviderType
 import org.futo.inputmethod.latin.uix.settings.ScreenTitle
 import org.futo.inputmethod.latin.uix.settings.ScrollableList
@@ -61,14 +63,11 @@ fun ProviderSettingsScreen(navController: NavHostController = rememberNavControl
     }
 
     ScrollableList {
-        ScreenTitle("Network provider", showBack = true, navController)
+        ScreenTitle(stringResource(R.string.constructor_provider_title), showBack = true, navController)
 
-        Tip(
-            "The network provider can ask a server of your own for better suggestions: " +
-                "it sends the last words of your context to it."
-        )
+        Tip(stringResource(R.string.provider_settings_tip))
 
-        ScreenTitle("Type")
+        ScreenTitle(stringResource(R.string.provider_settings_type_title))
         ProviderType.entries.forEach { type ->
             SettingItem(
                 title = providerTypeLabel(type),
@@ -79,62 +78,63 @@ fun ProviderSettingsScreen(navController: NavHostController = rememberNavControl
             ) {}
         }
 
-        ScreenTitle("Endpoint")
+        ScreenTitle(stringResource(R.string.provider_settings_endpoint_title))
         ProviderTextField(
-            title = "Endpoint (URL)",
+            title = stringResource(R.string.provider_settings_endpoint_label),
             value = state.baseUrl,
             onValueChange = { ProviderSettingsWrites.launch { viewModel.onBaseUrlChanged(it) } },
         )
         ProviderTextField(
-            title = "API key",
+            title = stringResource(R.string.provider_settings_api_key_label),
             value = state.apiKey,
             onValueChange = { ProviderSettingsWrites.launch { viewModel.onApiKeyChanged(it) } },
             masked = state.apiKeyMasked,
         )
         ProviderTextField(
-            title = "Model",
+            title = stringResource(R.string.provider_settings_model_label),
             value = state.model,
             onValueChange = { ProviderSettingsWrites.launch { viewModel.onModelChanged(it) } },
         )
         ProviderNumberField(
-            title = "Limit of the context (words)",
+            title = stringResource(R.string.provider_settings_max_context_label),
             value = state.maxContextTokens,
             onValueChange = { ProviderSettingsWrites.launch { viewModel.onMaxContextTokensChanged(it) } },
         )
         ProviderNumberField(
-            title = "Timeout (ms)",
+            title = stringResource(R.string.provider_settings_timeout_label),
             value = state.timeoutMs,
             onValueChange = { ProviderSettingsWrites.launch { viewModel.onTimeoutMsChanged(it) } },
         )
 
-        ScreenTitle("Switches")
+        ScreenTitle(stringResource(R.string.provider_settings_switches_title))
         SettingToggleRaw(
-            title = "Enabled",
+            title = stringResource(R.string.provider_settings_enabled_title),
             enabled = state.enabled,
             setValue = { ProviderSettingsWrites.launch { viewModel.onEnabledChanged(it) } },
-            subtitle = "The provider is used to suggest the words.",
+            subtitle = stringResource(R.string.provider_settings_enabled_subtitle),
         )
         SettingToggleRaw(
-            title = "Offline only",
+            title = stringResource(R.string.provider_settings_offline_only_title),
             enabled = state.offlineOnly,
             setValue = { ProviderSettingsWrites.launch { viewModel.onOfflineOnlyChanged(it) } },
-            subtitle = "The keyboard sends nothing to the network.",
+            subtitle = stringResource(R.string.provider_settings_offline_only_subtitle),
         )
 
         state.warnings.forEach { warning ->
             WarningTip(warning.message())
         }
 
-        ScreenTitle("What leaves the device")
+        ScreenTitle(stringResource(R.string.provider_settings_leaves_device_title))
         Text(
-            "The last ${state.maxContextTokens} words of the context and the name of the " +
-                "model are sent to the endpoint you configured.",
+            stringResource(
+                R.string.provider_settings_leaves_device_context,
+                state.maxContextTokens,
+            ),
             style = Typography.Body.RegularMl,
             modifier = Modifier.padding(16.dp, 0.dp),
         )
         Text(
-            "The API key is never sent as a part of the text: it only travels in the " +
-                "Authorization header of the request. Nothing else leaves the device.",
+            stringResource(R.string.provider_settings_leaves_device_key),
             style = Typography.Body.RegularMl,
             modifier = Modifier.padding(16.dp, 0.dp),
         )
@@ -204,10 +204,11 @@ private fun ProviderNumberField(
 }
 
 /** The name of a type of provider, as the screen shows it. */
+@Composable
 private fun providerTypeLabel(type: ProviderType): String = when (type) {
-    ProviderType.OFF -> "Off"
-    ProviderType.OPENAI_COMPATIBLE -> "OpenAI compatible"
-    ProviderType.OLLAMA -> "Ollama"
-    ProviderType.LLAMACPP_SERVER -> "llama.cpp server"
-    ProviderType.CUSTOM -> "Custom"
+    ProviderType.OFF -> stringResource(R.string.provider_type_off)
+    ProviderType.OPENAI_COMPATIBLE -> stringResource(R.string.provider_type_openai_compatible)
+    ProviderType.OLLAMA -> stringResource(R.string.provider_type_ollama)
+    ProviderType.LLAMACPP_SERVER -> stringResource(R.string.provider_type_llamacpp_server)
+    ProviderType.CUSTOM -> stringResource(R.string.provider_type_custom)
 }

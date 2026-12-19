@@ -96,7 +96,7 @@ The full text of the Apache-2.0 license is in `NOTICE`, after the notice of the 
 
 ### The files that carry the header
 
-The constructor project added 138 files to the tree and EVERY one of them carries the SPDX header:
+The constructor project added 139 files to the tree and EVERY one of them carries the SPDX header:
 
 * the engine layer, 32 files:
   `java/src/org/futo/inputmethod/latin/engine/EngineRegistry.kt`,
@@ -176,11 +176,12 @@ The constructor project added 138 files to the tree and EVERY one of them carrie
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/RemoteTranscriber.kt`,
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/TranscriptionPolicy.kt`,
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/VoiceDeliveryPolicy.kt`,
-* the unit tests, 58 files under `src/test/java/org/futo/inputmethod/`:
+* the unit tests, 59 files under `src/test/java/org/futo/inputmethod/`:
   `src/test/java/org/futo/inputmethod/constructor/AcceptanceSuiteTest.kt`,
   `src/test/java/org/futo/inputmethod/constructor/InternetPermissionTest.kt`,
   `src/test/java/org/futo/inputmethod/constructor/NetworkSecurityConfigTest.kt`,
   `src/test/java/org/futo/inputmethod/constructor/ProviderLogPrefixTest.kt`,
+  `src/test/java/org/futo/inputmethod/constructor/ScreenTextsTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/EngineWiringRequestValuesTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/EngineWiringTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/NetworkSwitchSingleWriterTest.kt`,
