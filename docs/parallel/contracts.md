@@ -659,3 +659,102 @@ It does not touch the other sections of this file.
 - The guide of the user is brought in line with the tree: the point that says the texts of the
   new screens are hardcoded in English is closed, and the list "What the user cannot do yet" is
   renumbered.
+
+## The wave 20: the catalog of the model packages is built into the application, a package has a purpose, the threshold of the autocorrection is migrated once
+
+This section is frozen. The tasks of the wave 20 implement it; they do not redesign it.
+
+It amends ONE statement of the section "The threshold of the autocorrection comes from the frozen key":
+the upstream key `lm_autocorrect_threshold` is not read by any path of the product EXCEPT the
+migration of the data. Every other statement of that section stays in force. It does not touch the
+other sections of this file.
+
+### One index, two purposes
+
+- The file `java/assets/model-catalog.json` is the built-in index of the model packages. It is the
+  ONLY built-in source of manifests, and it holds the packages of the language model of the keyboard
+  AND the packages of the speech recognition.
+- The JSON schema of `ModelPackageManifest` does not change. The purpose of a package is computed
+  from the field `features` that the manifest already has:
+  - `base_v1` marks a package of the language model of the keyboard (the purpose `KEYBOARD_LM`);
+  - `asr_v1` marks a package of the speech recognition (the purpose `ASR`);
+  - neither of them: the purpose is UNDEFINED;
+  - both of them: the purpose is CONTRADICTORY.
+- The rule of the wave: a package may be assigned to a language ONLY if its purpose is `KEYBOARD_LM`;
+  a package may be chosen for the speech recognition ONLY if its purpose is `ASR`; an UNDEFINED and a
+  CONTRADICTORY purpose is refused.
+- The refusal stands at THREE levels, and every level has its own proof:
+  - the interface does not offer the action: the catalog does not offer the assignment of a language
+    to a package whose purpose is not `KEYBOARD_LM`;
+  - the logic of the activation refuses it: the activation of a package for a language fails when the
+    purpose of the package is not `KEYBOARD_LM`;
+  - the resolver refuses it: the resolver that answers which package serves a language never returns
+    a package whose purpose is not `KEYBOARD_LM`, even when the stored setting names such a package.
+- The speech side keeps its own filter: the screen of the speech recognition only offers the packages
+  whose purpose is `ASR`.
+- The name of a package decides NOTHING about the purpose: two packages of different purposes may
+  carry the same name, therefore no comparison of the packages relies on the name alone.
+
+### The version of the application is compared with the version of the manifest
+
+- The field `min_app_version` of the manifest is compared with the version code of the installed
+  application BEFORE the package is installed and BEFORE the package is used.
+- A package whose `min_app_version` is above the version code of the application is neither installed
+  nor used; the user sees a message that says that the package needs a newer version of the
+  application.
+- The comparison lives in ONE function of `ModelPackageValidator`; the path that installs the package
+  and the path that uses it call that function. No second copy of the comparison appears in the tree.
+- The proof measures the boundaries: a package whose `min_app_version` is equal to the version code of
+  the application is compatible; a package whose `min_app_version` is one greater is not. The
+  mutation decides: the comparison is replaced by "always compatible", the test must FAIL.
+
+### The built-in index is checked strictly
+
+- The built-in index is a DECLARATION of the product: the check reads the file
+  `java/assets/model-catalog.json` itself and proves that EVERY element of it is valid. A broken
+  element must FAIL the check; it must not be dropped silently.
+- The check proves: every element is a valid manifest; the pair `name@version` is unique in the index;
+  the source of an element is an HTTPS address; the version of an element is fixed and NOT a floating
+  reference (`latest`); the size is positive; the sha256 is the sha256 of a file (64 hexadecimal
+  characters); the author and the license of the artifact are named; the purpose of the element is
+  defined and not contradictory.
+- The check proves the absence of a silent loss: the number of the elements of the file is the number
+  of the elements that the check accepted.
+- Until the models are chosen and verified, the index holds NO element: `{"packages": []}` is a valid
+  state of the mechanism. The product shows the user a message that says that there is no verified
+  model yet for this language and that the local models and the own source are available. This state
+  means that the mechanism of the catalog is ready; it does NOT mean that the filling of the catalog
+  is done.
+- No fictitious URL, no invented license, no demonstration sha256 and no unverified manifest go into
+  the index.
+
+### The threshold of the autocorrection is migrated once
+
+- The storage of these settings is the AndroidX Preferences DataStore. The migration is NOT
+  implemented through SharedPreferences.
+- The migration is a `DataMigration<Preferences>` that is given to the existing
+  `PreferenceDataStoreFactory` of `uix/Settings.kt` (the list `migrations` is empty today).
+- The migration works with the raw snapshot of `Preferences`: the presence of a key is checked with
+  `Preferences.contains` (or the operator `in`), NEVER by a comparison with the default and NEVER with
+  the cached `getSetting()` that substitutes the default.
+- The rule of the wave:
+  - if the new key `policy_autocorrect_threshold` is present, its value stays as it is, including an
+    explicitly written `4.0f`;
+  - otherwise, if the old key `lm_autocorrect_threshold` is present, its value is transferred when it
+    is a finite number in the range `0.0f..25.0f`, including an explicitly written `4.0f`;
+  - otherwise the default `4.0f` stays in force;
+  - a value that is `NaN`, infinite or outside `0.0f..25.0f` is NOT transferred.
+- The old key is removed in the SAME transform that transfers the value. No flag of the completion of
+  the migration is introduced: the effect of the transfer is ONE-TIME and the repeated execution gives
+  the same result.
+- The transform is ONE function and it is used in the TWO paths:
+  - the migration of the permanent DataStore at its initialization;
+  - the import of the settings in `SettingsExporter.applyImportedPreferences`, where the priority of
+    the keys is decided INSIDE the imported set and the semantics of the full replacement of the
+    settings stay as they are.
+- The publication of `offline_only` after the import stays in force.
+- The migration is NOT applied to the temporary `DefaultDataStore` of the direct boot.
+- `policy_autocorrect_overrides` and the other parameters of the policy are not touched: the priority
+  of the language overrides stays as it is.
+- The old key is read ONLY inside the migration and inside the transform of the import. The engines,
+  the interface and the native policy read ONLY `policy_autocorrect_threshold`.
