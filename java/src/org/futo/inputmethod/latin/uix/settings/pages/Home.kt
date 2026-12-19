@@ -127,7 +127,7 @@ val HomeScreenLite = UserSettingsMenu(
             title = R.string.constructor_menu_title,
             style = NavigationItemStyle.HomePrimary,
             navigateTo = ConstructorRoutes.MENU,
-            icon = R.drawable.cpu
+            icon = R.drawable.ic_constructor
         ),
 
         userSettingNavigationItem(
