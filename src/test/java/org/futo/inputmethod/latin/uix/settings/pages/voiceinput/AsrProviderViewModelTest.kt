@@ -129,6 +129,33 @@ class AsrProviderViewModelTest {
         assertEquals(1, backend.writes.count { it.first == AsrSettings.ServerApiKey })
     }
 
+    @Test
+    fun theDeadlineOfTheServerIsWrittenWhenItChanges() = runBlocking {
+        val backend = RecordingBackend()
+        val store = AsrSettingsStore(backend)
+        val snapshot = store.read()
+
+        store.write(snapshot.copy(serverTimeoutMs = 30000))
+
+        // The deadline of the server of the user is written like the other values
+        // of the server: the value of the user can really change.
+        assertEquals(30000, backend.valueOf(AsrSettings.ServerTimeoutMs))
+        assertEquals(1, backend.writes.count { it.first == AsrSettings.ServerTimeoutMs })
+    }
+
+    @Test
+    fun theDeadlineOfTheServerIsNotWrittenWhenItDoesNotChange() = runBlocking {
+        val backend = RecordingBackend()
+        val store = AsrSettingsStore(backend)
+        val snapshot = store.read()
+
+        store.write(snapshot.copy(serverBaseUrl = "https://asr.example.org"))
+
+        // The deadline did not change: like every other value that did not change,
+        // it is not written.
+        assertEquals(0, backend.writes.count { it.first == AsrSettings.ServerTimeoutMs })
+    }
+
     // ------------------------------------------------------- the offline mode
 
     @Test
@@ -171,7 +198,7 @@ class AsrProviderViewModelTest {
         val backend = RecordingBackend()
         backend.set(AsrSettings.ServerBaseUrl, SERVER_URL)
         backend.set(AsrSettings.ServerModel, SERVER_MODEL)
-        val viewModel = viewModelOf(backend, probe = FakeServerProbe(answers = false))
+        val viewModel = viewModelOf(backend, probe = FakeServerProbe(listOf(false)))
         viewModel.load()
 
         viewModel.onModeSelected(AsrMode.SERVER)
@@ -184,6 +211,11 @@ class AsrProviderViewModelTest {
             viewModel.state.value.serverNotConnectedTipRes,
         )
         assertNull(viewModel.state.value.serverConnectedTipRes)
+        // The tip that the screen draws is the one of the state.
+        assertEquals(
+            R.string.asr_server_not_connected,
+            viewModel.state.value.tipRes(),
+        )
     }
 
     @Test
@@ -191,7 +223,7 @@ class AsrProviderViewModelTest {
         val backend = RecordingBackend()
         backend.set(AsrSettings.ServerBaseUrl, SERVER_URL)
         backend.set(AsrSettings.ServerModel, SERVER_MODEL)
-        val viewModel = viewModelOf(backend, probe = FakeServerProbe(answers = true))
+        val viewModel = viewModelOf(backend, probe = FakeServerProbe(listOf(true)))
         viewModel.load()
 
         viewModel.onModeSelected(AsrMode.SERVER)
@@ -205,6 +237,11 @@ class AsrProviderViewModelTest {
             R.string.asr_server_connected,
             viewModel.state.value.serverConnectedTipRes,
         )
+        // The tip that the screen draws is the one of the state.
+        assertEquals(
+            R.string.asr_server_connected,
+            viewModel.state.value.tipRes(),
+        )
     }
 
     @Test
@@ -213,7 +250,7 @@ class AsrProviderViewModelTest {
         backend.set(AsrSettings.Mode, AsrProviderViewModel.MODE_SERVER)
         backend.set(AsrSettings.ServerBaseUrl, SERVER_URL)
         backend.set(AsrSettings.ServerModel, SERVER_MODEL)
-        val probe = FakeServerProbe(answers = true)
+        val probe = FakeServerProbe(listOf(true))
         val viewModel = viewModelOf(backend, probe = probe)
 
         viewModel.load()
@@ -229,7 +266,7 @@ class AsrProviderViewModelTest {
         val backend = RecordingBackend()
         backend.set(AsrSettings.ServerBaseUrl, SERVER_URL)
         backend.set(AsrSettings.ServerModel, SERVER_MODEL)
-        val probe = FakeServerProbe(answers = true)
+        val probe = FakeServerProbe(listOf(true))
         val viewModel = viewModelOf(backend, probe = probe)
         viewModel.load()
 
@@ -247,7 +284,7 @@ class AsrProviderViewModelTest {
         val backend = RecordingBackend()
         backend.set(AsrSettings.ServerBaseUrl, SERVER_URL)
         // the model of the server of the user is missing
-        val probe = FakeServerProbe(answers = true)
+        val probe = FakeServerProbe(listOf(true))
         val viewModel = viewModelOf(backend, probe = probe)
         viewModel.load()
 
@@ -259,20 +296,161 @@ class AsrProviderViewModelTest {
     }
 
     @Test
-    fun theAnswerOfTheCheckIsOverWhenTheConfigurationOfTheServerChanges() = runBlocking {
+    fun theAnswerOfTheCheckIsOverWhenTheConfigurationOfTheServerChanges() {
+        val backend = RecordingBackend()
+        val probe = FakeServerProbe(listOf(true))
+        val viewModel = viewModelOf(backend, probe = probe, quietPeriodMs = LONG_QUIET_PERIOD_MS)
+        runBlocking {
+            backend.set(AsrSettings.ServerBaseUrl, SERVER_URL)
+            backend.set(AsrSettings.ServerModel, SERVER_MODEL)
+            viewModel.load()
+            viewModel.onModeSelected(AsrMode.SERVER)
+            assertTrue(viewModel.state.value.serverRecognitionConnected)
+            assertEquals(1, probe.asked)
+
+            // The user typed another endpoint: the answer of the check described the
+            // old configuration, it does not describe the new one. The new check is
+            // pending: the state carries no answer of the server at all.
+            viewModel.onServerBaseUrlChanged("https://asr2.example.org")
+
+            assertFalse(viewModel.state.value.serverRecognitionConnected)
+            assertEquals(
+                "the server must not be asked before the quiet period is over",
+                1,
+                probe.asked,
+            )
+        }
+        // The quiet period is over: the check was asked for the new configuration
+        // and its answer is in the state of the screen.
+        assertEquals(2, probe.asked)
+        assertEquals("https://asr2.example.org", probe.lastConfiguration!!.baseUrl)
+        assertTrue(viewModel.state.value.serverRecognitionConnected)
+    }
+
+    @Test
+    fun theCheckOfTheServerIsAskedAgainAfterTheChangeOfTheConfiguration() = runBlocking {
         val backend = RecordingBackend()
         backend.set(AsrSettings.ServerBaseUrl, SERVER_URL)
         backend.set(AsrSettings.ServerModel, SERVER_MODEL)
-        val viewModel = viewModelOf(backend, probe = FakeServerProbe(answers = true))
+        val probe = FakeServerProbe(listOf(true))
+        val viewModel = viewModelOf(backend, probe = probe)
+        viewModel.load()
+        viewModel.onModeSelected(AsrMode.SERVER)
+        assertEquals(1, probe.asked)
+
+        // The user typed another endpoint, another key and another model: the check
+        // of the server is asked again, for the new configuration.
+        viewModel.onServerBaseUrlChanged("https://asr2.example.org")
+        viewModel.onServerApiKeyChanged("the-secret")
+        viewModel.onServerModelChanged("whisper-2")
+
+        assertEquals(4, probe.asked)
+        val configuration = probe.lastConfiguration!!
+        assertEquals("https://asr2.example.org", configuration.baseUrl)
+        assertEquals("the-secret", configuration.apiKey)
+        assertEquals("whisper-2", configuration.model)
+    }
+
+    @Test
+    fun theStateCarriesTheAnswerOfTheNewConfigurationOfTheServer() = runBlocking {
+        val backend = RecordingBackend()
+        backend.set(AsrSettings.ServerBaseUrl, SERVER_URL)
+        backend.set(AsrSettings.ServerModel, SERVER_MODEL)
+        // The first check answers "the server answered", the second one answers
+        // "the server did not answer".
+        val probe = FakeServerProbe(listOf(true, false))
+        val viewModel = viewModelOf(backend, probe = probe)
         viewModel.load()
         viewModel.onModeSelected(AsrMode.SERVER)
         assertTrue(viewModel.state.value.serverRecognitionConnected)
 
-        // The user typed another endpoint: the answer of the check described the old
-        // configuration, it does not describe the new one.
+        // The user typed another endpoint: the answer of the check describes the
+        // new configuration of the server, not the previous one.
         viewModel.onServerBaseUrlChanged("https://asr2.example.org")
 
+        assertEquals(2, probe.asked)
+        assertEquals("https://asr2.example.org", probe.lastConfiguration!!.baseUrl)
         assertFalse(viewModel.state.value.serverRecognitionConnected)
+    }
+
+    @Test
+    fun theChecksOfTheServerAreMergedAfterTheChangesOfTheConfiguration() {
+        val backend = RecordingBackend()
+        val probe = FakeServerProbe(listOf(true))
+        val viewModel = viewModelOf(backend, probe = probe, quietPeriodMs = LONG_QUIET_PERIOD_MS)
+        runBlocking {
+            backend.set(AsrSettings.ServerBaseUrl, SERVER_URL)
+            backend.set(AsrSettings.ServerModel, SERVER_MODEL)
+            viewModel.load()
+            viewModel.onModeSelected(AsrMode.SERVER)
+
+            // The field of the screen reports every keystroke: the checks are merged
+            // into one, the check of the intermediate configuration is cancelled.
+            viewModel.onServerBaseUrlChanged("https://asr2.example.org")
+            viewModel.onServerModelChanged("whisper-2")
+        }
+
+        // The server of the user was asked once for the mode and once for the
+        // configuration: the two changes were merged into one check.
+        assertEquals(2, probe.asked)
+        assertEquals(2, probe.configurations.size)
+        // The check that ran described the last configuration of the server.
+        assertEquals("https://asr2.example.org", probe.configurations[1].baseUrl)
+        assertEquals("whisper-2", probe.configurations[1].model)
+    }
+
+    @Test
+    fun theServerOfTheUserIsNotAskedAfterAChangeInTheLocalMode() = runBlocking {
+        val backend = RecordingBackend()
+        backend.set(AsrSettings.ServerBaseUrl, SERVER_URL)
+        backend.set(AsrSettings.ServerModel, SERVER_MODEL)
+        val probe = FakeServerProbe(listOf(true))
+        val viewModel = viewModelOf(backend, probe = probe)
+        viewModel.load()
+
+        // The mode is the model on the device: the server of the user is never
+        // asked, nothing leaves the device.
+        viewModel.onServerBaseUrlChanged("https://asr2.example.org")
+
+        assertEquals(0, probe.asked)
+        assertFalse(viewModel.state.value.serverRecognitionConnected)
+    }
+
+    @Test
+    fun theServerOfTheUserIsNotAskedAfterAChangeWhenItIsNotConfigured() = runBlocking {
+        val backend = RecordingBackend()
+        backend.set(AsrSettings.ServerBaseUrl, SERVER_URL)
+        // the model of the server of the user is missing
+        val probe = FakeServerProbe(listOf(true))
+        val viewModel = viewModelOf(backend, probe = probe)
+        viewModel.load()
+        viewModel.onModeSelected(AsrMode.SERVER)
+        assertEquals(0, probe.asked)
+
+        // The server of the user is still not configured completely: there is
+        // nothing to ask.
+        viewModel.onServerBaseUrlChanged("https://asr2.example.org")
+
+        assertEquals(0, probe.asked)
+    }
+
+    @Test
+    fun theServerOfTheUserIsNotAskedAfterAChangeWhenTheKeyboardIsOffline() = runBlocking {
+        val backend = RecordingBackend()
+        backend.set(ProviderSettings.OfflineOnly, true)
+        backend.set(AsrSettings.ServerBaseUrl, SERVER_URL)
+        backend.set(AsrSettings.ServerModel, SERVER_MODEL)
+        val probe = FakeServerProbe(listOf(true))
+        val viewModel = viewModelOf(backend, probe = probe)
+        viewModel.load()
+        viewModel.onModeSelected(AsrMode.SERVER)
+        assertEquals(0, probe.asked)
+
+        // The master switch of the network forbids every request: the server of the
+        // user is never asked.
+        viewModel.onServerBaseUrlChanged("https://asr2.example.org")
+
+        assertEquals(0, probe.asked)
     }
 
     @Test
@@ -355,9 +533,17 @@ class AsrProviderViewModelTest {
         backend: RecordingBackend,
         packages: AsrPackageSource = FakePackageSource(),
         probe: AsrServerProbe = AsrServerProbe.NONE,
+        quietPeriodMs: Long = QUIET_PERIOD_MS,
     ): AsrProviderViewModel {
         val store = AsrSettingsStore(backend)
-        return AsrProviderViewModel(store, store, packages, Dispatchers.Unconfined, probe)
+        return AsrProviderViewModel(
+            store,
+            store,
+            packages,
+            Dispatchers.Unconfined,
+            probe,
+            quietPeriodMs,
+        )
     }
 
     /**
@@ -406,18 +592,29 @@ class AsrProviderViewModelTest {
     /**
      * The check of the server of the user, of the tests: it answers what the test
      * says and it counts how many times it was asked.
+     *
+     * The answers are one per call: when the list is exhausted, the last answer of
+     * the list is repeated. The configurations that the server was asked with are
+     * kept: they show which configuration the check described.
      */
     private class FakeServerProbe(
-        private val answers: Boolean,
+        private val answers: List<Boolean>,
     ) : AsrServerProbe {
 
         /** How many times the server of the user was asked. */
         var asked: Int = 0
             private set
 
+        /** The configurations that the server of the user was asked with. */
+        val configurations: MutableList<AsrServerConfig> = mutableListOf()
+
+        /** The last configuration that the server of the user was asked with. */
+        val lastConfiguration: AsrServerConfig? get() = configurations.lastOrNull()
+
         override suspend fun answered(config: AsrServerConfig): Boolean {
             asked++
-            return answers
+            configurations.add(config)
+            return answers.getOrElse(asked - 1) { answers.lastOrNull() ?: false }
         }
     }
 
@@ -428,5 +625,17 @@ class AsrProviderViewModelTest {
 
         /** The model of the server of the user, of the tests. */
         const val SERVER_MODEL: String = "whisper-1"
+
+        /**
+         * The quiet period of the check of the server, of the tests: it is zero,
+         * the check is asked at once.
+         */
+        const val QUIET_PERIOD_MS: Long = 0L
+
+        /**
+         * The quiet period of the tests that need to see the check waiting: the
+         * check is asked after the quiet period, not at once.
+         */
+        const val LONG_QUIET_PERIOD_MS: Long = 300L
     }
 }

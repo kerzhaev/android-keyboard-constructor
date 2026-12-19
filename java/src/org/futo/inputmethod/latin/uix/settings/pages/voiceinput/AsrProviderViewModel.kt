@@ -17,6 +17,8 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -204,6 +206,11 @@ class AsrSettingsStore(
         if (previous.serverModel != snapshot.serverModel) {
             backend.set(AsrSettings.ServerModel, snapshot.serverModel)
         }
+        // The deadline of the server of the user is written like the other values
+        // of the server: only when it really changed.
+        if (previous.serverTimeoutMs != snapshot.serverTimeoutMs) {
+            backend.set(AsrSettings.ServerTimeoutMs, snapshot.serverTimeoutMs)
+        }
         // The master switch of the network is NOT written here: the screen of the
         // choice of the ASR model only shows the warning of the offline mode.
         // The values are only forgotten once they are written: a failed write is
@@ -323,12 +330,22 @@ class AsrProviderViewModel(
     private val packages: AsrPackageSource,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val probe: AsrServerProbe = AsrServerProbe.NONE,
+    private val quietPeriodMs: Long = SERVER_CHECK_QUIET_PERIOD_MS,
 ) {
 
     private val _state = MutableStateFlow(AsrUiState())
 
     /** The state of the screen. */
     val state: StateFlow<AsrUiState> = _state.asStateFlow()
+
+    /**
+     * The check of the server of the user that is pending, if any.
+     *
+     * There is at most one pending check: the field of the screen reports every
+     * keystroke and the checks are merged, therefore a new change of the
+     * configuration cancels the check that is waiting.
+     */
+    private var pendingServerCheck: Job? = null
 
     /**
      * Reads the current values and publishes them.
@@ -347,6 +364,9 @@ class AsrProviderViewModel(
     /** The user chose another mode of the recognition. */
     suspend fun onModeSelected(mode: AsrMode) {
         update { it.copy(mode = mode) }
+        // The check that is pending describes the previous mode: the check of the
+        // new mode supersedes it.
+        cancelPendingServerCheck()
         // The mode of the server of the user is the only one that asks the server:
         // the check is asked again, the answer of the previous mode is over.
         awaitServerAnswer()
@@ -355,17 +375,38 @@ class AsrProviderViewModel(
     /** The user chose another model package on the device. */
     suspend fun onLocalPackageSelected(key: String?) = update { it.copy(localPackageKey = key) }
 
-    /** The user typed another endpoint of the server. */
-    suspend fun onServerBaseUrlChanged(baseUrl: String) =
+    /**
+     * The user typed another endpoint of the server.
+     *
+     * The check of the server is asked again: the answer of the previous
+     * configuration of the server is over.
+     */
+    suspend fun onServerBaseUrlChanged(baseUrl: String) {
         update { it.withNewServerConfiguration(baseUrl = baseUrl) }
+        scheduleServerCheck()
+    }
 
-    /** The user typed another key of the server. */
-    suspend fun onServerApiKeyChanged(apiKey: String) =
+    /**
+     * The user typed another key of the server.
+     *
+     * The check of the server is asked again: the answer of the previous
+     * configuration of the server is over.
+     */
+    suspend fun onServerApiKeyChanged(apiKey: String) {
         update { it.withNewServerConfiguration(apiKey = apiKey) }
+        scheduleServerCheck()
+    }
 
-    /** The user typed another model of the server. */
-    suspend fun onServerModelChanged(model: String) =
+    /**
+     * The user typed another model of the server.
+     *
+     * The check of the server is asked again: the answer of the previous
+     * configuration of the server is over.
+     */
+    suspend fun onServerModelChanged(model: String) {
         update { it.withNewServerConfiguration(model = model) }
+        scheduleServerCheck()
+    }
 
     private suspend fun update(transform: (AsrUiState) -> AsrUiState) {
         val next = transform(_state.value)
@@ -390,6 +431,7 @@ class AsrProviderViewModel(
      */
     private suspend fun awaitServerAnswer() {
         val state = _state.value
+        val configuration = state.serverConfig()
         val answered = if (state.mode == AsrMode.SERVER &&
             state.serverBaseUrl.isNotBlank() &&
             state.serverModel.isNotBlank() &&
@@ -397,7 +439,7 @@ class AsrProviderViewModel(
         ) {
             withContext(dispatcher) {
                 try {
-                    probe.answered(state.serverConfig())
+                    probe.answered(configuration)
                 } catch (e: CancellationException) {
                     // The caller went away: the cancellation is not a failure of the
                     // server of the user.
@@ -409,7 +451,46 @@ class AsrProviderViewModel(
         } else {
             false
         }
+        // The answer of the check describes the configuration that was checked: it
+        // is published only when the screen still shows that configuration. The
+        // state never carries the answer of a configuration that was not checked.
+        val current = _state.value
+        if (current.mode != state.mode || current.serverConfig() != configuration) {
+            return
+        }
         _state.update { it.copy(serverRecognitionConnected = answered) }
+    }
+
+    /**
+     * Asks the check of the server of the user again, after a short quiet period.
+     *
+     * The checks are merged: the field of the screen reports every keystroke, the
+     * check that is pending is cancelled and the check is asked again after the
+     * quiet period. The screen therefore never asks the server on every keystroke.
+     *
+     * The check keeps the rules that are already there: it is asked only in the mode
+     * of the server of the user, only when the address and the model are not blank
+     * and only when the keyboard is not offline.
+     */
+    private suspend fun scheduleServerCheck() {
+        // The check that is pending describes the previous configuration of the
+        // server: it is over.
+        cancelPendingServerCheck()
+        // The check waits in the scope of the caller: it goes away with the screen
+        // that asked it. It runs on the dispatcher of the view model.
+        val scope = CoroutineScope(currentCoroutineContext() + dispatcher)
+        pendingServerCheck = scope.launch {
+            if (quietPeriodMs > 0L) {
+                delay(quietPeriodMs)
+            }
+            awaitServerAnswer()
+        }
+    }
+
+    /** Cancels the check of the server of the user that is pending, if any. */
+    private fun cancelPendingServerCheck() {
+        pendingServerCheck?.cancel()
+        pendingServerCheck = null
     }
 
     /**
@@ -520,6 +601,15 @@ class AsrProviderViewModel(
          * The message is the one of the screen: `asr_server_connected`.
          */
         val SERVER_CONNECTED_TIP: Int = R.string.asr_server_connected
+
+        /**
+         * The quiet period of the check of the server of the user.
+         *
+         * The field of the screen reports every keystroke: the checks are merged
+         * and the check of the server is asked after this quiet period, never on
+         * every keystroke. A test may set it to zero.
+         */
+        const val SERVER_CHECK_QUIET_PERIOD_MS: Long = 400L
 
         /** The value of the setting of the mode that means the model on the device. */
         const val MODE_LOCAL: String = "local"
