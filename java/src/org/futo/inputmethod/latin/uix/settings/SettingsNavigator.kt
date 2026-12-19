@@ -103,8 +103,8 @@ object Route {
  * The route and the screen live together: the graph of the navigator registers
  * the screen under this route, so a route cannot open the screen of another one.
  *
- * The name of the screen tells the screens apart: it is what tells the route of
- * this screen from the route of another one.
+ * The name of the screen tells the screens apart: it is the identity of the
+ * screen, and the product opens the screen through it.
  *
  * The registration lives in an object of its own, so that it can be read without
  * the menus of the settings, which need a device.
@@ -113,11 +113,22 @@ object AsrProviderScreenRoute {
     /** The route that opens the screen of the ASR model. */
     const val route = "asrProvider"
 
-    /** The name of the screen that the route opens. */
+    /**
+     * The name of the screen that the route opens.
+     *
+     * The name is the identity of the screen: the screen is registered under its
+     * name and the route opens the screen that is registered under this name, so
+     * that the name cannot drift away from the screen that it names.
+     */
     const val screenName = "AsrProviderSettingsScreen"
 
+    /** The screens of the settings, by the name of the screen. */
+    private val screensByName: Map<String, @Composable () -> Unit> = mapOf(
+        screenName to { AsrProviderSettingsScreen() },
+    )
+
     /** The screen of the ASR model of the voice input. */
-    val screen: @Composable () -> Unit = { AsrProviderSettingsScreen() }
+    val screen: @Composable () -> Unit get() = screensByName.getValue(screenName)
 }
 
 
