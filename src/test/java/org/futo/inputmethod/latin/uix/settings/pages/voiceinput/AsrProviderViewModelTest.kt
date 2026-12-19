@@ -11,8 +11,10 @@ package org.futo.inputmethod.latin.uix.settings.pages.voiceinput
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import org.futo.inputmethod.latin.R
 import org.futo.inputmethod.latin.engine.ProviderSettings
 import org.futo.inputmethod.latin.engine.asr.AsrMode
+import org.futo.inputmethod.latin.engine.asr.AsrServerConfig
 import org.futo.inputmethod.latin.uix.SettingsKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -165,18 +167,112 @@ class AsrProviderViewModelTest {
     // ----------------------------------------- the recognition on the server
 
     @Test
-    fun theRecognitionOnTheServerIsAnnouncedAsNotConnected() = runBlocking {
+    fun theTipOfTheServerThatDidNotAnswerIsShown() = runBlocking {
         val backend = RecordingBackend()
-        val viewModel = viewModelOf(backend)
+        backend.set(AsrSettings.ServerBaseUrl, SERVER_URL)
+        backend.set(AsrSettings.ServerModel, SERVER_MODEL)
+        val viewModel = viewModelOf(backend, probe = FakeServerProbe(answers = false))
         viewModel.load()
 
         viewModel.onModeSelected(AsrMode.SERVER)
 
-        // The recognition on a server of the user does not exist yet: the screen must
-        // tell the user that the mode is not applied, instead of offering a mode that
-        // silently does nothing.
+        // The server of the user did not answer: the state carries that answer and
+        // the screen says that the server is not connected.
         assertFalse(viewModel.state.value.serverRecognitionConnected)
-        assertFalse(AsrProviderViewModel.SERVER_RECOGNITION_IS_CONNECTED)
+        assertEquals(
+            R.string.asr_server_not_connected,
+            viewModel.state.value.serverNotConnectedTipRes,
+        )
+        assertNull(viewModel.state.value.serverConnectedTipRes)
+    }
+
+    @Test
+    fun theServerThatAnsweredIsAnnouncedAsConnected() = runBlocking {
+        val backend = RecordingBackend()
+        backend.set(AsrSettings.ServerBaseUrl, SERVER_URL)
+        backend.set(AsrSettings.ServerModel, SERVER_MODEL)
+        val viewModel = viewModelOf(backend, probe = FakeServerProbe(answers = true))
+        viewModel.load()
+
+        viewModel.onModeSelected(AsrMode.SERVER)
+
+        // The server of the user answered: the state carries that answer, the tip of
+        // the missing connection is gone and the screen says that the speech is
+        // recognized on the server of the user.
+        assertTrue(viewModel.state.value.serverRecognitionConnected)
+        assertNull(viewModel.state.value.serverNotConnectedTipRes)
+        assertEquals(
+            R.string.asr_server_connected,
+            viewModel.state.value.serverConnectedTipRes,
+        )
+    }
+
+    @Test
+    fun theServerOfTheUserIsAskedWhenTheScreenOpensInTheModeOfTheServer() = runBlocking {
+        val backend = RecordingBackend()
+        backend.set(AsrSettings.Mode, AsrProviderViewModel.MODE_SERVER)
+        backend.set(AsrSettings.ServerBaseUrl, SERVER_URL)
+        backend.set(AsrSettings.ServerModel, SERVER_MODEL)
+        val probe = FakeServerProbe(answers = true)
+        val viewModel = viewModelOf(backend, probe = probe)
+
+        viewModel.load()
+
+        // The screen opens in the mode of the server: the check is asked at once
+        // and its answer is in the state.
+        assertEquals(1, probe.asked)
+        assertTrue(viewModel.state.value.serverRecognitionConnected)
+    }
+
+    @Test
+    fun theServerOfTheUserIsAskedWhenTheUserSelectsTheModeOfTheServer() = runBlocking {
+        val backend = RecordingBackend()
+        backend.set(AsrSettings.ServerBaseUrl, SERVER_URL)
+        backend.set(AsrSettings.ServerModel, SERVER_MODEL)
+        val probe = FakeServerProbe(answers = true)
+        val viewModel = viewModelOf(backend, probe = probe)
+        viewModel.load()
+
+        // The mode of the settings is the model on the device: the server of the
+        // user is never asked.
+        assertEquals(0, probe.asked)
+
+        // The user selects the mode of the server: the check is asked.
+        viewModel.onModeSelected(AsrMode.SERVER)
+        assertEquals(1, probe.asked)
+    }
+
+    @Test
+    fun theServerOfTheUserIsNotAskedWhenItIsNotConfigured() = runBlocking {
+        val backend = RecordingBackend()
+        backend.set(AsrSettings.ServerBaseUrl, SERVER_URL)
+        // the model of the server of the user is missing
+        val probe = FakeServerProbe(answers = true)
+        val viewModel = viewModelOf(backend, probe = probe)
+        viewModel.load()
+
+        viewModel.onModeSelected(AsrMode.SERVER)
+
+        // The server of the user is not configured: there is nothing to ask.
+        assertEquals(0, probe.asked)
+        assertFalse(viewModel.state.value.serverRecognitionConnected)
+    }
+
+    @Test
+    fun theAnswerOfTheCheckIsOverWhenTheConfigurationOfTheServerChanges() = runBlocking {
+        val backend = RecordingBackend()
+        backend.set(AsrSettings.ServerBaseUrl, SERVER_URL)
+        backend.set(AsrSettings.ServerModel, SERVER_MODEL)
+        val viewModel = viewModelOf(backend, probe = FakeServerProbe(answers = true))
+        viewModel.load()
+        viewModel.onModeSelected(AsrMode.SERVER)
+        assertTrue(viewModel.state.value.serverRecognitionConnected)
+
+        // The user typed another endpoint: the answer of the check described the old
+        // configuration, it does not describe the new one.
+        viewModel.onServerBaseUrlChanged("https://asr2.example.org")
+
+        assertFalse(viewModel.state.value.serverRecognitionConnected)
     }
 
     @Test
@@ -185,8 +281,9 @@ class AsrProviderViewModelTest {
         val viewModel = viewModelOf(backend)
         viewModel.load()
 
-        // The mode of the recognition does not change that: the server of the user is
-        // never reached, therefore the notice stays true.
+        // The server of the user is never asked in the local mode: the state carries
+        // no answer of the server, therefore the speech is not recognized on the
+        // server of the user.
         assertFalse(viewModel.state.value.serverRecognitionConnected)
     }
 
@@ -257,9 +354,10 @@ class AsrProviderViewModelTest {
     private fun viewModelOf(
         backend: RecordingBackend,
         packages: AsrPackageSource = FakePackageSource(),
+        probe: AsrServerProbe = AsrServerProbe.NONE,
     ): AsrProviderViewModel {
         val store = AsrSettingsStore(backend)
-        return AsrProviderViewModel(store, store, packages, Dispatchers.Unconfined)
+        return AsrProviderViewModel(store, store, packages, Dispatchers.Unconfined, probe)
     }
 
     /**
@@ -303,5 +401,32 @@ class AsrProviderViewModelTest {
         private val packages: List<AsrPackageItem> = emptyList(),
     ) : AsrPackageSource {
         override fun installed(): List<AsrPackageItem> = packages
+    }
+
+    /**
+     * The check of the server of the user, of the tests: it answers what the test
+     * says and it counts how many times it was asked.
+     */
+    private class FakeServerProbe(
+        private val answers: Boolean,
+    ) : AsrServerProbe {
+
+        /** How many times the server of the user was asked. */
+        var asked: Int = 0
+            private set
+
+        override suspend fun answered(config: AsrServerConfig): Boolean {
+            asked++
+            return answers
+        }
+    }
+
+    private companion object {
+
+        /** The endpoint of the server of the user, of the tests. */
+        const val SERVER_URL: String = "https://asr.example.org"
+
+        /** The model of the server of the user, of the tests. */
+        const val SERVER_MODEL: String = "whisper-1"
     }
 }

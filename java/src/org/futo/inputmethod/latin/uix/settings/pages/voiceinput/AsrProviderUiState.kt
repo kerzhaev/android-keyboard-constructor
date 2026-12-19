@@ -9,6 +9,7 @@
 
 package org.futo.inputmethod.latin.uix.settings.pages.voiceinput
 
+import org.futo.inputmethod.latin.engine.ProviderSettings
 import org.futo.inputmethod.latin.engine.asr.AsrMode
 
 /**
@@ -73,16 +74,19 @@ data class AsrUiState(
     val serverApiKey: String = "",
     /** The model of the server of the user. */
     val serverModel: String = "",
+    /** The deadline of the check of the server of the user, in milliseconds. */
+    val serverTimeoutMs: Int = ProviderSettings.AsrServerTimeoutMs.default,
     /** True when the field of the key is masked: it always is. */
     val apiKeyMasked: Boolean = true,
     /** True when the keyboard works offline: the server cannot be used then. */
     val offlineOnly: Boolean = false,
     /**
-     * True when the recognition on the server of the user is connected.
+     * True when the server of the user answered the check of the server.
      *
-     * The recognition on a server of the user is not implemented yet: the speech is
-     * always recognized on the device. The screen says so instead of promising a
-     * recognition that does not happen.
+     * The answer is the answer of the check of the engine: the screen never
+     * guesses it. It is false when the server did not answer, and also when the
+     * server was never asked: the model on the device is chosen, or the server
+     * is not configured completely.
      */
     val serverRecognitionConnected: Boolean = false,
     /** The warnings of the choice that cannot be honoured. */
@@ -105,6 +109,7 @@ data class AsrUiState(
         "serverBaseUrl=$serverBaseUrl, " +
         "serverApiKey=***, " +
         "serverModel=$serverModel, " +
+        "serverTimeoutMs=$serverTimeoutMs, " +
         "apiKeyMasked=$apiKeyMasked, " +
         "offlineOnly=$offlineOnly, " +
         "serverRecognitionConnected=$serverRecognitionConnected, " +

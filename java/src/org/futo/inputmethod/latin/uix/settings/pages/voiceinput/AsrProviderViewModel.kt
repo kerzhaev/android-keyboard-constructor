@@ -10,6 +10,7 @@
 package org.futo.inputmethod.latin.uix.settings.pages.voiceinput
 
 import android.content.Context
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -26,6 +27,9 @@ import org.futo.inputmethod.latin.R
 import org.futo.inputmethod.latin.engine.ProviderSettings
 import org.futo.inputmethod.latin.engine.asr.AsrMode
 import org.futo.inputmethod.latin.engine.asr.AsrModelPackage
+import org.futo.inputmethod.latin.engine.asr.AsrServerClient
+import org.futo.inputmethod.latin.engine.asr.AsrServerConfig
+import org.futo.inputmethod.latin.engine.asr.AsrServerOutcome
 import org.futo.inputmethod.latin.engine.models.ModelPackageDownloader
 import org.futo.inputmethod.latin.engine.provider.ProviderEndpoint
 import org.futo.inputmethod.latin.uix.SettingsKey
@@ -63,6 +67,9 @@ object AsrSettings {
 
     /** The model of the server of the user. */
     val ServerModel = ProviderSettings.AsrServerModel
+
+    /** The deadline of the recognition on the server of the user, in milliseconds. */
+    val ServerTimeoutMs = ProviderSettings.AsrServerTimeoutMs
 }
 
 /**
@@ -77,6 +84,7 @@ data class AsrSettingsSnapshot(
     val serverBaseUrl: String = AsrSettings.ServerBaseUrl.default,
     val serverApiKey: String = AsrSettings.ServerApiKey.default,
     val serverModel: String = AsrSettings.ServerModel.default,
+    val serverTimeoutMs: Int = AsrSettings.ServerTimeoutMs.default,
     val offlineOnly: Boolean = ProviderSettings.OfflineOnly.default,
 ) {
 
@@ -93,6 +101,7 @@ data class AsrSettingsSnapshot(
         "serverBaseUrl=$serverBaseUrl, " +
         "serverApiKey=***, " +
         "serverModel=$serverModel, " +
+        "serverTimeoutMs=$serverTimeoutMs, " +
         "offlineOnly=$offlineOnly" +
         ")"
 }
@@ -169,6 +178,7 @@ class AsrSettingsStore(
             serverBaseUrl = backend.get(AsrSettings.ServerBaseUrl),
             serverApiKey = backend.get(AsrSettings.ServerApiKey),
             serverModel = backend.get(AsrSettings.ServerModel),
+            serverTimeoutMs = backend.get(AsrSettings.ServerTimeoutMs),
             offlineOnly = backend.get(ProviderSettings.OfflineOnly),
         )
         lastSnapshot = snapshot
@@ -236,6 +246,50 @@ class DownloaderAsrPackageSource(
 }
 
 /**
+ * The seam that asks the server of the user whether it answers.
+ *
+ * The production implementation asks the engine of the product
+ * ([AsrServerClient.probe]); the tests use a fake, therefore they run on a plain
+ * JVM and they never touch the network.
+ *
+ * The seam answers one question: did the server of the user answer? The reason of a
+ * failure is not shown to the user: the screen shows that the server did not answer.
+ */
+interface AsrServerProbe {
+
+    /** True when the server of the user answered the check of the server. */
+    suspend fun answered(config: AsrServerConfig): Boolean
+
+    companion object {
+
+        /**
+         * The check that asks nobody: the server of the user did not answer.
+         *
+         * It is the default of the view model, so that a caller that does not know
+         * the server of the user never triggers a network call. The screen of the
+         * product injects the check of the engine.
+         */
+        val NONE: AsrServerProbe = object : AsrServerProbe {
+            override suspend fun answered(config: AsrServerConfig): Boolean = false
+        }
+    }
+}
+
+/**
+ * The production check of the server of the user: it asks the engine of the product.
+ *
+ * The engine holds the rule of the endpoint, the policy of the network and the
+ * deadline of the request: the screen asks the engine and does not decide on its own.
+ */
+class ClientAsrServerProbe(
+    private val client: AsrServerClient = AsrServerClient(),
+) : AsrServerProbe {
+
+    override suspend fun answered(config: AsrServerConfig): Boolean =
+        client.probe(config) is AsrServerOutcome.Usable
+}
+
+/**
  * The scope that carries the writes of the settings of the choice of the ASR model.
  *
  * The scope of the composition of a screen is cancelled when the screen leaves the
@@ -268,6 +322,7 @@ class AsrProviderViewModel(
     private val writer: AsrSettingsWriter,
     private val packages: AsrPackageSource,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val probe: AsrServerProbe = AsrServerProbe.NONE,
 ) {
 
     private val _state = MutableStateFlow(AsrUiState())
@@ -284,22 +339,33 @@ class AsrProviderViewModel(
     suspend fun load() {
         val installed = withContext(dispatcher) { packages.installed() }
         publish(stateOf(reader.read()).copy(installedPackages = installed))
+        // The screen opens: the check of the server of the user is asked now and
+        // its answer belongs to the state of the screen.
+        awaitServerAnswer()
     }
 
     /** The user chose another mode of the recognition. */
-    suspend fun onModeSelected(mode: AsrMode) = update { it.copy(mode = mode) }
+    suspend fun onModeSelected(mode: AsrMode) {
+        update { it.copy(mode = mode) }
+        // The mode of the server of the user is the only one that asks the server:
+        // the check is asked again, the answer of the previous mode is over.
+        awaitServerAnswer()
+    }
 
     /** The user chose another model package on the device. */
     suspend fun onLocalPackageSelected(key: String?) = update { it.copy(localPackageKey = key) }
 
     /** The user typed another endpoint of the server. */
-    suspend fun onServerBaseUrlChanged(baseUrl: String) = update { it.copy(serverBaseUrl = baseUrl) }
+    suspend fun onServerBaseUrlChanged(baseUrl: String) =
+        update { it.withNewServerConfiguration(baseUrl = baseUrl) }
 
     /** The user typed another key of the server. */
-    suspend fun onServerApiKeyChanged(apiKey: String) = update { it.copy(serverApiKey = apiKey) }
+    suspend fun onServerApiKeyChanged(apiKey: String) =
+        update { it.withNewServerConfiguration(apiKey = apiKey) }
 
     /** The user typed another model of the server. */
-    suspend fun onServerModelChanged(model: String) = update { it.copy(serverModel = model) }
+    suspend fun onServerModelChanged(model: String) =
+        update { it.withNewServerConfiguration(model = model) }
 
     private suspend fun update(transform: (AsrUiState) -> AsrUiState) {
         val next = transform(_state.value)
@@ -311,6 +377,66 @@ class AsrProviderViewModel(
             _state.update { it.copy(busy = false) }
         }
     }
+
+    /**
+     * Asks the server of the user whether it answers, and publishes the answer.
+     *
+     * The check is asked only when the mode is the server of the user and the server
+     * is configured completely: the address and the model are not blank. In the local
+     * mode the server of the user is never asked, therefore nothing leaves the device.
+     *
+     * The check never breaks the screen: a failure of the check is the answer "the
+     * server did not answer".
+     */
+    private suspend fun awaitServerAnswer() {
+        val state = _state.value
+        val answered = if (state.mode == AsrMode.SERVER &&
+            state.serverBaseUrl.isNotBlank() &&
+            state.serverModel.isNotBlank() &&
+            !state.offlineOnly
+        ) {
+            withContext(dispatcher) {
+                try {
+                    probe.answered(state.serverConfig())
+                } catch (e: CancellationException) {
+                    // The caller went away: the cancellation is not a failure of the
+                    // server of the user.
+                    throw e
+                } catch (e: Exception) {
+                    false
+                }
+            }
+        } else {
+            false
+        }
+        _state.update { it.copy(serverRecognitionConnected = answered) }
+    }
+
+    /**
+     * A new configuration of the server of the user.
+     *
+     * The answer of the check describes the configuration that was checked: it does
+     * not describe the new one. The state therefore says that the server did not
+     * answer, until the screen asks again.
+     */
+    private fun AsrUiState.withNewServerConfiguration(
+        baseUrl: String = serverBaseUrl,
+        apiKey: String = serverApiKey,
+        model: String = serverModel,
+    ): AsrUiState = copy(
+        serverBaseUrl = baseUrl,
+        serverApiKey = apiKey,
+        serverModel = model,
+        serverRecognitionConnected = false,
+    )
+
+    /** The configuration of the server of the user, for the check of the server. */
+    private fun AsrUiState.serverConfig(): AsrServerConfig = AsrServerConfig(
+        baseUrl = serverBaseUrl,
+        apiKey = serverApiKey,
+        model = serverModel,
+        timeoutMs = serverTimeoutMs,
+    )
 
     /** Publishes a state with the warnings computed by the rules of the screen. */
     private fun publish(state: AsrUiState) {
@@ -327,9 +453,12 @@ class AsrProviderViewModel(
         serverBaseUrl = snapshot.serverBaseUrl,
         serverApiKey = snapshot.serverApiKey,
         serverModel = snapshot.serverModel,
+        serverTimeoutMs = snapshot.serverTimeoutMs,
         offlineOnly = snapshot.offlineOnly,
         apiKeyMasked = API_KEY_IS_MASKED,
-        serverRecognitionConnected = SERVER_RECOGNITION_IS_CONNECTED,
+        // The answer of the check of the server of the user is not known yet: the
+        // check is asked right after the state is published.
+        serverRecognitionConnected = false,
     )
 
     /** The snapshot of the settings for a state of the screen. */
@@ -339,6 +468,7 @@ class AsrProviderViewModel(
         serverBaseUrl = state.serverBaseUrl,
         serverApiKey = state.serverApiKey,
         serverModel = state.serverModel,
+        serverTimeoutMs = state.serverTimeoutMs,
         offlineOnly = state.offlineOnly,
     )
 
@@ -378,26 +508,18 @@ class AsrProviderViewModel(
         const val API_KEY_IS_MASKED: Boolean = true
 
         /**
-         * The recognition on the server of the user is not connected yet.
-         *
-         * The mode "on your server" and its configuration are kept, but the speech is
-         * always recognized on the device: the screen tells the user that instead of
-         * offering a mode that silently does nothing.
-         *
-         * RESERVED: the path of the server is prepared in the layer of the ASR
-         * (`AsrRegistry`), but no production code reaches it. The flag becomes true
-         * when the task "the recognition on the server of the user" wires the mode
-         * "server" for real.
-         */
-        const val SERVER_RECOGNITION_IS_CONNECTED: Boolean = false
-
-        /**
-         * The tip that the screen shows when the mode of the server of the user is
-         * chosen and the recognition on the server is not connected.
+         * The tip that the screen shows when the server of the user did not answer.
          *
          * The tip is the one of the screen: `asr_server_not_connected`.
          */
         val SERVER_NOT_CONNECTED_TIP: Int = R.string.asr_server_not_connected
+
+        /**
+         * The message that the screen shows when the server of the user answered.
+         *
+         * The message is the one of the screen: `asr_server_connected`.
+         */
+        val SERVER_CONNECTED_TIP: Int = R.string.asr_server_connected
 
         /** The value of the setting of the mode that means the model on the device. */
         const val MODE_LOCAL: String = "local"
@@ -419,14 +541,30 @@ class AsrProviderViewModel(
  * The tip that the state of the screen shows about the server of the user.
  *
  * The tip is in the state of the screen when the mode is the server of the user and
- * the recognition on the server is not connected: the screen shows it, so that the
- * user is not offered a mode that silently does nothing.
+ * the server did not answer: the screen shows it, so that the user is not offered a
+ * mode that silently does nothing.
  *
  * The tip is null in the local mode: the server of the user is not even mentioned.
  */
 val AsrUiState.serverNotConnectedTipRes: Int?
     get() = if (mode == AsrMode.SERVER && !serverRecognitionConnected) {
         AsrProviderViewModel.SERVER_NOT_CONNECTED_TIP
+    } else {
+        null
+    }
+
+/**
+ * The message that the state of the screen shows when the server of the user answered.
+ *
+ * The message is in the state of the screen when the mode is the server of the user
+ * and the check of the server answered: the screen then says that the speech is
+ * recognized on the server of the user.
+ *
+ * The message is null in the local mode and when the server did not answer.
+ */
+val AsrUiState.serverConnectedTipRes: Int?
+    get() = if (mode == AsrMode.SERVER && serverRecognitionConnected) {
+        AsrProviderViewModel.SERVER_CONNECTED_TIP
     } else {
         null
     }
