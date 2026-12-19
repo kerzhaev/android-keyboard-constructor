@@ -74,6 +74,7 @@ import org.futo.inputmethod.latin.tts.TtsResult
 import org.futo.inputmethod.latin.tts.TtsVoice
 import org.futo.inputmethod.latin.uix.SettingsKey
 import org.futo.inputmethod.latin.uix.settings.AsrProviderScreenRoute
+import org.futo.inputmethod.latin.uix.settings.navigationTargetOf
 import org.futo.inputmethod.latin.uix.settings.pages.VoiceInputMenu
 import org.futo.inputmethod.latin.uix.settings.pages.constructor.ConstructorMenu
 import org.futo.inputmethod.latin.uix.settings.pages.constructor.ConstructorNavGraph
@@ -1639,8 +1640,9 @@ class AcceptanceSuiteTest {
     fun item14_theScreenOfTheModelOfTheVoiceInputIsRegisteredUnderItsOwnRoute() {
         // The route of the screen of the model of the voice input is its own.
         assertEquals("asrProvider", AsrProviderScreenRoute.route)
-        // And the screen under that route is the screen of the model of the voice input.
-        assertEquals("AsrProviderSettingsScreen", AsrProviderScreenRoute.screenName)
+        // The item of the menu of the voice input opens THAT route: the route of the
+        // registration and the route of the item are two different paths of the
+        // product, so their comparison is a proof and not a tautology.
         // It is not a route of the constructor.
         assertFalse(ConstructorRoutes.ALL.contains(AsrProviderScreenRoute.route))
 
@@ -1651,6 +1653,11 @@ class AcceptanceSuiteTest {
             "the menu of the voice input has not one item of the model of the voice input",
             1,
             items.size,
+        )
+        assertEquals(
+            "the item of the model of the voice input opens another route",
+            AsrProviderScreenRoute.route,
+            navigationTargetOf(items.first()),
         )
         assertEquals(R.string.asr_settings_tip, items.first().subtitle)
     }
