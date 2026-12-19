@@ -1514,6 +1514,14 @@ could see: the application of the fork never declared the permission of the netw
 | T59 | the check of the server is asked again, the deadline is written, the tip is a pure function | `agent/T59` | **merged** - `7ee9b42` |
 | T60 | the application declares the permission of the network | `agent/T60` | **merged** - `6548fde` |
 
+### The real numbers of the wave 12
+
+The wave 12 was measured on its own merged tree (`6548fde`, the commit that closed T60), in a
+separate worktree, with `--rerun-tasks` and the counters of the XML reports: **726 tests in 54
+suites, 0 failures, 0 errors, 0 skipped**. The wave 13 added the configuration of the network
+security and four tests; the numbers of the merged tree of the wave 13 are in the section below
+(730 tests in 55 suites).
+
 ### The findings of the review and what closed them
 
 | Finding of RV11 | Closed by |
