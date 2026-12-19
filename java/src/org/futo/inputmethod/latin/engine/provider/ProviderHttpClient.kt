@@ -56,7 +56,8 @@ object ProviderHttpClient {
      * The status code of a request that the policy refused.
      *
      * The request never reached a server, so this is not an HTTP status: it only tells the
-     * caller that nothing was sent. The engine turns it into the usual empty result.
+     * caller that nothing was sent. The caller turns it into a refusal: a request that was
+     * NOT sent is not a failure of the server.
      */
     const val REFUSED_STATUS_CODE: Int = 0
 
