@@ -31,6 +31,17 @@ License split
     java/src/org/futo/inputmethod/latin/xlm/InstalledModelResolver.kt
                                                            the resolver of the installed model packages
     java/res/xml/network_security_config.xml               the configuration of the network security
+    java/src/org/futo/inputmethod/latin/tts/**            the synthesis of the speech on the server of the user
+    java/src/org/futo/inputmethod/latin/uix/actions/TransformAction.kt
+                                                           the action of the rewriting of a text
+    java/src/org/futo/inputmethod/latin/uix/settings/pages/transform/**
+                                                           the screen of the rewriting of a text
+    java/src/org/futo/inputmethod/latin/uix/settings/pages/tts/**
+                                                           the screen of the synthesis of the speech
+    java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/**
+                                                           the screen of the recognition of the speech
+    voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/**
+                                                           the policies of the recognition and of the delivery of the voice
     src/test/**                                             the tests of the modules above
     tools/agent/**                                          worktree harness for parallel task agents
     docs/**                                                 architecture, licensing and user documentation

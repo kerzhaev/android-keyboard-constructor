@@ -266,11 +266,13 @@ The section **"License split"** of `NOTICE` states the split of the licenses: ev
 inherited from FUTO Keyboard stays under the FUTO Source First License 1.1, the original AOSP
 LatinIME code up to commit `d847619a2b48945465f840b8d81644fa455cc115` stays under Apache-2.0,
 and the modules added by the fork are released under Apache-2.0 with the SPDX header. The list of
-the modules in `NOTICE` is `java/src/org/futo/inputmethod/latin/engine/**`, `tools/agent/**` and
-`docs/**`. The files that this fork added OUTSIDE of that list, and that carry the header anyway,
-are the 3 files of `java/src/org/futo/inputmethod/latin/network/`, the 24 screens under
-`java/src/org/futo/inputmethod/latin/uix/settings/pages/`, the file
-`java/src/org/futo/inputmethod/latin/xlm/InstalledModelResolver.kt` and the 56 unit tests.
+the modules in `NOTICE` covers EVERY file that this fork added: the engine layer, the network
+guard, the synthesis of the speech, the screens of the constructor, of the model packages, of the
+provider, of the quality, of the rewriting, of the synthesis and of the recognition, the actions
+of the constructor, the policies of the recognition, the resolver of the installed packages, the
+configuration of the network security, the unit tests, the harness of the agents and the
+documents. A file of the fork outside of that list would be a defect: the inventory above names
+all 135 of them.
 
 The last line of `NOTICE` is a separate attribution: "Includes Dictionaries © Lexiteria LLC.
 Used by permission."
