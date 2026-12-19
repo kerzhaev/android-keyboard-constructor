@@ -37,6 +37,7 @@ import okio.sink
 import okio.source
 import org.futo.inputmethod.engine.GlobalIMEMessage
 import org.futo.inputmethod.engine.IMEMessage
+import org.futo.inputmethod.latin.engine.AutocorrectThresholdMigration
 import org.futo.inputmethod.latin.engine.OfflineSwitchPublisher
 import org.futo.inputmethod.engine.general.ChineseIME
 import org.futo.inputmethod.engine.general.mozcUserProfileDir
@@ -326,10 +327,14 @@ object SettingsExporter {
         preferences: Preferences,
         datastore: DataStore<Preferences>,
     ) {
-        datastore.updateData { preferences }
+        // The imported set goes through the SAME transform as the migration of the
+        // permanent store: the priority of the keys is decided INSIDE the imported set,
+        // and the transformation reads nothing outside of it.
+        val transformed = AutocorrectThresholdMigration.transform(preferences)
+        datastore.updateData { transformed }
         // The state of the master switch follows the imported setting, without a restart
-        // of the process.
-        OfflineSwitchPublisher.publishFrom(preferences)
+        // of the process: the set that was actually written is the one that is published.
+        OfflineSwitchPublisher.publishFrom(transformed)
     }
 
     suspend fun loadSettings(
