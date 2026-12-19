@@ -125,6 +125,55 @@ suggestion strip and it never sees the context of the keyboard.
 
 Only the text of the user and the kind of the operation leave the device.
 
+## The recognition of the speech on the server of the user
+
+The voice input of the keyboard recognizes the speech in one of two places: on the device (the
+Whisper model of the keyboard or a model package of the user) or on a server of the user. The
+choice belongs to the screen "Voice input model", and the two modes are two implementations of
+one seam, `RemoteTranscriber`.
+
+The layers of the feature:
+
+- `voiceinput-shared/.../types/TranscriptionPolicy.kt` decides WHO recognizes the speech (the
+  device or the server). It is a pure function: it knows the mode and the state of the server,
+  and it does not decide on its own;
+- `voiceinput-shared/.../types/VoiceDeliveryPolicy.kt` decides WHAT is delivered to the
+  listener. It is a pure function as well, and its promise is frozen by the contract of the
+  wave 12: the voice input NEVER stays silent. The server answered -> the text is delivered;
+  the server failed and a local model exists -> the device takes the VERY SAME samples of the
+  recorder (no second recording, no copy of the floats); the server failed and there is no
+  local model -> the failure is delivered to the listener;
+- `voiceinput-shared/.../AudioRecognizer.kt` (`runModel()`) asks the policy and executes the
+  plan. The samples of the recorder are sliced exactly once, and that promise is pinned by a
+  test that counts the real call sites in the bytecode of the recognizer;
+- `java/src/org/futo/inputmethod/latin/engine/asr/AsrServerClient.kt` talks to the server of
+  the user: it lists the models of the server (`GET {base}/v1/models`) and
+  `java/src/org/futo/inputmethod/latin/engine/asr/AsrTranscriber.kt` sends the transcription
+  (`POST {base}/v1/audio/transcriptions`, a `multipart/form-data` body with the WAV of the
+  speech, the model of the user and, when the user gave one, the language; the answer is a
+  JSON object with the field `text`). The deadline of the server is the frozen key
+  `asr_server_timeout_ms` (20000 ms by default), and a request that was NOT sent is `Refused`,
+  never `Failed`;
+- `java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/` holds the screen, the
+  store of the settings (`asr_mode`, `asr_server_base_url`, `asr_server_api_key`,
+  `asr_server_model`, `asr_server_timeout_ms`) and the view model. The tip of the screen is a
+  pure function (`AsrUiState.tipRes()`): the screen says that the speech is recognized on your
+  own server ONLY when the server answered;
+- `java/src/org/futo/inputmethod/latin/network/HttpTransportRules.kt` and
+  `java/src/org/futo/inputmethod/latin/engine/provider/ProviderEndpoint.kt` hold the rules of the
+  transport: the key of the user travels only in the header `Authorization`, the plain http is
+  allowed only towards the loopback, and the master switch of the network refuses every
+  request before the socket is opened.
+
+### The configuration of the network security of the application
+
+The platform of Android forbids the plain http for every application that targets API 28 or
+higher, unless the application declares a configuration of the network security. The fork
+declares one: `java/res/xml/network_security_config.xml`. The base configuration forbids the
+clear text, and exactly ONE domain configuration allows it, for the hosts of the rule of the
+endpoint (`localhost`, `127.0.0.1` and the two forms of the IPv6 loopback). The rule of the
+engine does not change: the plain http towards any other host is refused before the socket is
+opened.
 ## The model packages
 
 The package `java/src/org/futo/inputmethod/latin/engine/models/` owns the packages of the models
