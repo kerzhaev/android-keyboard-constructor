@@ -23,6 +23,9 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.futo.inputmethod.latin.engine.provider.ProviderEndpoint
+import org.futo.inputmethod.latin.network.NetworkPolicy
+import org.futo.inputmethod.latin.network.NetworkSwitch
+import org.futo.inputmethod.latin.network.OfflineGuard
 
 /**
  * One request of the synthesis.
@@ -52,6 +55,20 @@ class TtsHttpResponse(
 
     /** Whether the answer is a success. */
     val isSuccessful: Boolean get() = statusCode in 200..299
+
+    companion object {
+
+        /**
+         * The status code of a request that the policy refused.
+         *
+         * The request never reached a server, so this is not an HTTP status: it only
+         * tells the caller that nothing was sent.
+         */
+        const val REFUSED_STATUS_CODE: Int = 0
+
+        /** The answer of a request that the policy of the network refused. */
+        fun refused(): TtsHttpResponse = TtsHttpResponse(REFUSED_STATUS_CODE, ByteArray(0))
+    }
 }
 
 /**
@@ -77,11 +94,37 @@ fun interface TtsHttpTransport {
  *
  * The redirects are not followed: the key of the user must never be forwarded to a host
  * chosen by the service.
+ *
+ * The transport asks the policy of the network before it opens the connection, the way
+ * the other two transports of the tree do it: the refusal happens before any name
+ * resolution, so that no DNS query and no socket happen at all.
  */
-class UrlConnectionTtsTransport : TtsHttpTransport {
+class UrlConnectionTtsTransport(
+    /**
+     * The policy that decides whether a request may leave the device.
+     *
+     * It follows the master switch of the application by default.
+     */
+    private val policy: NetworkPolicy = NetworkSwitch.policy(),
+    /**
+     * Opens the connection of the request.
+     *
+     * The seam exists for the unit tests: a test can count how many connections were
+     * opened without touching the network.
+     */
+    private val connectionFactory: (TtsHttpRequest) -> HttpURLConnection = { request ->
+        URI(request.url).toURL().openConnection() as HttpURLConnection
+    },
+) : TtsHttpTransport {
 
     override fun execute(request: TtsHttpRequest): TtsHttpResponse {
-        val connection = URI(request.url).toURL().openConnection() as HttpURLConnection
+        if (!OfflineGuard.isAllowed(policy)) {
+            // The request is refused before the connection is opened: no name resolution,
+            // no socket and no DNS query happen at all. The caller gets the same empty
+            // answer as for any other failure of the engine.
+            return TtsHttpResponse.refused()
+        }
+        val connection = connectionFactory(request)
         try {
             connection.requestMethod = request.method
             connection.connectTimeout = request.timeoutMs
@@ -152,7 +195,9 @@ object TtsJson {
  * The rules implemented here:
  *  - the engine is off by default and it needs an address and a key: without them no
  *    request is ever sent;
- *  - in the offline mode nothing leaves the device: the transport is not called at all;
+ *  - in the offline mode nothing leaves the device: the transport is not called at all,
+ *    and the transport itself refuses the request when the policy of the network forbids it,
+ *    before it opens a connection;
  *  - the rule of the endpoint has ONE implementation, in [ProviderEndpoint]: the engine
  *    asks it and does not decide on its own whether a request may be sent;
  *  - the key of the user only travels in the `Authorization` header: it is never in the
@@ -221,6 +266,11 @@ class RemoteTtsEngine(
             // The message of a failure may carry the details of the request, so it is
             // NOT propagated: only the type of the failure is kept.
             return failure(REASON_FAILED, e)
+        }
+        if (response.statusCode == TtsHttpResponse.REFUSED_STATUS_CODE) {
+            // The policy of the network refused the request: the transport never opened
+            // a connection, so nothing left the device.
+            return failure(REASON_OFFLINE)
         }
         if (!response.isSuccessful) {
             return failure(REASON_STATUS + response.statusCode)

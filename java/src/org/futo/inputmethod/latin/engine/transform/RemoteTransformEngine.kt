@@ -31,7 +31,6 @@ import org.futo.inputmethod.latin.engine.provider.ProviderSettingsSource
 import org.futo.inputmethod.latin.engine.provider.ProviderTimeoutException
 import org.futo.inputmethod.latin.engine.provider.ProviderTransportException
 import org.futo.inputmethod.latin.network.NetworkPolicy
-import org.futo.inputmethod.latin.network.NetworkSwitch
 import org.futo.inputmethod.latin.network.OfflineGuard
 import org.futo.inputmethod.latin.network.OfflineOnlyNetworkPolicy
 
@@ -49,6 +48,9 @@ import org.futo.inputmethod.latin.network.OfflineOnlyNetworkPolicy
  *    the gesture are ever part of the request;
  *  - the offline mode, a disabled provider and a provider whose type is `off` or
  *    unknown forbid the request before the transport is called;
+ *  - the state of the master switch of the whole process is never written here: the
+ *    publisher of the application owns it, and the request asks the policy of its own
+ *    snapshot;
  *  - a custom rewriting without an instruction and a translation without a target
  *    language are refused before the transport is called too;
  *  - an error, a timeout, a non 2xx answer and an answer that cannot be read degrade
@@ -112,10 +114,9 @@ class RemoteTransformEngine(
      */
     private suspend fun transformNow(request: TextTransformRequest): TextTransformResult {
         val config = settingsSource.read()
-        // The state of the master switch is published for the whole process before the
-        // request: the other network paths of the application refuse their requests on
-        // this state.
-        NetworkSwitch.setOfflineOnly(config.offlineOnly)
+        // The state of the master switch of the whole process belongs to its publisher:
+        // the rewriting never writes it. The request asks the policy of its own
+        // snapshot, the way the other transports do.
         // The type is checked first: "off" (the default) and any unknown type switch the
         // provider off, whatever the "enabled" flag says, so that no text leaves the
         // device by accident.
