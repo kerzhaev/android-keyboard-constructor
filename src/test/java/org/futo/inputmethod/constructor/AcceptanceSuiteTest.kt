@@ -15,6 +15,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.futo.inputmethod.latin.NgramContext
+import org.futo.inputmethod.latin.R
 import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo
 import org.futo.inputmethod.latin.common.ComposedData
 import org.futo.inputmethod.latin.common.InputPointers
@@ -26,6 +27,11 @@ import org.futo.inputmethod.latin.engine.ProviderType
 import org.futo.inputmethod.latin.engine.SuggestEngine
 import org.futo.inputmethod.latin.engine.SuggestRequest
 import org.futo.inputmethod.latin.engine.SuggestionCandidate
+import org.futo.inputmethod.latin.engine.asr.AsrMode
+import org.futo.inputmethod.latin.engine.asr.AsrModelPackage
+import org.futo.inputmethod.latin.engine.asr.AsrRegistry
+import org.futo.inputmethod.latin.engine.asr.AsrSelection
+import org.futo.inputmethod.latin.engine.asr.AsrServerConfig
 import org.futo.inputmethod.latin.engine.impl.LmSuggestionSource
 import org.futo.inputmethod.latin.engine.impl.LocalLmEngine
 import org.futo.inputmethod.latin.engine.impl.UserDictionarySource
@@ -46,15 +52,58 @@ import org.futo.inputmethod.latin.engine.provider.ProviderLogger
 import org.futo.inputmethod.latin.engine.provider.ProviderRequestLog
 import org.futo.inputmethod.latin.engine.provider.ProviderSettingsSource
 import org.futo.inputmethod.latin.engine.provider.RemoteProviderEngine
+import org.futo.inputmethod.latin.engine.transform.RemoteTransformEngine
+import org.futo.inputmethod.latin.engine.transform.TextTransformEngine
+import org.futo.inputmethod.latin.engine.transform.TextTransformRequest
+import org.futo.inputmethod.latin.engine.transform.TransformKind
+import org.futo.inputmethod.latin.network.NetworkPolicy
 import org.futo.inputmethod.latin.network.NetworkSwitch
 import org.futo.inputmethod.latin.network.OfflineOnlyNetworkPolicy
 import org.futo.inputmethod.latin.settings.SettingsValuesForSuggestion
+import org.futo.inputmethod.latin.tts.RemoteTtsEngine
+import org.futo.inputmethod.latin.tts.TtsAudioFormat
+import org.futo.inputmethod.latin.tts.TtsConfig
+import org.futo.inputmethod.latin.tts.TtsEngine
+import org.futo.inputmethod.latin.tts.TtsEngineKind
+import org.futo.inputmethod.latin.tts.TtsEngineSelector
+import org.futo.inputmethod.latin.tts.TtsHttpRequest
+import org.futo.inputmethod.latin.tts.TtsHttpResponse
+import org.futo.inputmethod.latin.tts.TtsHttpTransport
+import org.futo.inputmethod.latin.tts.TtsRequest
+import org.futo.inputmethod.latin.tts.TtsResult
+import org.futo.inputmethod.latin.tts.TtsVoice
 import org.futo.inputmethod.latin.uix.SettingsKey
+import org.futo.inputmethod.latin.uix.settings.AsrProviderScreenRoute
+import org.futo.inputmethod.latin.uix.settings.pages.VoiceInputMenu
+import org.futo.inputmethod.latin.uix.settings.pages.constructor.ConstructorMenu
+import org.futo.inputmethod.latin.uix.settings.pages.constructor.ConstructorNavGraph
+import org.futo.inputmethod.latin.uix.settings.pages.constructor.ConstructorRoutes
+import org.futo.inputmethod.latin.uix.settings.pages.constructor.ConstructorScreen
+import org.futo.inputmethod.latin.uix.settings.pages.constructor.ConstructorScreens
+import org.futo.inputmethod.latin.uix.settings.pages.tts.TtsEngineChoice
+import org.futo.inputmethod.latin.uix.settings.pages.tts.TtsEngineProvider
+import org.futo.inputmethod.latin.uix.settings.pages.tts.TtsSettings
+import org.futo.inputmethod.latin.uix.settings.pages.tts.TtsSettingsBackend
+import org.futo.inputmethod.latin.uix.settings.pages.tts.TtsSettingsSnapshot
+import org.futo.inputmethod.latin.uix.settings.pages.tts.TtsSettingsStore
+import org.futo.inputmethod.latin.uix.settings.pages.tts.TtsSystemVoiceProvider
+import org.futo.inputmethod.latin.uix.settings.pages.tts.TtsUiState
+import org.futo.inputmethod.latin.uix.settings.pages.tts.TtsViewModel
+import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrPackageItem
+import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrPackageSource
+import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrProviderViewModel
+import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrSettings
+import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrSettingsBackend
+import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrSettingsSnapshot
+import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrSettingsStore
+import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrUiState
+import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrWarning
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -105,6 +154,37 @@ import java.util.concurrent.CopyOnWriteArrayList
  * 10. the SPDX headers and the NOTICE are correct
  *     -> item10_everySourceOfTheConstructorCarriesTheSpdxHeader
  *     -> item10_theNoticeDescribesTheLicensesOfTheTree
+ * 11. the RECOGNITION of the speech: the mode of the user, the local path that sends
+ *     nothing, the rule of the endpoint, the offline mode, the key of the user and the
+ *     package that is not installed
+ *     -> item11_theModeOfTheRecognitionIsTheOneTheUserChose
+ *     -> item11_theLocalModeUsesTheBuiltInModelOrAnInstalledPackage
+ *     -> item11_theLocalModeSendsNotASingleRequest
+ *     -> item11_theServerIsReachedOnlyWhenTheEndpointPassesTheRule
+ *     -> item11_theOfflineModeNeverReachesTheServer
+ *     -> item11_theKeyOfTheUserIsNeverPrintedNorJournaled
+ *     -> item11_aChosenPackageThatIsNotInstalledIsRefusedAndReported
+ * 12. the SYNTHESIS of the speech: the engine of the user, the engine of the system that
+ *     sends nothing, the address and the key that are needed, the offline mode, the rule
+ *     of the endpoint and the body of the request
+ *     -> item12_theEngineOfTheSynthesisIsTheOneTheUserChose
+ *     -> item12_theSystemModeSendsNotASingleRequest
+ *     -> item12_theExternalModeNeedsAnAddressAndAKey
+ *     -> item12_theOfflineModeNeverReachesTheExternalEngine
+ *     -> item12_theEndpointOfTheExternalEnginePassesTheSameRule
+ *     -> item12_onlyTheModelTheTextAndTheNameOfTheVoiceLeaveTheDevice
+ * 13. the REWRITING of a text: what leaves the device, the failures that give the
+ *     original text back, the requests that are refused and the suggestions that are
+ *     never touched
+ *     -> item13_onlyTheTextAndTheKindOfTheOperationLeaveTheDevice
+ *     -> item13_aFailureATimeoutAndAnUnreadableAnswerGiveTheOriginalTextBack
+ *     -> item13_aRewritingWithoutAnInstructionIsRefused
+ *     -> item13_theOfflineModeADisabledProviderAndARefusedEndpointAreRefused
+ *     -> item13_theRewritingNeverTouchesTheSuggestionsOfTheKeyboard
+ * 14. the new SCREENS are reachable and open their own screen
+ *     -> item14_everyRouteOfTheConstructorOpensItsOwnScreen
+ *     -> item14_theScreenOfTheModelOfTheVoiceInputIsRegisteredUnderItsOwnRoute
+ *     -> item14_everyScreenOfTheConstructorMenuReceivesTheNavigatorOfTheSettings
  *
  * The suite runs on a plain JVM: no Robolectric and no Android runtime. The seams are the ones
  * the product already has:
@@ -112,11 +192,18 @@ import java.util.concurrent.CopyOnWriteArrayList
  *  - ModelPackageDownloader with its ModelPackageTransport;
  *  - SuggestionFusion and FusionPolicy through the merge of EngineWiring;
  *  - the frozen keys of ProviderSettings;
- *  - the wiring of the engines, EngineWiring.
+ *  - the wiring of the engines, EngineWiring;
+ *  - the layer of the voice input, AsrRegistry, with its transport and its policy;
+ *  - the layer of the synthesis, TtsEngineSelector and RemoteTtsEngine, with its
+ *    transport;
+ *  - the layer of the rewriting, RemoteTransformEngine, with its transport;
+ *  - the screens of the settings, through the stores of their settings and through the
+ *    graph of the navigator.
  *
- * No test performs a real network call: the transport of the provider and the transport of the
- * downloader are fakes, and the only server the suite starts is a local HTTP server on a
- * loopback port, that serves the bytes of the test itself.
+ * No test performs a real network call: the transport of the provider, the transport of
+ * the downloader, the transport of the speech and the transport of the rewriting are
+ * fakes, and the only server the suite starts is a local HTTP server on a loopback port,
+ * that serves the bytes of the test itself.
  */
 class AcceptanceSuiteTest {
 
@@ -759,6 +846,817 @@ class AcceptanceSuiteTest {
     }
 
     // ===================================================================================
+    // Item 11 of the checklist: the recognition of the speech.
+    // ===================================================================================
+
+    /**
+     * The mode of the recognition is the one the user chose, and it is read from the
+     * settings: the model on the device and the server of the user are two different
+     * modes, with two different backends.
+     */
+    @Test
+    fun item11_theModeOfTheRecognitionIsTheOneTheUserChose() = runBlocking {
+        // The settings of the user say "local": the screen of the choice shows the
+        // model on the device.
+        val local = asrScreenOf(AsrSettingsSnapshot(mode = AsrProviderViewModel.MODE_LOCAL))
+        assertEquals(AsrMode.LOCAL, local.state.value.mode)
+
+        // The settings say "server": the screen shows the server of the user.
+        val server = asrScreenOf(
+            AsrSettingsSnapshot(
+                mode = AsrProviderViewModel.MODE_SERVER,
+                serverBaseUrl = "https://asr.example.org",
+                serverModel = "whisper-1",
+            ),
+        )
+        assertEquals(AsrMode.SERVER, server.state.value.mode)
+
+        // The two modes are two different backends of the layer of the voice input.
+        val registry = asrRegistry()
+        assertEquals("asr_local", registry.local.id)
+        assertFalse(registry.local.requiresNetwork)
+        assertEquals("asr_server", registry.server.id)
+        assertTrue(registry.server.requiresNetwork)
+        assertNotSame(registry.local, registry.server)
+
+        // And the mode of the settings is the mode that the layer really serves.
+        val localResolution = registry.resolve(asrSelectionOf(local.state.value))
+        assertEquals(AsrMode.LOCAL, localResolution.mode)
+        val serverResolution = registry.resolve(asrSelectionOf(server.state.value))
+        assertEquals(AsrMode.SERVER, serverResolution.mode)
+    }
+
+    /**
+     * The model on the device is the built in one or an installed package: both of
+     * them are on the device and neither of them sends anything.
+     */
+    @Test
+    fun item11_theLocalModeUsesTheBuiltInModelOrAnInstalledPackage() = runBlocking {
+        val root = temporaryStorage()
+        try {
+            val transport = RecordingProviderTransport()
+            val downloader = ModelPackageDownloader(
+                root,
+                FakeModelPackageTransport(packagePayload()),
+                ModelPackageLogger.NONE,
+            )
+            val asrManifest = manifest(
+                name = "whisper-asr",
+                features = listOf(AsrModelPackage.FEATURE),
+            )
+            assertTrue("the package of the test must install", downloader.download(asrManifest).isSuccess)
+            val key = downloader.packageKey(asrManifest)
+            val registry = asrRegistry(packages = downloader, transport = transport)
+
+            // The built in model: no package was chosen.
+            val builtIn = registry.resolve(AsrSelection(mode = AsrMode.LOCAL))
+            assertEquals(AsrMode.LOCAL, builtIn.mode)
+            assertNull(builtIn.localPackageKey)
+            assertFalse(builtIn.usedFallback)
+
+            // The installed package: the key of the package is the one of the settings.
+            val installed = registry.resolve(
+                AsrSelection(mode = AsrMode.LOCAL, localPackageKey = key),
+            )
+            assertEquals(AsrMode.LOCAL, installed.mode)
+            assertEquals(key, installed.localPackageKey)
+            assertFalse(installed.usedFallback)
+
+            // And none of them sent anything.
+            assertEquals(0, transport.callCount)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    /**
+     * The local mode sends nothing: the model on the device is the one that serves and
+     * not a single request leaves the device.
+     */
+    @Test
+    fun item11_theLocalModeSendsNotASingleRequest() = runBlocking {
+        val transport = RecordingProviderTransport()
+        val registry = asrRegistry(transport = transport)
+        val screen = asrScreenOf(AsrSettingsSnapshot(mode = AsrProviderViewModel.MODE_LOCAL))
+
+        val resolution = registry.resolve(asrSelectionOf(screen.state.value))
+
+        // The model on the device is the one that serves.
+        assertEquals(AsrMode.LOCAL, resolution.mode)
+        assertNull(resolution.localPackageKey)
+        assertNull(resolution.server)
+        assertFalse(resolution.usedFallback)
+        // And no request left the device.
+        assertEquals(0, transport.callCount)
+        assertNull(transport.lastRequest)
+    }
+
+    /**
+     * The server of the user is reached only when the endpoint passes the one rule of
+     * the project: an https url, or an http url to a local server. A refused endpoint
+     * is refused before the transport is touched.
+     */
+    @Test
+    fun item11_theServerIsReachedOnlyWhenTheEndpointPassesTheRule() = runBlocking {
+        val refused = listOf(
+            "http://asr.example.org", // a plain http towards a host that is not local
+            "ftp://asr.example.org", // a scheme that is neither http nor https
+            "asr.example.org", // no scheme at all
+            "", // no endpoint at all
+        )
+        for (endpoint in refused) {
+            val transport = RecordingProviderTransport()
+            val registry = asrRegistry(transport = transport)
+            val screen = asrScreenOf(
+                AsrSettingsSnapshot(
+                    mode = AsrProviderViewModel.MODE_SERVER,
+                    serverBaseUrl = endpoint,
+                    serverModel = "whisper-1",
+                ),
+            )
+
+            val resolution = registry.resolve(asrSelectionOf(screen.state.value))
+
+            // The endpoint is refused: the model on the device is the one that serves
+            // and the user is told why.
+            assertEquals(
+                "the endpoint " + endpoint + " must be refused",
+                AsrMode.LOCAL,
+                resolution.mode,
+            )
+            assertTrue(
+                "the endpoint " + endpoint + " must be refused",
+                resolution.usedFallback,
+            )
+            assertNotNull(resolution.reason)
+            // And the transport was never touched.
+            assertEquals(
+                "the endpoint " + endpoint + " must not be reached",
+                0,
+                transport.callCount,
+            )
+        }
+
+        // An endpoint that passes the rule is reached: the rule is the discriminator.
+        val transport = RecordingProviderTransport()
+        val registry = asrRegistry(transport = transport)
+        val screen = asrScreenOf(
+            AsrSettingsSnapshot(
+                mode = AsrProviderViewModel.MODE_SERVER,
+                serverBaseUrl = "https://asr.example.org",
+                serverModel = "whisper-1",
+            ),
+        )
+        val resolution = registry.resolve(asrSelectionOf(screen.state.value))
+        assertEquals(AsrMode.SERVER, resolution.mode)
+        assertEquals(1, transport.callCount)
+    }
+
+    /**
+     * The offline mode: the server of the user is not reached at all, the model on the
+     * device serves the user.
+     */
+    @Test
+    fun item11_theOfflineModeNeverReachesTheServer() = runBlocking {
+        val transport = RecordingProviderTransport()
+        val registry = asrRegistry(
+            transport = transport,
+            networkPolicy = OfflineOnlyNetworkPolicy { true },
+        )
+        val screen = asrScreenOf(
+            AsrSettingsSnapshot(
+                mode = AsrProviderViewModel.MODE_SERVER,
+                serverBaseUrl = "https://asr.example.org",
+                serverModel = "whisper-1",
+            ),
+        )
+
+        val resolution = registry.resolve(asrSelectionOf(screen.state.value))
+
+        // The keyboard works offline: the model on the device is the one that serves.
+        assertEquals(AsrMode.LOCAL, resolution.mode)
+        assertTrue(resolution.usedFallback)
+        assertNotNull(resolution.reason)
+        assertTrue(resolution.reason!!.contains("offline"))
+        // And no request left the device.
+        assertEquals(0, transport.callCount)
+        assertNull(transport.lastRequest)
+    }
+
+    /**
+     * The key of the user is never printed, never written to the journal and never
+     * shown: the printed form of the settings hides it and it travels in the header of
+     * the request only.
+     */
+    @Test
+    fun item11_theKeyOfTheUserIsNeverPrintedNorJournaled() = runBlocking {
+        val transport = RecordingProviderTransport()
+        val logger = RecordingProviderLogger()
+        val registry = asrRegistry(transport = transport, logger = logger)
+        val screen = asrScreenOf(
+            AsrSettingsSnapshot(
+                mode = AsrProviderViewModel.MODE_SERVER,
+                serverBaseUrl = "https://asr.example.org",
+                serverApiKey = USER_KEY,
+                serverModel = "whisper-1",
+            ),
+        )
+
+        registry.resolve(asrSelectionOf(screen.state.value))
+
+        // The printed form of the settings hides the key.
+        assertFalse(AsrSettingsSnapshot(serverApiKey = USER_KEY).toString().contains(USER_KEY))
+        assertFalse(screen.state.value.toString().contains(USER_KEY))
+        // And the field of the key of the screen is always masked.
+        assertTrue(screen.state.value.apiKeyMasked)
+        // The key travels in the header of the request only: never in the body, never
+        // in the url and never in a message.
+        val sent = transport.lastRequest
+        assertNotNull(sent)
+        assertEquals("Bearer " + USER_KEY, sent!!.headers["Authorization"])
+        assertNull(sent.body)
+        assertFalse(sent.url.contains(USER_KEY))
+        for (message in logger.messages) {
+            assertFalse("the key must not be in a message: " + message, message.contains(USER_KEY))
+        }
+        // The journal of the provider holds nothing about the voice input, and above
+        // all not the key of the user.
+        assertEquals(0, ProviderRequestLog.entries().size)
+    }
+
+    /**
+     * A package that is chosen but not installed is refused, and the refusal is
+     * reported: the built in model is used instead and the user is told why.
+     */
+    @Test
+    fun item11_aChosenPackageThatIsNotInstalledIsRefusedAndReported() = runBlocking {
+        val root = temporaryStorage()
+        try {
+            val transport = RecordingProviderTransport()
+            val registry = asrRegistry(
+                packages = ModelPackageDownloader(
+                    root,
+                    FakeModelPackageTransport(packagePayload()),
+                    ModelPackageLogger.NONE,
+                ),
+                transport = transport,
+            )
+            val screen = asrScreenOf(
+                AsrSettingsSnapshot(
+                    mode = AsrProviderViewModel.MODE_LOCAL,
+                    localPackageKey = "whisper-asr@3",
+                ),
+            )
+
+            val resolution = registry.resolve(asrSelectionOf(screen.state.value))
+
+            // The package is not installed: it is refused.
+            assertEquals(AsrMode.LOCAL, resolution.mode)
+            assertNull(resolution.localPackageKey)
+            assertTrue(resolution.usedFallback)
+            assertNotNull(resolution.reason)
+            assertTrue(resolution.reason!!.contains("not installed"))
+            // And the screen of the choice warns the user about it.
+            assertTrue(screen.state.value.warnings.contains(AsrWarning.LOCAL_PACKAGE_MISSING))
+            // Nothing left the device.
+            assertEquals(0, transport.callCount)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    // ===================================================================================
+    // Item 12 of the checklist: the synthesis of the speech.
+    // ===================================================================================
+
+    /**
+     * The engine of the synthesis is the one the user chose, and it is read from the
+     * settings: the engine of the system of the device and the external service are two
+     * different engines.
+     */
+    @Test
+    fun item12_theEngineOfTheSynthesisIsTheOneTheUserChose() = runBlocking {
+        val system = RecordingSystemTtsEngine()
+        val provider = ttsEngineProvider(system, RecordingTtsTransport())
+
+        // The settings of the user say "system": the engine of the system speaks.
+        val systemScreen = ttsScreenOf(
+            TtsSettingsSnapshot(engine = TtsEngineChoice.SYSTEM.id),
+            provider,
+        )
+        assertEquals(TtsEngineChoice.SYSTEM, systemScreen.state.value.engine)
+        assertEquals(system.id, systemScreen.state.value.effectiveEngineId)
+        assertEquals(
+            TtsEngineKind.SYSTEM,
+            provider.select(TtsViewModel.configOf(systemScreen.state.value)).kind,
+        )
+
+        // The settings say "remote": the external service speaks.
+        val remoteScreen = ttsScreenOf(
+            TtsSettingsSnapshot(
+                engine = TtsEngineChoice.REMOTE.id,
+                baseUrl = "https://speech.example.org",
+                apiKey = USER_KEY,
+                model = "voice-1",
+            ),
+            provider,
+        )
+        assertEquals(TtsEngineChoice.REMOTE, remoteScreen.state.value.engine)
+        assertEquals(RemoteTtsEngine.ID, remoteScreen.state.value.effectiveEngineId)
+        assertTrue(remoteScreen.state.value.remoteUsable)
+        assertEquals(
+            TtsEngineKind.REMOTE,
+            provider.select(TtsViewModel.configOf(remoteScreen.state.value)).kind,
+        )
+    }
+
+    /**
+     * The engine of the system sends nothing: it speaks on the device and not a single
+     * request leaves it.
+     */
+    @Test
+    fun item12_theSystemModeSendsNotASingleRequest() = runBlocking {
+        val system = RecordingSystemTtsEngine()
+        val transport = RecordingTtsTransport()
+        val provider = ttsEngineProvider(system, transport)
+        val screen = ttsScreenOf(
+            TtsSettingsSnapshot(engine = TtsEngineChoice.SYSTEM.id),
+            provider,
+        )
+
+        // The engine of the system is the one that serves the user.
+        val engine = provider.select(TtsViewModel.configOf(screen.state.value))
+        assertEquals(TtsEngineKind.SYSTEM, engine.kind)
+        assertEquals(system.id, engine.id)
+
+        // It speaks on the device.
+        val result = engine.synthesize(ttsRequest())
+        assertTrue(result.isSuccess)
+        assertEquals(1, system.callCount)
+
+        // And the external engine was never even built: no request left the device.
+        assertEquals(0, provider.remoteEnginesBuilt)
+        assertEquals(0, transport.callCount)
+        assertNull(transport.lastRequest)
+    }
+
+    /**
+     * The external engine needs an address and a key: without one of them the request
+     * is refused before the transport is touched.
+     */
+    @Test
+    fun item12_theExternalModeNeedsAnAddressAndAKey() = runBlocking {
+        val transport = RecordingTtsTransport()
+
+        // No address: the request is refused before the transport is touched.
+        val withoutAddress = RemoteTtsEngine(
+            TtsConfig(enabled = true, baseUrl = "", apiKey = USER_KEY, model = "voice-1"),
+            transport,
+        )
+        val addressResult = withoutAddress.synthesize(ttsRequest())
+        assertFalse(addressResult.isSuccess)
+        assertNotNull(addressResult.error)
+        assertTrue(addressResult.error!!.contains("address"))
+
+        // No key: the request is refused before the transport is touched.
+        val withoutKey = RemoteTtsEngine(
+            TtsConfig(
+                enabled = true,
+                baseUrl = "https://speech.example.org",
+                apiKey = "",
+                model = "voice-1",
+            ),
+            transport,
+        )
+        val keyResult = withoutKey.synthesize(ttsRequest())
+        assertFalse(keyResult.isSuccess)
+        assertNotNull(keyResult.error)
+        assertTrue(keyResult.error!!.contains("key"))
+
+        // And the external engine was never reached at all.
+        assertEquals(0, transport.callCount)
+        assertNull(transport.lastRequest)
+
+        // The engine of the system serves the user in the two cases.
+        val system = RecordingSystemTtsEngine()
+        val provider = ttsEngineProvider(system, transport)
+        val noAddress = provider.select(
+            TtsConfig(enabled = true, baseUrl = "", apiKey = USER_KEY),
+        )
+        val noKey = provider.select(
+            TtsConfig(enabled = true, baseUrl = "https://speech.example.org", apiKey = ""),
+        )
+        assertEquals(TtsEngineKind.SYSTEM, noAddress.kind)
+        assertEquals(TtsEngineKind.SYSTEM, noKey.kind)
+        assertEquals(0, provider.remoteEnginesBuilt)
+        assertEquals(0, transport.callCount)
+    }
+
+    /**
+     * The offline mode: the external engine is not reached at all, the engine of the
+     * system serves the user.
+     */
+    @Test
+    fun item12_theOfflineModeNeverReachesTheExternalEngine() = runBlocking {
+        val transport = RecordingTtsTransport()
+        val offline = RemoteTtsEngine(
+            TtsConfig(
+                enabled = true,
+                offlineOnly = true,
+                baseUrl = "https://speech.example.org",
+                apiKey = USER_KEY,
+                model = "voice-1",
+            ),
+            transport,
+        )
+
+        val result = offline.synthesize(ttsRequest())
+
+        assertFalse(result.isSuccess)
+        assertNotNull(result.error)
+        assertTrue(result.error!!.contains("offline"))
+        assertEquals(0, transport.callCount)
+        assertNull(transport.lastRequest)
+
+        // And the engine of the system is the one that serves.
+        val system = RecordingSystemTtsEngine()
+        val provider = ttsEngineProvider(system, transport)
+        val engine = provider.select(
+            TtsConfig(
+                enabled = true,
+                offlineOnly = true,
+                baseUrl = "https://speech.example.org",
+                apiKey = USER_KEY,
+            ),
+        )
+        assertEquals(TtsEngineKind.SYSTEM, engine.kind)
+        assertEquals(0, provider.remoteEnginesBuilt)
+    }
+
+    /**
+     * The endpoint of the external engine passes the same one rule of the project: an
+     * https url, or an http url to a local server.
+     */
+    @Test
+    fun item12_theEndpointOfTheExternalEnginePassesTheSameRule() = runBlocking {
+        val transport = RecordingTtsTransport()
+        val refused = RemoteTtsEngine(
+            TtsConfig(
+                enabled = true,
+                baseUrl = "http://speech.example.org",
+                apiKey = USER_KEY,
+                model = "voice-1",
+            ),
+            transport,
+        )
+
+        val refusedResult = refused.synthesize(ttsRequest())
+
+        assertFalse(refusedResult.isSuccess)
+        assertNotNull(refusedResult.error)
+        // The transport was never touched.
+        assertEquals(0, transport.callCount)
+        assertNull(transport.lastRequest)
+
+        // An endpoint that passes the rule is reached, and a local one as well.
+        for (endpoint in listOf("https://speech.example.org", "http://127.0.0.1:8080")) {
+            val allowed = RemoteTtsEngine(
+                TtsConfig(
+                    enabled = true,
+                    baseUrl = endpoint,
+                    apiKey = USER_KEY,
+                    model = "voice-1",
+                ),
+                transport,
+            )
+            val allowedResult = allowed.synthesize(ttsRequest())
+            assertTrue("the endpoint " + endpoint + " must be reached", allowedResult.isSuccess)
+        }
+        assertEquals(2, transport.callCount)
+    }
+
+    /**
+     * Only the model, the text and the name of the voice leave the device: the key of
+     * the user does not go into the body of the request and the printed form of the
+     * settings hides it.
+     */
+    @Test
+    fun item12_onlyTheModelTheTextAndTheNameOfTheVoiceLeaveTheDevice() = runBlocking {
+        val transport = RecordingTtsTransport()
+        val engine = RemoteTtsEngine(
+            TtsConfig(
+                enabled = true,
+                baseUrl = "https://speech.example.org",
+                apiKey = USER_KEY,
+                model = "voice-1",
+            ),
+            transport,
+        )
+
+        val result = engine.synthesize(
+            ttsRequest(
+                voice = TtsVoice(id = "local-voice", name = "alloy", language = "en-US"),
+            ),
+        )
+        assertTrue(result.isSuccess)
+
+        val sent = transport.lastRequest
+        assertNotNull(sent)
+        val body = sent!!.body.toString(Charsets.UTF_8)
+        val root = JSON.parseToJsonElement(body).jsonObject
+
+        // The body holds the model, the text and the name of the voice, and nothing else.
+        assertEquals(setOf("model", "input", "voice"), root.keys.toSet())
+        assertEquals("voice-1", root["model"]!!.jsonPrimitive.content)
+        assertEquals("hello world", root["input"]!!.jsonPrimitive.content)
+        assertEquals("alloy", root["voice"]!!.jsonPrimitive.content)
+
+        // The key of the user does not go into the body: it travels in the header.
+        assertFalse(body.contains(USER_KEY))
+        assertEquals("Bearer " + USER_KEY, sent.headers["Authorization"])
+
+        // And the printed form of the settings hides it.
+        assertFalse(TtsSettingsSnapshot(apiKey = USER_KEY).toString().contains(USER_KEY))
+        assertFalse(TtsUiState(apiKey = USER_KEY).toString().contains(USER_KEY))
+    }
+
+    // ===================================================================================
+    // Item 13 of the checklist: the rewriting of a text.
+    // ===================================================================================
+
+    /**
+     * Only the text of the user and the kind of the operation leave the device: the
+     * key of the user does not go into the body of the request.
+     */
+    @Test
+    fun item13_onlyTheTextAndTheKindOfTheOperationLeaveTheDevice() = runBlocking {
+        val transport = RecordingProviderTransport(content = "HELLO WORLD")
+        val engine = RemoteTransformEngine(
+            FakeProviderSettings(baseUrl = "https://provider.example.org", apiKey = USER_KEY),
+            transport,
+            RecordingProviderLogger(),
+        )
+
+        val result = engine.transform(transformRequest(text = "hello world"))
+
+        assertEquals("HELLO WORLD", result.transformed)
+        val sent = transport.lastRequest
+        assertNotNull(sent)
+        val body = sent!!.body!!
+        // The body holds the kind of the operation and the text of the user.
+        val content = contentOf(body)
+        assertTrue(content.contains("operation: fix"))
+        assertTrue(content.contains("hello world"))
+        // The key of the user does not go into the body: it travels in the header.
+        assertFalse(body.contains(USER_KEY))
+        assertEquals("Bearer " + USER_KEY, sent.headers["Authorization"])
+    }
+
+    /**
+     * A failure, a timeout and an answer that cannot be read give the original text
+     * back, and no failure reaches the caller.
+     */
+    @Test
+    fun item13_aFailureATimeoutAndAnUnreadableAnswerGiveTheOriginalTextBack() = runBlocking {
+        // The server fails.
+        val failing = RemoteTransformEngine(
+            FakeProviderSettings(),
+            RecordingProviderTransport(failure = IOException("the server is down")),
+            RecordingProviderLogger(),
+        )
+        val failureResult = failing.transform(transformRequest(text = "hello world"))
+        assertEquals("hello world", failureResult.original)
+        assertEquals("hello world", failureResult.transformed)
+        assertFalse(failureResult.changed)
+
+        // The server does not answer in time.
+        val slow = RemoteTransformEngine(
+            FakeProviderSettings(timeoutMs = 100),
+            RecordingProviderTransport(delayMs = 5_000L),
+            RecordingProviderLogger(),
+        )
+        val timeoutResult = slow.transform(
+            transformRequest(text = "hello world", deadlineMs = 100L),
+        )
+        assertEquals("hello world", timeoutResult.transformed)
+        assertFalse(timeoutResult.changed)
+
+        // The answer of the server cannot be read.
+        val garbage = RemoteTransformEngine(
+            FakeProviderSettings(),
+            RecordingProviderTransport(body = "this is not a chat completion"),
+            RecordingProviderLogger(),
+        )
+        val garbageResult = garbage.transform(transformRequest(text = "hello world"))
+        assertEquals("hello world", garbageResult.transformed)
+        assertFalse(garbageResult.changed)
+    }
+
+    /**
+     * A rewriting without an instruction and a translation without a target language
+     * are refused before the transport is touched.
+     */
+    @Test
+    fun item13_aRewritingWithoutAnInstructionIsRefused() = runBlocking {
+        val transport = RecordingProviderTransport()
+        val engine = RemoteTransformEngine(
+            FakeProviderSettings(),
+            transport,
+            RecordingProviderLogger(),
+        )
+
+        // A rewriting without an instruction: there is nothing to rewrite.
+        val custom = engine.transform(
+            transformRequest(text = "hello world", kind = TransformKind.CUSTOM, instruction = "  "),
+        )
+        assertEquals("hello world", custom.transformed)
+        assertFalse(custom.changed)
+
+        // A translation without a target language: there is nowhere to translate to.
+        val translation = engine.transform(
+            transformRequest(text = "hello world", kind = TransformKind.TRANSLATE),
+        )
+        assertEquals("hello world", translation.transformed)
+        assertFalse(translation.changed)
+
+        // And the transport was never touched.
+        assertEquals(0, transport.callCount)
+        assertNull(transport.lastRequest)
+    }
+
+    /**
+     * The offline mode, a disabled provider, an unknown type of the provider and a
+     * refused endpoint are all refused before the transport is touched.
+     */
+    @Test
+    fun item13_theOfflineModeADisabledProviderAndARefusedEndpointAreRefused() = runBlocking {
+        val refused = listOf(
+            "the offline mode" to FakeProviderSettings(offlineOnly = true),
+            "a disabled provider" to FakeProviderSettings(enabled = false),
+            "a provider of the type off" to FakeProviderSettings(type = ProviderType.OFF.id),
+            "an unknown type of the provider" to FakeProviderSettings(type = "not_a_provider"),
+            "a refused endpoint" to FakeProviderSettings(baseUrl = "http://provider.example.org"),
+        )
+
+        for ((name, settings) in refused) {
+            val transport = RecordingProviderTransport()
+            val engine = RemoteTransformEngine(settings, transport, RecordingProviderLogger())
+
+            val result = engine.transform(transformRequest(text = "hello world"))
+
+            // The original text comes back and nothing was claimed to have changed.
+            assertEquals(name + ": the text must not change", "hello world", result.transformed)
+            assertFalse(name + ": the text must not change", result.changed)
+            // And the transport was never touched.
+            assertEquals(name + ": no request may be sent", 0, transport.callCount)
+            assertNull(name + ": no request may be sent", transport.lastRequest)
+            // The master switch of the process goes back to its default.
+            NetworkSwitch.setOfflineOnly(false)
+        }
+    }
+
+    /**
+     * The rewriting never touches the suggestions of the keyboard: it is a separate
+     * operation and not a suggestion.
+     */
+    @Test
+    fun item13_theRewritingNeverTouchesTheSuggestionsOfTheKeyboard() = runBlocking {
+        val transport = RecordingProviderTransport(content = "HELLO WORLD")
+        val engine: TextTransformEngine = RemoteTransformEngine(
+            FakeProviderSettings(),
+            transport,
+            RecordingProviderLogger(),
+        )
+        val local = localSuggestions()
+        val before = local.toList()
+
+        val result = engine.transform(transformRequest(text = "hello world"))
+
+        // The text of the user was rewritten...
+        assertEquals("HELLO WORLD", result.transformed)
+        // ...and the suggestions of the keyboard are the same objects as before.
+        assertEquals(before.size, local.size)
+        for (index in before.indices) {
+            assertSame(before[index], local[index])
+        }
+        assertEquals(listOf("hello", "help", "hell"), local.map { info -> info.mWord })
+        // The rewritten text is not a suggestion of the strip.
+        assertTrue(local.none { info -> info.mWord == result.transformed })
+        // And the rewriting is not one of the engines of the suggestions: the wiring
+        // can never ask it for a candidate.
+        assertFalse(engine is SuggestEngine)
+    }
+
+    // ===================================================================================
+    // Item 14 of the checklist: the new screens are reachable.
+    // ===================================================================================
+
+    /**
+     * Every route of the constructor opens its own screen: the six routes of the menu
+     * are bound to six different screens, and a swap of two screens fails the test.
+     */
+    @Test
+    fun item14_everyRouteOfTheConstructorOpensItsOwnScreen() {
+        // The six routes of the constructor, with the screen that each of them opens.
+        // The table is the expectation of the test: it is written here and it is not
+        // taken from the product.
+        val expected = listOf(
+            "constructor/provider" to R.string.constructor_provider_title,
+            "constructor/catalog" to R.string.constructor_catalog_title,
+            "constructor/providerLog" to R.string.constructor_provider_log_title,
+            "constructor/quality" to R.string.constructor_quality_title,
+            "constructor/transform" to R.string.constructor_transform_title,
+            "constructor/tts" to R.string.tts_menu_title,
+        )
+
+        // The routes of the product are the expected ones.
+        assertEquals(expected.map { it.first }, ConstructorRoutes.ALL)
+
+        // The graph of the navigator registers every route once.
+        assertEquals(expected.size, ConstructorNavGraph.size)
+        for ((route, title) in expected) {
+            val bound = ConstructorNavGraph.filter { it.first == route }
+            assertEquals("the route " + route + " is not registered once", 1, bound.size)
+
+            // The route opens the screen of its own title...
+            val screens = ConstructorScreens.filter { it.route == route }
+            assertEquals("the route " + route + " has not one screen", 1, screens.size)
+            assertEquals("the route " + route + " opens another screen", title, screens.first().title)
+            // ...and it is the very screen of the item of the menu.
+            assertSame(
+                "the route " + route + " opens another screen",
+                screens.first().screen,
+                bound.first().second,
+            )
+        }
+
+        // No screen is under two routes.
+        val screens = ConstructorNavGraph.map { it.second }
+        assertEquals(screens.size, screens.toSet().size)
+    }
+
+    /**
+     * The screen of the model of the voice input is registered under its own route,
+     * and the menu of the voice input holds the item of that screen.
+     */
+    @Test
+    fun item14_theScreenOfTheModelOfTheVoiceInputIsRegisteredUnderItsOwnRoute() {
+        // The route of the screen of the model of the voice input is its own.
+        assertEquals("asrProvider", AsrProviderScreenRoute.route)
+        // And the screen under that route is the screen of the model of the voice input.
+        assertEquals("AsrProviderSettingsScreen", AsrProviderScreenRoute.screenName)
+        // It is not a route of the constructor.
+        assertFalse(ConstructorRoutes.ALL.contains(AsrProviderScreenRoute.route))
+
+        // The menu of the voice input holds one item of the model of the voice input,
+        // and it is the item of that screen.
+        val items = VoiceInputMenu.settings.filter { it.name == R.string.asr_settings_title }
+        assertEquals(
+            "the menu of the voice input has not one item of the model of the voice input",
+            1,
+            items.size,
+        )
+        assertEquals(R.string.asr_settings_tip, items.first().subtitle)
+    }
+
+    /**
+     * Every screen of the constructor menu receives the navigator of the settings, and
+     * the menu of the constructor is the parent of the six routes: the arrow "back"
+     * returns to it.
+     */
+    @Test
+    fun item14_everyScreenOfTheConstructorMenuReceivesTheNavigatorOfTheSettings() {
+        // The screen of a route of the constructor is a function of the navigator of
+        // the settings: the arrow of the title needs it to go back to the menu.
+        val signature = screenSignature()
+        assertTrue(
+            "the screen of a route of the constructor does not take the navigator: " + signature,
+            signature.contains(NAVIGATOR_CLASS_NAME),
+        )
+
+        for (screen in ConstructorScreens) {
+            // The graph of the navigator opens the screen of the menu under the route
+            // of the screen, so that the screen the user opens is the very screen
+            // that takes the navigator.
+            val bound = ConstructorNavGraph.filter { it.first == screen.route }
+            assertEquals("the route " + screen.route + " is not registered once", 1, bound.size)
+            assertSame(screen.screen, bound.first().second)
+        }
+
+        // The menu of the constructor is a destination of the same navigator...
+        assertTrue(ConstructorMenu.registerNavPath)
+        assertTrue(ConstructorMenu.navPath.isNotEmpty())
+        assertFalse(ConstructorRoutes.ALL.contains(ConstructorMenu.navPath))
+        // ...and it is the parent of the six routes of the screens.
+        for (route in ConstructorRoutes.ALL) {
+            assertTrue(
+                "the route " + route + " is not under the menu of the constructor",
+                route.startsWith(ConstructorMenu.navPath + "/"),
+            )
+        }
+    }
+
+    // ===================================================================================
     // The helpers
     // ===================================================================================
 
@@ -848,8 +1746,10 @@ class AcceptanceSuiteTest {
         url: String = "https://example.org/models/ml4_q6_k-en.gguf",
         sha256: String = sha256Of(packagePayload()),
         size: Long = packagePayload().size.toLong(),
+        name: String = "ml4_q6_k-en",
+        features: List<String> = listOf("base_v1"),
     ): ModelPackageManifest = ModelPackageManifest(
-        name = "ml4_q6_k-en",
+        name = name,
         version = 3,
         url = url,
         sha256 = sha256,
@@ -857,7 +1757,7 @@ class AcceptanceSuiteTest {
         license = "MIT",
         author = "the constructor",
         languages = listOf("en"),
-        features = listOf("base_v1"),
+        features = features,
         tokenizer = "SentencePiece",
         baseModel = "ml4_q6_k",
         adapter = null,
@@ -1232,10 +2132,265 @@ class AcceptanceSuiteTest {
         }
     }
 
+    // --------------------------------------------- the helpers of the new capabilities
+
+    /**
+     * The screen of the choice of the model of the voice input, with the settings of
+     * the user in it.
+     *
+     * The settings are read through the store of the product, so that the promise
+     * "the choice is read from the settings" is proved on the way of the product.
+     */
+    private suspend fun asrScreenOf(snapshot: AsrSettingsSnapshot): AsrProviderViewModel {
+        val backend = FakeSettingsBackend(
+            mutableMapOf<String, Any?>(
+                AsrSettings.Mode.key.name to snapshot.mode,
+                AsrSettings.LocalPackageKey.key.name to snapshot.localPackageKey,
+                AsrSettings.ServerBaseUrl.key.name to snapshot.serverBaseUrl,
+                AsrSettings.ServerApiKey.key.name to snapshot.serverApiKey,
+                AsrSettings.ServerModel.key.name to snapshot.serverModel,
+                ProviderSettings.OfflineOnly.key.name to snapshot.offlineOnly,
+            ),
+        )
+        val store = AsrSettingsStore(backend)
+        val viewModel = AsrProviderViewModel(store, store, EmptyAsrPackages())
+        viewModel.load()
+        return viewModel
+    }
+
+    /**
+     * The selection of the voice input, built from the state of the screen of the
+     * choice: the state is what the settings of the user hold.
+     */
+    private fun asrSelectionOf(state: AsrUiState): AsrSelection = AsrSelection(
+        mode = state.mode,
+        localPackageKey = state.localPackageKey,
+        server = if (state.mode == AsrMode.SERVER) {
+            AsrServerConfig(
+                baseUrl = state.serverBaseUrl,
+                apiKey = state.serverApiKey,
+                model = state.serverModel,
+            )
+        } else {
+            null
+        },
+    )
+
+    /**
+     * The registry of the backends of the voice input, with the transport of the test.
+     */
+    private fun asrRegistry(
+        packages: ModelPackageDownloader? = null,
+        transport: ProviderHttpTransport = RecordingProviderTransport(),
+        networkPolicy: NetworkPolicy = OfflineOnlyNetworkPolicy { false },
+        logger: ProviderLogger = RecordingProviderLogger(),
+    ): AsrRegistry = AsrRegistry(
+        packages = packages,
+        transport = transport,
+        networkPolicy = networkPolicy,
+        logger = logger,
+    )
+
+    /**
+     * The screen of the choice of the engine of the synthesis, with the settings of
+     * the user in it.
+     */
+    private suspend fun ttsScreenOf(
+        snapshot: TtsSettingsSnapshot,
+        provider: TtsEngineProvider,
+    ): TtsViewModel {
+        val backend = FakeSettingsBackend(
+            mutableMapOf<String, Any?>(
+                TtsSettings.Engine.key.name to snapshot.engine,
+                TtsSettings.BaseUrl.key.name to snapshot.baseUrl,
+                TtsSettings.ApiKey.key.name to snapshot.apiKey,
+                TtsSettings.Model.key.name to snapshot.model,
+                TtsSettings.VoiceId.key.name to snapshot.voiceId,
+                ProviderSettings.OfflineOnly.key.name to snapshot.offlineOnly,
+            ),
+        )
+        val store = TtsSettingsStore(backend)
+        val viewModel = TtsViewModel(store, store, provider, NoSystemVoices())
+        viewModel.load()
+        return viewModel
+    }
+
+    /**
+     * The provider of the engine of the speech: it is the selector of the layer of the
+     * synthesis, and it counts the external engines that were built.
+     */
+    private fun ttsEngineProvider(
+        systemEngine: TtsEngine,
+        transport: TtsHttpTransport,
+    ): RecordingTtsEngineProvider = RecordingTtsEngineProvider(systemEngine, transport)
+
+    /**
+     * The request of the synthesis, built by hand.
+     */
+    private fun ttsRequest(voice: TtsVoice? = null): TtsRequest = TtsRequest(
+        text = "hello world",
+        voice = voice,
+        language = "en-US",
+    )
+
+    /**
+     * The request of the rewriting, built by hand.
+     */
+    private fun transformRequest(
+        text: String = "hello world",
+        kind: TransformKind = TransformKind.FIX,
+        language: String = "en",
+        targetLanguage: String? = null,
+        instruction: String? = null,
+        deadlineMs: Long = 0L,
+    ): TextTransformRequest = TextTransformRequest(
+        text = text,
+        kind = kind,
+        language = language,
+        targetLanguage = targetLanguage,
+        instruction = instruction,
+        deadlineMs = deadlineMs,
+    )
+
+    /**
+     * The signature of the screen of a route of the constructor.
+     *
+     * The type of the screen is the promise: the screen of a route of the constructor
+     * is a function of the navigator of the settings, so that the arrow of the title
+     * can go back to the menu of the constructor. The signature is read from the
+     * public getter of the product, so that the test needs neither a device nor a
+     * runtime of Android.
+     */
+    private fun screenSignature(): String =
+        ConstructorScreen::class.java.getMethod("getScreen").genericReturnType.typeName
+
+    // ------------------------------------------- the fakes of the new capabilities
+
+    /**
+     * The engine of the system of the device: it speaks on the device and it counts
+     * its calls.
+     */
+    private class RecordingSystemTtsEngine : TtsEngine {
+
+        override val id: String = "system"
+
+        override val kind: TtsEngineKind = TtsEngineKind.SYSTEM
+
+        override val requiresNetwork: Boolean = false
+
+        var callCount: Int = 0
+            private set
+
+        override suspend fun synthesize(request: TtsRequest): TtsResult {
+            callCount++
+            return TtsResult(
+                audio = byteArrayOf(0x49, 0x44, 0x33),
+                format = TtsAudioFormat.MP3,
+                engineId = id,
+            )
+        }
+    }
+
+    /**
+     * The transport of the speech: it counts the calls, it never touches the network.
+     */
+    private class RecordingTtsTransport(
+        private val audio: ByteArray = byteArrayOf(0x49, 0x44, 0x33, 0x04),
+        private val statusCode: Int = 200,
+        private val failure: Throwable? = null,
+        private val delayMs: Long = 0L,
+    ) : TtsHttpTransport {
+
+        var callCount: Int = 0
+            private set
+
+        var lastRequest: TtsHttpRequest? = null
+            private set
+
+        override fun execute(request: TtsHttpRequest): TtsHttpResponse {
+            callCount++
+            lastRequest = request
+            if (delayMs > 0L) {
+                try {
+                    Thread.sleep(delayMs)
+                } catch (e: InterruptedException) {
+                    // The deadline of the request interrupted the call.
+                    throw IOException("the call was interrupted")
+                }
+            }
+            failure?.let { throw it }
+            return TtsHttpResponse(
+                statusCode = statusCode,
+                body = audio,
+                headers = mapOf("Content-Type" to "audio/mpeg"),
+            )
+        }
+    }
+
+    /**
+     * The provider of the engine of the speech: it is the selector of the layer of the
+     * synthesis, and it counts the external engines that were built.
+     */
+    private class RecordingTtsEngineProvider(
+        systemEngine: TtsEngine,
+        transport: TtsHttpTransport,
+    ) : TtsEngineProvider {
+
+        /** The external engines that were built: none when the user did not ask. */
+        var remoteEnginesBuilt: Int = 0
+            private set
+
+        private val selector = TtsEngineSelector(systemEngine) { config ->
+            remoteEnginesBuilt++
+            RemoteTtsEngine(config, transport)
+        }
+
+        override fun select(config: TtsConfig): TtsEngine = selector.select(config)
+    }
+
+    /**
+     * The settings of the test: a map, so that the reading and the writing of the
+     * settings of the screens are proved on a plain JVM, without Android.
+     */
+    private class FakeSettingsBackend(
+        private val values: MutableMap<String, Any?> = mutableMapOf(),
+    ) : AsrSettingsBackend, TtsSettingsBackend {
+
+        override fun <T> get(key: SettingsKey<T>): T {
+            val name = key.key.name
+            @Suppress("UNCHECKED_CAST")
+            return (values[name] as? T) ?: key.default
+        }
+
+        override suspend fun <T> set(key: SettingsKey<T>, value: T) {
+            values[key.key.name] = value
+        }
+    }
+
+    /**
+     * The packages of the voice input that are installed: none.
+     */
+    private class EmptyAsrPackages : AsrPackageSource {
+        override fun installed(): List<AsrPackageItem> = emptyList()
+    }
+
+    /**
+     * The voices of the system of the device: none.
+     */
+    private class NoSystemVoices : TtsSystemVoiceProvider {
+        override suspend fun voices(): List<TtsVoice> = emptyList()
+    }
+
     private companion object {
 
         /** The host of the local server of the test: a loopback address, never the network. */
         const val LOOPBACK = "127.0.0.1"
+
+        /** The key of the user of the tests: it must never leave the device. */
+        const val USER_KEY: String = "sk-the-key-of-the-user-of-the-tests"
+
+        /** The class of the navigator of the settings, by name: no device is needed. */
+        const val NAVIGATOR_CLASS_NAME: String = "androidx.navigation.NavHostController"
 
         /** The number of lines the header of a file may use. */
         const val SPDX_HEADER_LINES = 20
