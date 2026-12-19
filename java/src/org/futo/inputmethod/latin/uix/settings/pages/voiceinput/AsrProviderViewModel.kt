@@ -10,7 +10,6 @@
 package org.futo.inputmethod.latin.uix.settings.pages.voiceinput
 
 import android.content.Context
-import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -35,8 +34,10 @@ import org.futo.inputmethod.latin.uix.setSetting
 /**
  * The keys of the settings of the choice of the ASR model of the voice input.
  *
- * The keys of this screen do NOT belong to the frozen object of the settings of
- * the provider: they are the keys of the voice input, therefore they live here.
+ * The keys are NOT declared here: they live in the frozen object
+ * [ProviderSettings], the only place of the tree where a key of the
+ * constructor is declared. The names below are only the names of the screen.
+ *
  * The names are the ones of the contract of this task:
  *
  *  - `asr_mode`: the mode of the recognition, "local" or "server";
@@ -48,19 +49,19 @@ import org.futo.inputmethod.latin.uix.setSetting
 object AsrSettings {
 
     /** The mode of the recognition: "local" or "server". */
-    val Mode = SettingsKey(stringPreferencesKey("asr_mode"), "local")
+    val Mode = ProviderSettings.AsrMode
 
     /** The key of the model package on the device, empty when the built in model is used. */
-    val LocalPackageKey = SettingsKey(stringPreferencesKey("asr_local_package_key"), "")
+    val LocalPackageKey = ProviderSettings.AsrLocalPackageKey
 
     /** The endpoint of the server of the user. */
-    val ServerBaseUrl = SettingsKey(stringPreferencesKey("asr_server_base_url"), "")
+    val ServerBaseUrl = ProviderSettings.AsrServerBaseUrl
 
     /** The key of the user of the server. */
-    val ServerApiKey = SettingsKey(stringPreferencesKey("asr_server_api_key"), "")
+    val ServerApiKey = ProviderSettings.AsrServerApiKey
 
     /** The model of the server of the user. */
-    val ServerModel = SettingsKey(stringPreferencesKey("asr_server_model"), "")
+    val ServerModel = ProviderSettings.AsrServerModel
 }
 
 /**

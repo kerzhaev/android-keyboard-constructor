@@ -11,7 +11,6 @@ package org.futo.inputmethod.latin.uix.settings.pages.tts
 
 import android.content.Context
 import android.speech.tts.TextToSpeech
-import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -45,22 +44,23 @@ import org.futo.inputmethod.latin.uix.setSetting
 /**
  * The keys of the settings of the synthesis.
  *
- * They belong to this feature only: the frozen keys of the provider hold the
- * configuration of the suggestions and not the voice of the keyboard.
+ * The keys are NOT declared here: they live in the frozen object
+ * [ProviderSettings], the only place of the tree where a key of the
+ * constructor is declared. The names below are only the names of the screen.
  */
 object TtsSettings {
 
     /** The engine of the synthesis, as the id of [TtsEngineChoice]. */
-    val Engine = SettingsKey(stringPreferencesKey("tts_engine"), TtsEngineChoice.SYSTEM.id)
+    val Engine = ProviderSettings.TtsEngine
 
     /** The address of the external service of the speech. */
-    val BaseUrl = SettingsKey(stringPreferencesKey("tts_server_base_url"), "")
+    val BaseUrl = ProviderSettings.TtsServerBaseUrl
 
     /** The key of the user for the external service of the speech. */
-    val ApiKey = SettingsKey(stringPreferencesKey("tts_server_api_key"), "")
+    val ApiKey = ProviderSettings.TtsServerApiKey
 
     /** The model of the user for the external service of the speech. */
-    val Model = SettingsKey(stringPreferencesKey("tts_server_model"), "")
+    val Model = ProviderSettings.TtsServerModel
 
     /**
      * The voice the user chose.
@@ -69,7 +69,7 @@ object TtsSettings {
      * system, and the name that the external service knows when it is the
      * external one.
      */
-    val VoiceId = SettingsKey(stringPreferencesKey("tts_voice_id"), "")
+    val VoiceId = ProviderSettings.TtsVoiceId
 }
 
 /**
