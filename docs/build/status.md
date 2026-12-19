@@ -1257,3 +1257,51 @@ plainly that the mode "on your server" is not connected yet — the request of t
 server is a separate task that does not exist. MAJOR-2: the playback lives in the screen layer (the
 seam `SpeechPlayer`), the engine only hands the bytes over, and the acceptance suite proves that the
 bytes of the answer reach the player.
+
+## Waves 8v and 8g (the rest of the findings of RV8 are closed)
+
+| ID | Task | Merge | What it closed |
+|---|---|---|---|
+| T41 | the licence check covers every file of the constructor | `86383f3` | m-6 |
+| T43 | the publisher is the only writer of the state of the process | `9c6f8e5` | the six writers of the state of the process |
+| T42 | the keys of the screens come from the frozen `ProviderSettings` | `4ad6d53` | m-7 |
+| T40 | the tests of the registration prove something | `4f5de7c` | m-4, m-5 |
+| T44 | the rules of the connection live in one place | `7ee2e92` | m-3 |
+
+Plus two commits of the orchestrator: `5d808e5` (the docstring of `NetworkSwitch` and three
+places of the documentation that described the OLD owner of the state of the master switch) and
+`3caac99` (the same tautology of m-4 that lived in the acceptance suite, outside the ownership of
+the agent of T40).
+
+**The state of the tree after the merges (measured, not estimated):** `27ac1fe` — **626 tests, 0
+failures, 0 errors, 0 skipped, 44 suites** (`--rerun-tasks`, the counters read from the XML reports).
+
+**What each finding became:**
+
+- m-4: the constant `screenName` is not dead any more — the screen is registered under its name and
+  the route opens the screen that is registered under that name — and the test compares it with the
+  real name of the composable function of the product, read from the bytecode.
+- m-5: the tautological `assertSame` is gone. The tests compare a literal table of "route ↔ title"
+  (written in the test itself) with the screens, with the menu and with the graph, and they check
+  that every route that a menu item opens is registered in the graph.
+- m-6: the check of the header covers the four directories of the waves 6-7 and the file
+  `uix/actions/TransformAction.kt`; 104 sources of the constructor are covered and none is left out.
+- m-7: the 13 keys are declared ONCE, in the frozen `ProviderSettings`; the three screen objects
+  point at them, and the test compares them by IDENTITY (the `equals` of a datastore key compares
+  only the name, so a duplicate would slip through an equality check).
+- m-3: the rule of the redirects, the rule of the timeouts and the rule of the lifecycle live in
+  `network/HttpTransportRules.kt`; the three transports ask them and none of them decides anything
+  on its own any more.
+- the six writers of the state: `NetworkSwitch.setOfflineOnly` is called from ONE place of the tree,
+  the publisher. The wiring, the engines and the guard ask the policy.
+
+**The honest limits of these fixes:** the identity of the composable behind a route cannot be proven
+on a plain JVM without rendering it, and the tests say so; the real behaviour of `HttpURLConnection`
+on a redirect that carries a token is not verified on a device; the counters of the transports live
+on fakes, so the network is never really touched.
+
+**The inventory of the licences was recounted:** `27ac1fe` — **118 files added by the fork, and
+EVERY one of them carries the SPDX header** (none without).
+
+**Review RV9 is running:** the independent re-review of the waves 6-8, with the eleven findings of
+RV8 checked one by one, each of them either CLOSED or STILL OPEN with the evidence.
