@@ -758,3 +758,75 @@ other sections of this file.
   of the language overrides stays as it is.
 - The old key is read ONLY inside the migration and inside the transform of the import. The engines,
   the interface and the native policy read ONLY `policy_autocorrect_threshold`.
+
+## The wave 21: the catalog shows the models of the two purposes, the library shows what is on the device, the models of the catalog are verified one by one
+
+This section is frozen. The tasks of the wave 21 implement it; they do not redesign it.
+It does not touch the other sections of this file.
+
+### The catalog and the library are two different views
+
+- The manager of the model packages answers TWO different questions, and it shows them in two views:
+  - the CATALOG: which models the user can install (the built-in index and the own sources);
+  - the LOCAL LIBRARY: which models are on the device right now (the built-in models of the base
+    keyboard, the installed packages, the imported files, the voice models).
+- The two views are NEVER one list. The catalog does not offer the installation of a model that is
+  already installed, and the library does not show a model of the catalog that is not on the device.
+- The state of every model of the library is shown: used / installed / not used.
+- The models of the two purposes are separated in BOTH views: the models of the suggestions and the
+  models of the speech recognition are listed apart, and the purpose of the package decides in which
+  list a model may appear.
+- The built-in models of the base keyboard and the built-in voice model of the upstream belong to the
+  LOCAL LIBRARY next to the packages of the constructor: they are models that the device holds.
+- The own sources stay: the URL of a manifest and the import of a file. The import of a custom
+  catalog from a JSON file and the connection of a custom remote catalog stay in the road map.
+
+### The privacy of the manager of the models
+
+- The opening of the manager of the models makes NO network request. The reading of the built-in
+  index, the listing of the catalog, the listing of the library, the reading of the information of a
+  model and the change of the view make NO network request.
+- The automatic check of the updates of the models does NOT exist, and the automatic download of a
+  new version does NOT exist.
+- The download happens only after an explicit action of the user. Before the download the user sees
+  the domain of the source, the size of the download and the license of the artifact.
+- The central refusal `offline_only` stays before the network request: it blocks the transport, not
+  the screen.
+
+### The empty catalog speaks the truth
+
+- Until the models are chosen and verified, the built-in index holds no element. The catalog shows
+  the message of the wave 20: there is no verified model yet for this language, the local models and
+  the own source are available.
+- That message means that the mechanism of the catalog is ready and that the filling of the catalog
+  is not done. The screen does NOT say that the catalog is empty because the product has no models.
+
+### A model goes into the built-in index only after every check
+
+- The checks of a model, every one of them:
+  1. the author or the publisher of the model is named;
+  2. the license of the ARTIFACT is known, and its conditions of use and of distribution are
+     checked;
+  3. the source is a stable HTTPS address of a trusted publisher;
+  4. the version is FIXED (a floating reference such as `latest` is forbidden);
+  5. the sha256 is calculated on the real file;
+  6. the size is the size of the real file;
+  7. the compatibility with the engine of the keyboard is verified;
+  8. the declared languages are confirmed;
+  9. the model downloads and performs its function on the device;
+  10. the removal of the model does not break the keyboard.
+- The validity of an arbitrary GGUF file is NOT a proof of the compatibility with the model of the
+  suggestions: the metadata of the model are checked against the engine.
+- No fictitious URL, no invented license, no demonstration sha256 and no unverified manifest go into
+  the index. The preparation of the real models is a task of its own, and its result is a LIST of
+  the verified models, not a guess.
+- The filling of the two sections of the index is independent: the first confirmed model of the
+  speech recognition may go into the index before the first confirmed model of the suggestions.
+
+### The guide of the user speaks about the build that exists
+
+- Every point of `docs/user-guide.md` that describes the catalog, the library, the models or the
+  migration of the settings is brought in line with the tree.
+- The list "What the user cannot do yet" holds only the points that are really not possible in the
+  build, and it is renumbered.
+- The guide does not promise a model that the catalog does not hold.

@@ -1760,3 +1760,169 @@ build runs in that tree. The measurement of this wave was made with the tree fre
 
 The real numbers of the tests of the merged tree (`060c95b`): **731 tests in 56 suites,
 0 failures, 0 errors, 0 skipped** (`--rerun-tasks`, the counters of the XML reports).
+## Wave 17 (the findings of the review RV13)
+
+The independent review RV13 (the verdict: ACCEPT WITH NOTES, 0 BLOCKER, 3 MAJOR, 7 MINOR) went
+over the waves 14 and 15. The wave 17 closes every finding with a FIX, not with a rebuild.
+
+The contract of the wave is frozen in `docs/parallel/contracts.md` (the section "The wave 17: the
+findings of the review RV13", the commit `edfb623`).
+
+| ID | Task | Branch | State |
+|---|---|---|---|
+| T67 | the NOTICE names only the files of the fork, the inventory is measured | `agent/T67` | **merged** - `890c173` |
+| T68 | the assertion about the samples measures what it claims | `agent/T68` | **merged** - `b81acd3` |
+| T69 | the guard is not weaker than the test, the style and the icon of the row are covered | `agent/T69` | **merged** - 0c21e45 |
+
+### MAJOR-2 and MAJOR-3: the NOTICE names only the files of the fork
+
+Three globs of the NOTICE covered fourteen files of the UPSTREAM that carry no SPDX header:
+`network/**` (four files), `modelmanager/**` (six files) and the types of the voice input (four
+files). They are replaced by the explicit paths of the files of the fork, and the new resource of
+the icon of the row is named as well.
+
+The proof is a test with TWO directions: every file of the fork that carries the header is covered
+by a path of the NOTICE, and every file that a path of the NOTICE covers exists in the tree and
+carries the header. The three mutations of the review fall: the glob `pages/tts/**` changed into
+`pages/ttsXX/**`, a path of the NOTICE removed, and the glob of the network restored - each of them
+fails the test.
+
+### MAJOR-1: the assertion about the samples measures what it claims
+
+The counter of the copies counted the calls of six methods, therefore a manual copy of the samples
+(`FloatArray(size) { i -> src[i] }`) passed it. The counter now counts the instruction `newarray` of
+the type float as well: any copy that the recognizer writes itself allocates a float array, and the
+counter sees it. The mutation of the review (the manual copy added to `AudioRecognizer.runModel()`)
+now fails the test: `expected:<0> but was:<1>`, and the bytecode of the class holds the new
+instruction `248: newarray float`.
+
+The dead code of the helper is gone with it: the reader of the classes of the module reads the
+PACKAGE directory, and both branches (the directory of the build and the JAR) are proven by tests.
+
+### MINOR-2, MINOR-3 and MINOR-4: the row of the group
+
+The row of the group "Constructor" carries the icon of the RESOURCES OF THE FORK
+(`java/res/drawable/ic_constructor.xml`, the commit `fd2a91e`) and not the icon of the upstream
+(`R.drawable.cpu`). The test of the row proves the style of the row (`NavigationItemStyle.HomePrimary`)
+and the icon of it, by reading the closures of the item the way the route is read.
+
+The guard of the pipeline is not weaker than the test any more: it reads the BASE manifest of the
+application (`java/AndroidManifest.xml`) and it stands in EVERY job that ships a release
+(`buildStable`, `buildUnstable`, `buildUnstableBranch`).
+
+### MINOR-1 and MINOR-6: the inventory and the state of the submodules
+
+The inventory of the tree is measured, not derived: the list of `docs/licensing.md` names every file
+of the fork, and the number of the document is the number of the names. The state of the submodules
+is described as it is (`git status --short` prints ` ? libs`, the marker `-` belongs to five of the
+six submodules, `voiceinput-shared/src/main/ml` is initialized) - the commit `916fa47` of the
+orchestrator.
+
+The orchestrator counted the files of the fork independently, as a cross-check of the number of the
+inventory: **137 files carry the header** and every file that the inventory names does carry it.
+
+**The real numbers of the tests of the merged tree: @@TESTS@@** (`--rerun-tasks`, the counters of the
+XML reports).
+
+## Wave 18 (the journal of the requests keeps only the beginning of the content)
+
+The guide of the user says in the list "What the user cannot do yet": the option "write the content"
+keeps the whole request, cut to 4000 characters, and there is no switch that would keep only the
+beginning of the text. The wave 18 closes that point.
+
+The contract of the wave is frozen in `docs/parallel/contracts.md` (the section "The wave 18: the
+journal of the requests keeps only the beginning of the content", the commit `e397280`). The frozen key
+`ai_provider_log_content_prefix_only` (boolean, default false) is in `ProviderSettings.kt`
+(`adde4b0`).
+
+| ID | Task | Branch | State |
+|---|---|---|---|
+| T70 | the journal of the requests keeps only the beginning of the content | `agent/T70` | **merged** - `1fad3b6` |
+
+The journal keeps only the first `ProviderRequestLog.CONTENT_PREFIX_CHARS` (200) characters of the
+content of the request and of the answer when the option is on, and the whole content (cut to
+`MAX_CONTENT_CHARS`, 4000) when it is off. The options decide in exactly ONE place: the arguments of
+`ProviderRequestLog.record`. The journal holds no copy of them.
+
+The redaction of the secret happens in the engine BEFORE the content reaches the journal, therefore
+the cut of the beginning can never keep a secret. The entry says which of the two contents was cut,
+and the screen shows the mark: a cut text is never shown as a whole text.
+
+Two mutations fall: the cut of the prefix turned off (`expected:<200> but was:<300>`) and the
+redaction turned off ("the key must not reach the journal").
+
+### The inventory lives with the tree
+
+The wave 18 added a file of the fork, therefore the inventory of the tree went one behind: the test
+of the NOTICE failed with `expected:<138> but was:<137>` and named the file that the inventory did
+not name. The orchestrator closed the gap in the commit `b4ff440`: the file is named and the number
+is 138. The rule for the waves that follow: a wave that adds a file of the fork names it in the
+inventory and updates the number.
+
+## Wave 19 (the texts of the new screens are resources of the application)
+
+The titles of the screens of the constructor were resources of the application, but the texts of the
+screens themselves were literals in the Kotlin files ("Provider requests", "Entries", ...). A literal
+cannot be translated: the user of another language read English inside the new screens.
+
+The contract of the wave is frozen in `docs/parallel/contracts.md` (the section "The wave 19: the
+texts of the new screens are resources of the application", the commit `93e2615`).
+
+| ID | Task | Branch | State |
+|---|---|---|---|
+| T71 | the texts of the new screens are resources of the application | `agent/T71` | **merged** - `56f5976` |
+
+Every user-visible text of a screen of the fork is a resource of the application
+(`java/res/values/strings.xml`), and the compiled class of a screen holds the ID of a resource and
+not the text itself.
+
+**The proof is the compiled class.** The test holds the list of the user-visible texts of the new
+screens and proves that none of them is in the compiled class of the screen that shows it. The
+mutation decides: a literal put back into `ProviderLogScreen.kt` makes the test fail - "the text
+\"Provider requests\" is still a literal of ProviderLogScreen.kt: it is the constant \"Provider
+requests\" of org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderLogScreenKt$ProviderLogScreen$3.class".
+The line was restored and the suite was green again.
+
+The real numbers of the tests of the branch: **747 tests in 58 suites, 0 failures, 0 errors, 0
+skipped** (the counters of the XML reports).
+
+What stayed outside of the wave: the texts that a screen SHOWS but that come from other classes (the
+warnings of `ProviderViewModel`, the error messages of `CatalogViewModel` and of the downloader, the
+value `entry.reason` of `ProviderRequestLog`) are still English, because their files were not in the
+zone of T71. They are the debt of a next wave.
+
+## Wave 20 (the catalog of the model packages is built into the application, a package has a purpose, the threshold of the autocorrection is migrated once)
+
+This wave implements the decision of the owner, taken on the architectural conclusion of the senior
+model: the choice A (в) (a built-in index in the assets of the application, a local library of the
+models, ONE index for the language model and for the speech recognition) and the choice B (а) (a
+one-time idempotent migration of `lm_autocorrect_threshold` into `policy_autocorrect_threshold`
+through the DataStore, with the same transform in the import of the settings).
+
+The contract of the wave is frozen in `docs/parallel/contracts.md` (the section "The wave 20: the
+catalog of the model packages is built into the application, a package has a purpose, the threshold
+of the autocorrection is migrated once", the commit `8b3cccd`); the key of the former threshold is
+declared in `ProviderSettings.kt` (the commit `2ef1d5e`).
+
+| ID | Task | Branch | State |
+|---|---|---|---|
+| T72 | the built-in index is checked strictly, the version of the application is compared with the manifest | `agent/T72` | @@T72@@ |
+| T73 | a package has a purpose: a voice package cannot become a model of the suggestions | `agent/T73` | @@T73@@ |
+| T74 | the threshold of the autocorrection is migrated once, in the store and in the import | `agent/T74` | @@T74@@ |
+
+The order of the wave: T73 goes after T72, because the purpose of a package and the comparison of the
+version live in the files of T72 and must not be written twice.
+
+### The purpose of a package, and the version of the application
+
+@@A23@@
+
+### The built-in index is checked strictly
+
+@@A3@@
+
+### The threshold of the autocorrection is migrated once
+
+@@B1@@
+
+**The real numbers of the tests of the fully merged tree: @@TESTS20@@**
