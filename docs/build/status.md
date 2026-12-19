@@ -1704,3 +1704,18 @@ line is the candidate for a future task: it should read `Build.MANUFACTURER.orEm
 The real numbers of the tests of the merged tree (`b8c21ce`, after the merges of T63 and T65):
 **731 tests in 56 suites, 0 failures, 0 errors, 0 skipped** (`--rerun-tasks`, the counters of
 the XML reports).
+
+### The proof of the wave 15 on the device
+
+The APK of the merged tree (`build/outputs/apk/unstable/debug/android-keyboard-unstable-debug.apk`,
+54 810 654 bytes) was installed on the emulator (API 35) and measured:
+
+- the home screen of the settings shows the row "Constructor" between "Voice Input" and
+  "Actions"; the screen is scrollable, therefore the row is below the first screen of the
+  list (the screenshot `tmp-dl/live-out/proof-constructor-row.png` shows it);
+- the screen of the ASR shows the string of the waves 12 and 13, "The audio of the speech
+  leaves the device: the speech is recognized on your own server."; the server of the user
+  inside the device counted the connections of the application (the file of the counters holds
+  two hits), the log of the engine holds no `asr:` line of a failure, and the crash buffer of
+  the device is empty;
+- the APK declares the permission of the network (`aapt2 dump permissions`).
