@@ -92,8 +92,9 @@ buildStable:
     - gradle updateBundleResources -s
     - gradle bundlePlaystoreRelease -s
     - gradle assembleStableRelease -s
-    - if grep -q "android.permission.INTERNET" build/intermediates/bundle_manifest/playstoreRelease/processApplicationManifestPlaystoreReleaseForBundle/AndroidManifest.xml; then echo "Internet permission check failed for play store"; exit 1; fi
-    - if grep -q "android.permission.INTERNET" build/intermediates/packaged_manifests/stableRelease/processStableReleaseManifestForPackage/AndroidManifest.xml; then echo "Internet permission check failed for stable"; exit 1; fi
+    # The fork HAS network features: the provider of the suggestions, the recognition of the speech on the server of the user, the download of the packages of the models. The permission of the network is REQUIRED, therefore the guard of the upstream (which forbids it) would kill this job on every build. The guard of the fork checks the opposite: the permission must be THERE in the manifests that are shipped, and a manifest of a flavor that removes it fails the build.
+    - if ! grep -q "android.permission.INTERNET" build/intermediates/bundle_manifest/playstoreRelease/processApplicationManifestPlaystoreReleaseForBundle/AndroidManifest.xml; then echo "The permission of the network is missing in the bundle of the play store"; exit 1; fi
+    - if ! grep -q "android.permission.INTERNET" build/intermediates/packaged_manifests/stableRelease/processStableReleaseManifestForPackage/AndroidManifest.xml; then echo "The permission of the network is missing in the stable release"; exit 1; fi
     - echo "All checks OK"
     - echo "Standalone permissions" && grep "uses-permission" build/intermediates/packaged_manifests/stableRelease/processStableReleaseManifestForPackage/AndroidManifest.xml
     - echo "Play Store permissions" && grep "uses-permission" build/intermediates/bundle_manifest/playstoreRelease/processApplicationManifestPlaystoreReleaseForBundle/AndroidManifest.xml
