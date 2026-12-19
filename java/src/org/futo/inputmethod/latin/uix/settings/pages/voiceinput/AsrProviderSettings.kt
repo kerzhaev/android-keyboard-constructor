@@ -124,11 +124,15 @@ fun AsrProviderSettingsScreen() {
         }
 
         ScreenTitle(stringResource(R.string.asr_server_title))
-        if (state.mode == AsrMode.SERVER && !state.serverRecognitionConnected) {
+        // The tip comes from the state of the screen: the condition that tells whether
+        // the server of the user is connected lives in the view model, the screen only
+        // draws what the state says.
+        val serverNotConnectedTipRes = state.serverNotConnectedTipRes
+        if (serverNotConnectedTipRes != null) {
             // The recognition on a server of the user is not connected yet: the speech
             // is recognized on the device. The configuration is kept, the task that
             // connects the server will use it.
-            Tip(stringResource(R.string.asr_server_not_connected))
+            Tip(stringResource(serverNotConnectedTipRes))
         }
         if (state.offlineOnly) {
             // The keyboard works offline: the server of the user cannot be used
