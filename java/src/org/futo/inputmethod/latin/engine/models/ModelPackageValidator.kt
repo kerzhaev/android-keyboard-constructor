@@ -226,6 +226,22 @@ object ModelPackageValidator {
     }
 }
 
+/**
+ * Whether the package is compatible with the version of the installed application.
+ *
+ * The field `min_app_version` of the manifest is compared with the version code of the installed
+ * application BEFORE the package is installed and BEFORE the package is used: a package whose
+ * `min_app_version` is above the version code of the application is neither installed nor used.
+ *
+ * This function is the ONLY comparison of the version in the tree. The version code of the
+ * application is `org.futo.inputmethod.latin.BuildConfig.VERSION_CODE`: it is given as an
+ * argument, and it is never read out of the manifest of the package.
+ *
+ * The package is compatible if and only if `manifest.minAppVersion <= appVersionCode`.
+ */
+fun isCompatibleWithAppVersion(manifest: ModelPackageManifest, appVersionCode: Int): Boolean =
+    manifest.minAppVersion <= appVersionCode
+
 private fun JsonObject.requiredString(key: String, errors: MutableList<String>): String {
     val element = this[key]
     if (element == null) {
