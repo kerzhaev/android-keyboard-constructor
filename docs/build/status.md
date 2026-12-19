@@ -1345,3 +1345,50 @@ the counters of the fake transports); the native path (JNI, `LanguageModel`, the
 suggestions) is not verifiable on a JVM and was accepted because the two native files have no diff;
 the scenario of the import of a configuration was READ and not reproduced on a device; the reachability
 of the reserved server path was established by a static grep of the calls in `java/src`.
+
+## Wave 9 (the five minors of RV9)
+
+| ID | Task | Merge | What it closed |
+|---|---|---|---|
+| T45 | the import of a configuration publishes the state of the master switch | `a2c3c20` | the minor 3 of RV9 |
+| T46 | the journal of the requests follows the setting of the user | `b7f2194` | the minor 4 of RV9 |
+| T47 | the server path of the recognition is marked as reserved and the promise is pinned | `058d1d5` | the minor 5 of RV9 |
+
+Plus the two minors that the orchestrator closed himself, in the acceptance suite and in the
+coverage of the licences: `3302d4b`.
+
+**The state of the tree after the merges (measured, not estimated):** `a2c3c20` — **634 tests, 0
+failures, 0 errors, 0 skipped, 46 suites** (`--rerun-tasks`, the counters read from the XML reports).
+
+**What the three fixes became:**
+
+- **T45 (the import around the publisher).** The import of a configuration replaces the WHOLE set of
+  the preferences, and it did it around the publisher: the state of the process kept its old value
+  until the process was restarted, and the paths that follow that state (the upstream network stack
+  and the download of the packages) could reach the network while the imported setting said
+  `offline_only = true`. Now the step of the import is a separate function
+  (`SettingsExporter.applyImportedPreferences`) that writes the datastore and publishes the state
+  right away, reading the value from the imported preferences themselves. The test runs on a plain JVM
+  with a fake datastore: after the import the network is refused, without a restart of the process.
+  The rule of the single writer holds: `NetworkSwitch.setOfflineOnly` is called from ONE place of the
+  tree, the publisher.
+- **T46 (the dead mirror).** `ProviderRequestLog.writeContent` is gone: the tree holds no copy of the
+  setting in the process. The argument of `record` decides what the journal keeps, and it comes from
+  the snapshot of the request. The tests assert the BEHAVIOUR: the journal keeps the content when the
+  setting is on and drops it when it is off.
+- **T47 (the reserved path).** The path of the recognition on the server of the user is marked in the
+  code with the annotation `ReservedAsrServerPath` and the name of the task it waits for. It is not
+  deleted: the task of the feature will need it. The promise of the screen is pinned by a test on the
+  PRODUCT path: with the mode "server" the product uses the model of the device, the counter of the
+  transport of the server stays at zero, and the screen says that the server mode is not connected.
+
+**The honest limit of T45:** the import path itself needs a Context, so the test drives the extracted
+step with a fake datastore; the call of the step from the import of a zip is read in the code and not
+reproduced on a device.
+
+**A note on the quota:** the agent of T45 was killed by the ceiling of the Token Plan (2067) and the
+runtime restarted it as a continuation in the same worktree: the work was not lost. The orchestrator
+then finished the verification of the branch himself (the build, the mutation check and the restore).
+
+**The inventory of the licences was recounted** after the wave: every file that the fork added carries
+the SPDX header, and the numbers of `docs/licensing.md` match the tree.
