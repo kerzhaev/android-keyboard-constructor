@@ -420,6 +420,7 @@ class TtsViewModelTest {
             writer = store,
             engineProvider = provider,
             systemVoices = TtsSystemVoiceProvider { voices },
+            player = SilentSpeechPlayer(),
             ioDispatcher = IO_EXECUTOR.asCoroutineDispatcher(),
         )
     }
@@ -453,6 +454,16 @@ class TtsViewModelTest {
             threads.add(Thread.currentThread().name)
             return answer(request)
         }
+    }
+
+    /**
+     * The player of the tests: it plays everything and it says that it did.
+     *
+     * The playback itself is verified in `TtsSpeechPlaybackTest`.
+     */
+    private class SilentSpeechPlayer : SpeechPlayer {
+
+        override suspend fun play(bytes: ByteArray): Boolean = true
     }
 
     /**
