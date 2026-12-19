@@ -80,8 +80,10 @@ import org.futo.inputmethod.latin.uix.settings.pages.constructor.ConstructorNavG
 import org.futo.inputmethod.latin.uix.settings.pages.constructor.ConstructorRoutes
 import org.futo.inputmethod.latin.uix.settings.pages.constructor.ConstructorScreen
 import org.futo.inputmethod.latin.uix.settings.pages.constructor.ConstructorScreens
+import org.futo.inputmethod.latin.uix.settings.pages.tts.SpeechPlayer
 import org.futo.inputmethod.latin.uix.settings.pages.tts.TtsEngineChoice
 import org.futo.inputmethod.latin.uix.settings.pages.tts.TtsEngineProvider
+import org.futo.inputmethod.latin.uix.settings.pages.tts.TtsMessage
 import org.futo.inputmethod.latin.uix.settings.pages.tts.TtsSettings
 import org.futo.inputmethod.latin.uix.settings.pages.tts.TtsSettingsBackend
 import org.futo.inputmethod.latin.uix.settings.pages.tts.TtsSettingsSnapshot
@@ -99,6 +101,7 @@ import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrSettingsStore
 import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrUiState
 import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrWarning
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -1171,6 +1174,39 @@ class AcceptanceSuiteTest {
     }
 
     /**
+     * The audio of the answer of the external engine is PLAYED: it is not
+     * downloaded and thrown away. The bytes of the answer of the service reach
+     * the player of the screen, so that the user hears the check of the engine.
+     */
+    @Test
+    fun item12_theAudioOfTheExternalEngineIsPlayed() = runBlocking {
+        val system = RecordingSystemTtsEngine()
+        val transport = RecordingTtsTransport()
+        val provider = ttsEngineProvider(system, transport)
+        val player = RecordingSpeechPlayer()
+        val screen = ttsScreenOf(
+            TtsSettingsSnapshot(
+                engine = TtsEngineChoice.REMOTE.id,
+                baseUrl = "https://speech.example.org",
+                apiKey = USER_KEY,
+                model = "voice-1",
+            ),
+            provider,
+            player,
+        )
+
+        screen.check()
+
+        // The service was asked and its answer was played.
+        assertEquals(1, transport.callCount)
+        assertEquals(1, player.played.size)
+        assertArrayEquals(transport.audio, player.played[0])
+
+        // And the user heard it: the check of the engine is a success.
+        assertEquals(TtsMessage.OK, screen.state.value.message)
+    }
+
+    /**
      * The engine of the system sends nothing: it speaks on the device and not a single
      * request leaves it.
      */
@@ -2194,10 +2230,14 @@ class AcceptanceSuiteTest {
     /**
      * The screen of the choice of the engine of the synthesis, with the settings of
      * the user in it.
+     *
+     * The player of the audio is a fake: the test can look at the audio that was
+     * played, and no test needs a real player of the device.
      */
     private suspend fun ttsScreenOf(
         snapshot: TtsSettingsSnapshot,
         provider: TtsEngineProvider,
+        player: SpeechPlayer = RecordingSpeechPlayer(),
     ): TtsViewModel {
         val backend = FakeSettingsBackend(
             mutableMapOf<String, Any?>(
@@ -2210,7 +2250,7 @@ class AcceptanceSuiteTest {
             ),
         )
         val store = TtsSettingsStore(backend)
-        val viewModel = TtsViewModel(store, store, provider, NoSystemVoices())
+        val viewModel = TtsViewModel(store, store, provider, NoSystemVoices(), player)
         viewModel.load()
         return viewModel
     }
@@ -2295,7 +2335,7 @@ class AcceptanceSuiteTest {
      * The transport of the speech: it counts the calls, it never touches the network.
      */
     private class RecordingTtsTransport(
-        private val audio: ByteArray = byteArrayOf(0x49, 0x44, 0x33, 0x04),
+        val audio: ByteArray = byteArrayOf(0x49, 0x44, 0x33, 0x04),
         private val statusCode: Int = 200,
         private val failure: Throwable? = null,
         private val delayMs: Long = 0L,
@@ -2379,6 +2419,24 @@ class AcceptanceSuiteTest {
      */
     private class NoSystemVoices : TtsSystemVoiceProvider {
         override suspend fun voices(): List<TtsVoice> = emptyList()
+    }
+
+    /**
+     * The player of the tests: it keeps every audio it received, so that a test
+     * can prove that the audio of the answer of the engine was PLAYED and not
+     * only downloaded.
+     */
+    private class RecordingSpeechPlayer(
+        private val answer: Boolean = true,
+    ) : SpeechPlayer {
+
+        /** Every audio the player received, in the order it received it. */
+        val played: MutableList<ByteArray> = mutableListOf()
+
+        override suspend fun play(bytes: ByteArray): Boolean {
+            played.add(bytes)
+            return answer
+        }
     }
 
     private companion object {
