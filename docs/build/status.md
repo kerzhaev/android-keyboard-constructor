@@ -1305,3 +1305,43 @@ EVERY one of them carries the SPDX header** (none without).
 
 **Review RV9 is running:** the independent re-review of the waves 6-8, with the eleven findings of
 RV8 checked one by one, each of them either CLOSED or STILL OPEN with the evidence.
+
+## Review RV9 (the re-review of the waves 6-8)
+
+**Verdict: ACCEPT WITH NOTES.** No blocker and no major. The independent reviewer ran the suite
+himself on the tree `27ac1fe` with `--rerun-tasks`: **44 suites, 626 tests, 0 failures, 0 errors,
+0 skipped**. The range of the review: the base `8c89099` to `27ac1fe`, 84 files, +13880 / -585.
+
+**The eleven findings of RV8: all CLOSED**, each one with the evidence of the reviewer.
+
+| # | Finding | How it is closed |
+|---|---|---|
+| MAJOR-1 | the layer of the ASR was unreachable from the product | the product builds the registry and applies the chosen package (`AsrModelProvider` -> `resolveLocal` -> `modelLoader`); the server mode is declared as not connected on the screen |
+| MAJOR-2 | the audio of the external synthesis was thrown away | the playback lives in the screen layer (`SpeechPlayer`), the engine hands the bytes over, the acceptance suite proves that they reach the player |
+| m-1 | the key was printed in clear | `TtsConfig.toString()` masks it, the test proves it |
+| m-2 | the transport of the synthesis did not ask the policy | it asks it before the connection is opened, the counter of the seam stays at zero |
+| m-3 | a third HTTP stack | the rules live in `network/HttpTransportRules.kt`, the three transports ask them |
+| m-4 | the dead constant and the literal against itself | the constant is load-bearing in the product and the test reads the name of the function of the product from the bytecode |
+| m-5 | the tautological `assertSame` | an independent table of expectations in the test, the route of the item read from the item itself |
+| m-6 | the SPDX check did not cover the waves 6-7 | the four directories and the shared file are covered; 104 sources, none left out |
+| m-7 | the 13 keys in three screen objects | they are declared once, in the frozen `ProviderSettings`, and the test compares them by identity |
+| m-8 | the rewriting wrote the state of the process | it asks the policy of its own snapshot |
+| the six writers of the state | `NetworkSwitch.setOfflineOnly` is called from ONE place of the tree, the publisher |
+
+**The five minors of RV9 and what happens with them:**
+
+| # | Finding | What happens |
+|---|---|---|
+| 1 | the SPDX check does not cover `network/HttpTransportRules.kt` (the new file of the wave 8g) | FIXED by the orchestrator, `3302d4b` |
+| 2 | the two tautological `assertSame` that were left in the acceptance suite | FIXED by the orchestrator, `3302d4b` |
+| 3 | the import of a configuration replaces the whole set of the preferences, so the state of the process stays stale and the paths that follow it may reach the network | fix task **T45** |
+| 4 | the global mirror `ProviderRequestLog.writeContent` is written and never read | fix task **T46** |
+| 5 | the server path of the recognition is unreachable from the product | fix task **T47** |
+
+**The honest limits of the review RV9:** nothing was built as an APK, nothing was installed and
+nothing was launched (no runtime and no UI verification: no rendering of Compose, no real navigation,
+no MediaPlayer, no TextToSpeech); NOT ONE real network request was sent (the refusals are proven with
+the counters of the fake transports); the native path (JNI, `LanguageModel`, the options of the
+suggestions) is not verifiable on a JVM and was accepted because the two native files have no diff;
+the scenario of the import of a configuration was READ and not reproduced on a device; the reachability
+of the reserved server path was established by a static grep of the calls in `java/src`.
