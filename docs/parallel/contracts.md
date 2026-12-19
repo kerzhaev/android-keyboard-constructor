@@ -68,6 +68,7 @@ object EngineRegistry {
 | `ai_provider_enabled` | boolean | false |
 | `offline_only` | boolean | false |
 | `ai_provider_log_write_content` | boolean | false |
+| `ai_provider_log_content_prefix_only` | boolean | false |
 | `policy_autocorrect_threshold` | float | 4.0 |
 | `policy_autocorrect_overrides` | string (JSON) | `{}` |
 | `policy_relative_ratio` | float | 2.5 |
@@ -604,3 +605,28 @@ It does not touch the other sections of this file.
   not satisfy the contract of the wave 15.
 - The test of the row proves the style of the row and the icon of the row. The proof reads the
   product, it does not read the source of a file.
+
+## The wave 18: the journal of the requests keeps only the beginning of the content
+
+This section is frozen. The tasks of the wave 18 implement it; they do not redesign it.
+It does not touch the other sections of this file.
+
+### The limit of the option "write the content"
+
+- The option "write the content" of the journal of the requests is a switch: the journal keeps the whole content
+  of the request and of the answer, cut to `ProviderRequestLog.MAX_CONTENT_CHARS` (4000 characters). There is no
+  way to ask the journal to keep only the BEGINNING of the text, and that is the case of a careful user: the
+  journal is a diagnostic, and the first characters are enough to recognize a request.
+- The frozen key `ai_provider_log_content_prefix_only` (boolean, default false) is the switch of that case: when it
+  is on, the journal keeps only the first `ProviderRequestLog.CONTENT_PREFIX_CHARS` (200) characters of the content
+  of the request and of the content of the answer.
+- The key is read with the snapshot of the request, the way `ai_provider_log_write_content` is read, and it is
+  handed over to the journal in the ONE place that decides: the argument of `ProviderRequestLog.record`. The
+  journal holds no copy of the key, so there is no second value that could decide otherwise.
+- The redaction of the secret happens BEFORE the cut: the journal never keeps a secret, not even in the first
+  characters.
+- The content that is cut is marked: the entry says which of the two contents was cut, so that the screen never
+  shows a cut text as a whole text.
+- The screen of the journal gains the switch, and the guide of the user is brought in line with the tree: the point
+  that says the option keeps the whole request is closed.
+- The default of the key is false: a user who never touched the setting keeps the behaviour of today.
