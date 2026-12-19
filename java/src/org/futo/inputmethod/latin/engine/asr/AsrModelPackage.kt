@@ -23,6 +23,11 @@ import org.futo.voiceinput.shared.types.ModelFileFile
  * An ASR package is a model package like the others: the same manifest format, the same
  * checksum rule, the same storage and the same downloader. It only declares the feature
  * [FEATURE], which tells that its payload is a Whisper model for the voice input.
+ *
+ * The installed package and its loader are on the path of the product: the voice input
+ * opens the payload of the package that the user chose. The parsing of the manifest
+ * belongs to the reserved path of the recognition on the server of the user, it is
+ * marked as such.
  */
 object AsrModelPackage {
 
@@ -35,7 +40,13 @@ object AsrModelPackage {
      * The manifest is validated by the validator of the model packages: the format, the
      * checksum rule and the known features are the same for every package. On top of that
      * the manifest of an ASR package must declare the feature [FEATURE].
+     *
+     * RESERVED: no production code calls this function, only the tests of the reserved
+     * path do. It belongs to the prepared implementation of the feature "the
+     * recognition on the server of the user" and it waits for the task
+     * [RESERVED_SERVER_PATH_TASK]. It must NOT be deleted.
      */
+    @ReservedAsrServerPath
     fun parseManifest(json: String): ModelPackageValidation {
         val validation = ModelPackageValidator.parseAndValidate(json)
         if (validation !is ModelPackageValidation.Valid) {
