@@ -44,6 +44,7 @@ import org.futo.inputmethod.latin.uix.settings.render
 import org.futo.inputmethod.latin.uix.settings.useDataStoreValue
 import org.futo.inputmethod.latin.uix.settings.userSettingDecorationOnly
 import org.futo.inputmethod.latin.uix.settings.userSettingNavigationItem
+import org.futo.inputmethod.latin.uix.settings.pages.constructor.ConstructorRoutes
 import org.futo.inputmethod.latin.uix.theme.Typography
 import org.futo.inputmethod.updates.ConditionalMigrateUpdateNotice
 import org.futo.inputmethod.updates.openManualUpdateCheck
@@ -121,6 +122,13 @@ val HomeScreenLite = UserSettingsMenu(
                 icon = painterResource(R.drawable.mic_fill)
             )
         },
+
+        userSettingNavigationItem(
+            title = R.string.constructor_menu_title,
+            style = NavigationItemStyle.HomePrimary,
+            navigateTo = ConstructorRoutes.MENU,
+            icon = R.drawable.cpu
+        ),
 
         userSettingNavigationItem(
             title = R.string.action_settings_title,
