@@ -63,6 +63,10 @@ data class ProviderRequestLogEntry(
  *    caller tells the journal whether they may be written (the value of the option of the
  *    settings, read with the request), and the journal drops the content of an entry when
  *    they may not;
+ *  - the option of the settings decides in exactly ONE place: the argument `writeContent` of
+ *    [record]. The engine reads the option with the snapshot of the request and hands it
+ *    over there. The journal holds no copy of the option, so there is no second value that
+ *    could decide otherwise;
  *  - the API key never reaches the journal: the object has no field for it, the engine never
  *    gives it, and the helper [redact] removes the key from a content before it is stored;
  *  - the journal never breaks the suggestion: every failure of the journal is swallowed.
@@ -114,18 +118,6 @@ object ProviderRequestLog {
     const val REASON_CANCELLED: String = "cancelled"
 
     /**
-     * The in-memory copy of the option "write the content".
-     *
-     * It decides NOTHING: it is only a mirror of the setting
-     * `ai_provider_log_write_content`, kept for the paths that still read it. The value that
-     * decides what the journal writes is the one of the setting: the engine reads it with
-     * the snapshot of the request and hands it over to [record]. The screen writes the
-     * setting through the backend of the settings, and this copy follows the stored value.
-     */
-    @Volatile
-    var writeContent: Boolean = false
-
-    /**
      * The number of entries the journal keeps.
      *
      * When the limit is reached the oldest entry falls out. The entries that are already there
@@ -162,11 +154,13 @@ object ProviderRequestLog {
     /**
      * Records one entry.
      *
-     * [writeContent] is the value of the option "write the content" of the request that is
-     * recorded: it comes from the setting `ai_provider_log_write_content`, so it survives a
-     * restart of the application. The content of the entry is dropped when it is off: the
-     * journal never keeps the content of a request by accident. The oldest entry falls out
-     * when the journal is full.
+     * The parameter `writeContent` is the value of the option "write the content" of the
+     * request that is recorded: it comes from the setting `ai_provider_log_write_content`,
+     * read with the snapshot of the request, so it survives a restart of the application.
+     * The content of the entry is dropped when it is off: the journal never keeps the
+     * content of a request by accident. The oldest entry falls out when the journal is full.
+     *
+     * This is the only place where the option decides: the journal keeps no copy of it.
      *
      * The function never throws: a failure of the journal must not break the suggestion.
      */
