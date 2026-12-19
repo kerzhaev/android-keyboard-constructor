@@ -1915,11 +1915,42 @@ version live in the files of T72 and must not be written twice.
 
 ### The purpose of a package, and the version of the application
 
-@@A23@@
+**The purpose of a package is computed from its features, never from its name.** `ModelPackagePurpose`
+(the file `engine/ModelPackagePurpose.kt`) holds the four states: `KEYBOARD_LM` (the feature `base_v1`),
+`ASR` (the feature `asr_v1`, taken from the constant `AsrModelPackage.FEATURE`), `UNDEFINED` (neither of
+them) and `CONTRADICTORY` (both of them). `purposeOfFeatures(features)` works on the raw list of the
+features, because the checker of the index has to name the purpose of an element BEFORE the element is
+parsed into a manifest; `ModelPackageManifest.purpose()` delegates to it.
+
+**The version of the application is compared with the version of the manifest in ONE function.**
+`ModelPackageValidator.isCompatibleWithAppVersion(manifest, appVersionCode)` is compatible if and only
+if `manifest.minAppVersion <= appVersionCode`. The version code of the application is
+`BuildConfig.VERSION_CODE` and it comes as an argument: the version is never read out of the manifest of
+the package. There is no second copy of the comparison in the tree.
+
 
 ### The built-in index is checked strictly
 
-@@A3@@
+**The built-in index is checked strictly.** `BuiltInCatalogIndex` (the file
+`engine/BuiltInCatalogIndex.kt`) checks the file `java/assets/model-catalog.json`: `check(json)` returns
+the list of the errors (an empty list means a valid index) and `manifests(json)` returns the manifests or
+refuses the index as a whole. Every error names its element: the index of the element and, when it is
+known, its name.
+
+The rules: every element is a valid manifest (the rule of `ModelPackageValidator`); the pair
+`name@version` is unique in the index; the source of an element is an HTTPS address; the version of an
+element is fixed and NOT a floating reference (`latest`); the size is positive; the sha256 is 64
+hexadecimal characters; the author and the license of the artifact are named; the purpose of the
+element is defined and not contradictory.
+
+No element is ever dropped silently: either the whole index is accepted, or it is refused with the
+errors of every element that failed. The proof of the absence of a silent loss is the number of the
+elements of the file: it is the number of the elements that the checker accepted.
+
+The index of the product is the EMPTY one: `{"packages": []}`. Until the models are chosen and
+verified, that is the honest state of the mechanism: there is no fictitious URL, no invented license,
+no demonstration sha256 and no unverified manifest in it.
+
 
 ### The threshold of the autocorrection is migrated once
 
