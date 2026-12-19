@@ -23,6 +23,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.futo.inputmethod.latin.engine.provider.ProviderEndpoint
+import org.futo.inputmethod.latin.network.HttpTransportRules
 import org.futo.inputmethod.latin.network.NetworkPolicy
 import org.futo.inputmethod.latin.network.NetworkSwitch
 import org.futo.inputmethod.latin.network.OfflineGuard
@@ -92,8 +93,8 @@ fun interface TtsHttpTransport {
 /**
  * The transport of the production: HTTP over [HttpURLConnection].
  *
- * The redirects are not followed: the key of the user must never be forwarded to a host
- * chosen by the service.
+ * The rules of the connection live in [HttpTransportRules]: the rule of the redirects,
+ * the rule of the timeouts and the rule of the lifecycle are decided there, once.
  *
  * The transport asks the policy of the network before it opens the connection, the way
  * the other two transports of the tree do it: the refusal happens before any name
@@ -125,27 +126,30 @@ class UrlConnectionTtsTransport(
             return TtsHttpResponse.refused()
         }
         val connection = connectionFactory(request)
-        try {
-            connection.requestMethod = request.method
-            connection.connectTimeout = request.timeoutMs
-            connection.readTimeout = request.timeoutMs
-            connection.useCaches = false
-            connection.instanceFollowRedirects = false
+        // The rules of the connection live in [HttpTransportRules]: the rule of the
+        // redirects, the rule of the timeouts and the rule of the lifecycle are
+        // decided there, once.
+        return HttpTransportRules.useConnection(connection) { conn ->
+            conn.requestMethod = request.method
+            val kind = HttpTransportRules.Kind.CARRIES_SECRET
+            val budget = HttpTransportRules.TimeoutBudget(requestDeadlineMs = request.timeoutMs)
+            conn.connectTimeout = HttpTransportRules.connectTimeoutMs(kind, budget)
+            conn.readTimeout = HttpTransportRules.readTimeoutMs(kind, budget)
+            conn.useCaches = false
+            conn.instanceFollowRedirects = HttpTransportRules.followRedirects(kind)
             for ((name, value) in request.headers) {
-                connection.setRequestProperty(name, value)
+                conn.setRequestProperty(name, value)
             }
-            connection.doOutput = true
-            connection.outputStream.use { stream -> stream.write(request.body) }
-            val statusCode = connection.responseCode
+            conn.doOutput = true
+            conn.outputStream.use { stream -> stream.write(request.body) }
+            val statusCode = conn.responseCode
             val stream = if (statusCode in 200..299) {
-                connection.inputStream
+                conn.inputStream
             } else {
-                connection.errorStream
+                conn.errorStream
             }
             val bytes = stream?.use { input -> input.readBytes() } ?: ByteArray(0)
-            return TtsHttpResponse(statusCode, bytes, readHeaders(connection))
-        } finally {
-            connection.disconnect()
+            TtsHttpResponse(statusCode, bytes, readHeaders(conn))
         }
     }
 

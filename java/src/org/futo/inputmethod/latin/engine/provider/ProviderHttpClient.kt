@@ -14,6 +14,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URI
+import org.futo.inputmethod.latin.network.HttpTransportRules
 import org.futo.inputmethod.latin.network.NetworkPolicy
 import org.futo.inputmethod.latin.network.NetworkSwitch
 import org.futo.inputmethod.latin.network.OfflineGuard
@@ -121,43 +122,45 @@ class UrlConnectionProviderTransport(
             )
         }
         val connection = connectionFactory(request)
-        try {
-            configure(connection, request)
+        // The rules of the connection live in [HttpTransportRules]: the rule of the
+        // redirects, the rule of the timeouts and the rule of the lifecycle are
+        // decided there, once.
+        return HttpTransportRules.useConnection(connection) { conn ->
+            configure(conn, request)
             val body = request.body
             if (body != null) {
-                connection.doOutput = true
-                connection.outputStream.use { stream ->
+                conn.doOutput = true
+                conn.outputStream.use { stream ->
                     stream.write(body.toByteArray(Charsets.UTF_8))
                 }
             }
-            val statusCode = connection.responseCode
+            val statusCode = conn.responseCode
             val stream = if (statusCode in 200..299) {
-                connection.inputStream
+                conn.inputStream
             } else {
-                connection.errorStream
+                conn.errorStream
             }
             val text = stream?.use { input -> ProviderHttpClient.readResponseBody(input) } ?: ""
-            return ProviderHttpResponse(statusCode, text)
-        } finally {
-            connection.disconnect()
+            ProviderHttpResponse(statusCode, text)
         }
     }
 
     /**
      * Applies [request] to [connection].
      *
-     * The redirects are not followed: the body carries the context words and the API key
-     * must never be forwarded to a host chosen by the provider.
-     *
-     * The connect and read timeouts come from the effective deadline of the request, so a
-     * slow server cannot hold the call longer than the deadline.
+     * The rules of the connection live in [HttpTransportRules]: the rule of the
+     * redirects and the rule of the timeouts are decided there, once, and this method
+     * only asks. A request of the provider may carry the key of the user, therefore it
+     * is a request of the kind [HttpTransportRules.Kind.CARRIES_SECRET].
      */
     fun configure(connection: HttpURLConnection, request: ProviderHttpRequest) {
         connection.requestMethod = request.method
-        connection.connectTimeout = request.timeoutMs
-        connection.readTimeout = request.timeoutMs
+        val kind = HttpTransportRules.Kind.CARRIES_SECRET
+        val budget = HttpTransportRules.TimeoutBudget(requestDeadlineMs = request.timeoutMs)
+        connection.connectTimeout = HttpTransportRules.connectTimeoutMs(kind, budget)
+        connection.readTimeout = HttpTransportRules.readTimeoutMs(kind, budget)
         connection.useCaches = false
-        connection.instanceFollowRedirects = false
+        connection.instanceFollowRedirects = HttpTransportRules.followRedirects(kind)
         for ((name, value) in request.headers) {
             connection.setRequestProperty(name, value)
         }

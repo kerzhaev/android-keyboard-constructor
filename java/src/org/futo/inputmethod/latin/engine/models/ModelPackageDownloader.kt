@@ -21,6 +21,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import org.futo.inputmethod.latin.engine.ModelPackageManifest
+import org.futo.inputmethod.latin.network.HttpTransportRules
 import org.futo.inputmethod.latin.network.NetworkPolicy
 import org.futo.inputmethod.latin.network.NetworkSwitch
 import org.futo.inputmethod.latin.network.OfflineGuard
@@ -102,14 +103,24 @@ fun interface ModelPackageTransport {
  * (200, 206 and 416).
  */
 class UrlConnectionModelPackageTransport(
-    private val connectTimeoutMs: Int = 15_000,
-    private val readTimeoutMs: Int = 30_000,
+    private val connectTimeoutMs: Int = HttpTransportRules.PACKAGE_CONNECT_TIMEOUT_MS,
+    private val readTimeoutMs: Int = HttpTransportRules.PACKAGE_READ_TIMEOUT_MS,
     /**
      * The policy that decides whether a request may leave the device.
      *
      * It follows the master switch of the application by default.
      */
     private val policy: NetworkPolicy = NetworkSwitch.policy(),
+    /**
+     * Opens the connection of the request.
+     *
+     * The seam exists for the unit tests, like the seam of the other two transports of
+     * the tree: a test can count how many connections were opened without touching the
+     * network.
+     */
+    private val connectionFactory: (ModelDownloadRequest) -> HttpURLConnection = { request ->
+        URI(request.url).toURL().openConnection() as HttpURLConnection
+    },
 ) : ModelPackageTransport {
 
     override fun open(request: ModelDownloadRequest): ModelDownloadResponse {
@@ -118,32 +129,38 @@ class UrlConnectionModelPackageTransport(
             // no socket and no DNS query happen at all.
             throw IOException("the keyboard works offline, the network is switched off")
         }
-        val connection = URI(request.url).toURL().openConnection() as HttpURLConnection
-        try {
-            connection.requestMethod = "GET"
-            connection.connectTimeout = connectTimeoutMs
-            connection.readTimeout = readTimeoutMs
-            connection.useCaches = false
-            connection.instanceFollowRedirects = true
+        val connection = connectionFactory(request)
+        // The rules of the connection live in [HttpTransportRules]: the rule of the
+        // redirects, the rule of the timeouts and the rule of the lifecycle are
+        // decided there, once. The download hands the connection over to the caller:
+        // the response becomes its owner and closes it exactly once.
+        return HttpTransportRules.useConnectionHandingItOver(connection) { conn ->
+            conn.requestMethod = "GET"
+            val kind = HttpTransportRules.Kind.MODEL_PACKAGE_DOWNLOAD
+            val budget = HttpTransportRules.TimeoutBudget(
+                packageConnectTimeoutMs = connectTimeoutMs,
+                packageReadTimeoutMs = readTimeoutMs,
+            )
+            conn.connectTimeout = HttpTransportRules.connectTimeoutMs(kind, budget)
+            conn.readTimeout = HttpTransportRules.readTimeoutMs(kind, budget)
+            conn.useCaches = false
+            conn.instanceFollowRedirects = HttpTransportRules.followRedirects(kind)
             val range = request.rangeHeader
             if (range != null) {
-                connection.setRequestProperty("Range", range)
+                conn.setRequestProperty("Range", range)
             }
-            val statusCode = connection.responseCode
+            val statusCode = conn.responseCode
             val body = if (statusCode in 200..299) {
-                connection.inputStream
+                conn.inputStream
             } else {
-                connection.errorStream
+                conn.errorStream
             }
-            return HttpUrlConnectionResponse(
-                connection = connection,
+            HttpUrlConnectionResponse(
+                connection = conn,
                 statusCode = statusCode,
                 stream = body,
-                contentRange = connection.getHeaderField("Content-Range"),
+                contentRange = conn.getHeaderField("Content-Range"),
             )
-        } catch (e: IOException) {
-            connection.disconnect()
-            throw e
         }
     }
 }
@@ -1108,7 +1125,9 @@ private class HttpUrlConnectionResponse(
         try {
             stream?.close()
         } finally {
-            connection.disconnect()
+            // The rule of the lifecycle: the owner of the connection closes it exactly
+            // once.
+            HttpTransportRules.closeHandedOverConnection(connection)
         }
     }
 }
