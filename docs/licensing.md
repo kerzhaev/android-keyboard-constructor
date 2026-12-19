@@ -96,7 +96,7 @@ The full text of the Apache-2.0 license is in `NOTICE`, after the notice of the 
 
 ### The files that carry the header
 
-The constructor project added 146 files to the tree and EVERY one of them carries the SPDX header:
+The constructor project added 150 files to the tree and EVERY one of them carries the SPDX header:
 
 * the engine layer, 35 files:
   `java/src/org/futo/inputmethod/latin/engine/AutocorrectThresholdMigration.kt`,
@@ -182,13 +182,15 @@ The constructor project added 146 files to the tree and EVERY one of them carrie
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/RemoteTranscriber.kt`,
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/TranscriptionPolicy.kt`,
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/VoiceDeliveryPolicy.kt`,
-* the unit tests, 63 files under `src/test/java/org/futo/inputmethod/`:
+* the unit tests, 67 files under `src/test/java/org/futo/inputmethod/`:
   `src/test/java/org/futo/inputmethod/constructor/AcceptanceSuiteTest.kt`,
   `src/test/java/org/futo/inputmethod/constructor/AutocorrectThresholdMigrationTest.kt`,
 
   `src/test/java/org/futo/inputmethod/constructor/BuiltInCatalogIndexTest.kt`,
 
   `src/test/java/org/futo/inputmethod/constructor/InternetPermissionTest.kt`,
+  `src/test/java/org/futo/inputmethod/constructor/ModelPackagePurposeAcceptanceTest.kt`,
+
   `src/test/java/org/futo/inputmethod/constructor/NetworkSecurityConfigTest.kt`,
   `src/test/java/org/futo/inputmethod/constructor/ProviderLogPrefixTest.kt`,
   `src/test/java/org/futo/inputmethod/constructor/ScreenTextsTest.kt`,
@@ -231,6 +233,8 @@ The constructor project added 146 files to the tree and EVERY one of them carrie
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/AdvancedParametersThresholdKeyTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/HomeConstructorRowTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/constructor/ConstructorMenuTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogPurposeTest.kt`,
+
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogViewModelTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderLogContentTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderViewModelTest.kt`,
@@ -241,6 +245,8 @@ The constructor project added 146 files to the tree and EVERY one of them carrie
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/tts/TtsViewModelTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrModelProviderTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrProviderViewModelTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrPurposeTest.kt`,
+
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrServerModeProductPathTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrServerScreenStateTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/ServerAsrTranscriberTest.kt`,
@@ -249,6 +255,8 @@ The constructor project added 146 files to the tree and EVERY one of them carrie
   `src/test/java/org/futo/inputmethod/latin/xlm/InstalledModelResolverTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/xlm/LanguageModelPolicyTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/xlm/ModelOptionsResolverTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/xlm/ModelPurposeResolverTest.kt`,
+
   `src/test/java/org/futo/inputmethod/licenses/NoticeComponentsTest.kt`,
 * the documents, 6 files under `docs/`:
   `docs/architecture.md`,
@@ -295,7 +303,7 @@ fork one by one, and the files of the upstream that live in the same directories
 by it. In particular `java/src/org/futo/inputmethod/latin/network/HttpUrlConnectionBuilder.java`
 belongs to the upstream project and keeps the license of the upstream: the NOTICE names it in
 none of its paths. A file of the fork outside of the paths of the NOTICE would be a defect: the
-inventory above names all 146 of them.
+inventory above names all 150 of them.
 
 The last line of `NOTICE` is a separate attribution: "Includes Dictionaries © Lexiteria LLC.
 Used by permission."
