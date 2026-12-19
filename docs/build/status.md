@@ -1335,8 +1335,8 @@ himself on the tree `27ac1fe` with `--rerun-tasks`: **44 suites, 626 tests, 0 fa
 | 1 | the SPDX check does not cover `network/HttpTransportRules.kt` (the new file of the wave 8g) | FIXED by the orchestrator, `3302d4b` |
 | 2 | the two tautological `assertSame` that were left in the acceptance suite | FIXED by the orchestrator, `3302d4b` |
 | 3 | the import of a configuration replaces the whole set of the preferences, so the state of the process stays stale and the paths that follow it may reach the network | fix task **T45** |
-| 4 | the global mirror `ProviderRequestLog.writeContent` is written and never read | fix task **T46** |
-| 5 | the server path of the recognition is unreachable from the product | fix task **T47** |
+| 4 | the global mirror `ProviderRequestLog.writeContent` is written and never read | FIXED by the merge `b7f2194`: the copy is gone, the argument of `record` decides, and it comes from the snapshot of the request |
+| 5 | the server path of the recognition is unreachable from the product | FIXED by the merge `058d1d5`: the path carries the marker `ReservedAsrServerPath`, and the promise of the screen is pinned by a test on the product path |
 
 **The honest limits of the review RV9:** nothing was built as an APK, nothing was installed and
 nothing was launched (no runtime and no UI verification: no rendering of Compose, no real navigation,
