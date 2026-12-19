@@ -36,6 +36,7 @@ import org.futo.inputmethod.latin.tts.TtsEngine
 import org.futo.inputmethod.latin.tts.TtsEngineKind
 import org.futo.inputmethod.latin.tts.TtsEngineSelector
 import org.futo.inputmethod.latin.tts.TtsRequest
+import org.futo.inputmethod.latin.tts.TtsResult
 import org.futo.inputmethod.latin.tts.TtsVoice
 import org.futo.inputmethod.latin.uix.SettingsKey
 import org.futo.inputmethod.latin.uix.getSetting
@@ -380,6 +381,8 @@ class TtsViewModel(
     private val engineProvider: TtsEngineProvider,
     /** The voices of the system of Android. */
     private val systemVoices: TtsSystemVoiceProvider,
+    /** The player that speaks the audio of the answer of the engine. */
+    private val player: SpeechPlayer,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
 
@@ -438,7 +441,8 @@ class TtsViewModel(
         val outcome = try {
             withContext(ioDispatcher) {
                 val engine = engineProvider.select(configOf(state))
-                engine to engine.synthesize(requestOf(state))
+                val result = engine.synthesize(requestOf(state))
+                Triple(engine, result, playTheAnswer(result))
             }
         } catch (e: CancellationException) {
             // The caller went away: this is not a failure of the engine.
@@ -456,13 +460,16 @@ class TtsViewModel(
             return
         }
 
-        val (engine, result) = outcome
+        val (engine, result, played) = outcome
         if (result.isSuccess) {
             _state.update {
                 it.copy(
                     busy = false,
-                    message = TtsMessage.OK,
-                    detail = engine.id,
+                    // The audio of the answer was played: the user HEARD that the
+                    // engine works. When the playback could not start, the check
+                    // is not a success: the user heard nothing.
+                    message = if (played) TtsMessage.OK else TtsMessage.ERROR,
+                    detail = if (played) engine.id else REASON_NOT_PLAYED,
                     effectiveEngineId = engine.id,
                 )
             }
@@ -475,6 +482,28 @@ class TtsViewModel(
                 )
             }
         }
+    }
+
+    /**
+     * Plays the bytes of the answer of the engine.
+     *
+     * The bytes are played only when the answer is a success: a failure has no
+     * audio and nothing is played, so that the user HEARS the difference
+     * between a working engine and a broken one.
+     *
+     * The engine of the system and the external one are told apart by their
+     * kind, but the audio of both goes through the same seam: the engine hands
+     * the bytes over and the screen plays them.
+     */
+    private suspend fun playTheAnswer(result: TtsResult): Boolean {
+        if (!result.isSuccess) {
+            return false
+        }
+        val audio = result.audio ?: return false
+        if (audio.isEmpty()) {
+            return false
+        }
+        return player.play(audio)
     }
 
     private suspend fun update(transform: (TtsUiState) -> TtsUiState) {
@@ -516,6 +545,15 @@ class TtsViewModel(
          * reading of a long text.
          */
         const val TEST_TEXT: String = "The keyboard of the speech works."
+
+        /**
+         * The detail of a check whose audio could not be played.
+         *
+         * The engine answered, but the user heard nothing: the check is not a
+         * success and the screen says so.
+         */
+        private const val REASON_NOT_PLAYED: String =
+            "the audio of the answer could not be played"
 
         /**
          * The configuration of the synthesis, as the layer of the speech wants it.

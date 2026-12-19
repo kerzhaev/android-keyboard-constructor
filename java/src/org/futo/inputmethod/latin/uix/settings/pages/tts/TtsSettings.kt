@@ -67,12 +67,16 @@ fun TtsSettingsScreen(navController: NavHostController = rememberNavController()
         SelectorTtsEngineProvider(systemEngine) { config -> RemoteTtsEngine(config) }
     }
     val voiceProvider = remember { AndroidSystemVoiceProvider(context) }
-    val viewModel = remember(store, engineProvider, voiceProvider) {
+    // The player speaks the audio of the answer of the engine: the user HEARS
+    // that the engine works.
+    val player = remember { MediaPlayerSpeechPlayer(context) }
+    val viewModel = remember(store, engineProvider, voiceProvider, player) {
         TtsViewModel(
             reader = store,
             writer = store,
             engineProvider = engineProvider,
             systemVoices = voiceProvider,
+            player = player,
         )
     }
     val state by viewModel.state.collectAsState()
