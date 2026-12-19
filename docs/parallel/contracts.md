@@ -441,3 +441,47 @@ the other sections of this file.
 - The transports of the tree are not touched.
 - The manifests of the flavors `stable` and `playstore` are not touched.
 - The CI of upstream is not touched.
+## The wave 14: the findings of the review RV12
+
+This section is frozen. The tasks of the wave 14 implement it; they do not redesign it.
+It amends the sections "The wave 12" and "The wave 13" above; it does not touch the other
+sections of this file.
+
+### The guard of the pipeline of the fork
+
+- The upstream keyboard has no network feature at all, therefore its pipeline fails the build
+  when the permission of the network appears in the manifest of a release flavor. The fork HAS
+  network features, and the fork declares the permission in the BASE manifest, therefore the
+  guard of the upstream now kills the release job of the fork on EVERY build: the stable APK
+  and the bundle of the Play Store are never produced.
+- The guard of the fork must check what the fork needs: the BASE manifest of the application
+  declares the permission of the network, and the manifest of NO flavor removes it.
+- The guard stays a guard: it fails the build when the permission is missing from the base
+  manifest or when a flavor removes it. It is never weaker than the check of the test
+  `InternetPermissionTest`.
+
+### An assertion that survives a mutation does not stay
+
+- The assertion `theSamplesOfTheRecorderAreSlicedOnlyOnceAndAreNeverCopied` counts the tokens
+  `sliceArray` of the compiled class of the recognizer. The compiler INLINES the overload of
+  `FloatArray`, therefore the counter does not see the second slicing of the samples of the
+  recorder: the assertion stays green when the code slices the samples twice.
+- The assertion must measure what it claims, or it goes. The proof of the "sliced exactly
+  once" is BEHAVIOURAL: the samples that the recognizer passes to the model are the VERY SAME
+  array that the recorder filled, and that array is not copied.
+- The promise of the wave 12 stands and keeps its proof: after the failure of the server the
+  local model takes the VERY SAME samples that the recorder collected (the identity of the
+  array).
+
+### The map of the licenses
+
+- The NOTICE names the modules of the fork that carry the SPDX header. Every file of the fork
+  is covered by that list, by a module or by an explicit file.
+- The paragraph of `docs/licensing.md` that describes the NOTICE describes the NOTICE as it is,
+  not as it was.
+
+### The numbers of the waves are measured, not derived
+
+- The state of every wave names the numbers of the tests that were MEASURED on the tree of that
+  wave. A number that was derived by addition is not a measurement and does not go into the
+  documents.
