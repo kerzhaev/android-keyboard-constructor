@@ -111,9 +111,18 @@ val SupportsNavbarExtension = Build.VERSION.SDK_INT >= 28
 
 val SupportsNonComposing = Build.VERSION.SDK_INT >= 31
 
+/**
+ * The manufacturer of the device, as the platform gives it.
+ *
+ * The platform of the unit tests leaves the field NULL, and the compiler inserts a null
+ * check for a platform value BEFORE any call on it: the value is therefore read into a
+ * value of the nullable type first, and only then used.
+ */
+private val DeviceManufacturer: String? = Build.MANUFACTURER
+
 val UseTransparentNavbar =
     // https://github.com/futo-org/android-keyboard/issues/772
-    !Build.MANUFACTURER.orEmpty().lowercase().contains("motorola")
+    !DeviceManufacturer.orEmpty().lowercase().contains("motorola")
 
 val HideKeyboardWhenHardKeyboardConnected = SettingsKey(
     booleanPreferencesKey("hideKeyboardWhenHardKeyboardConnected"),
