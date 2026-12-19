@@ -113,7 +113,7 @@ val SupportsNonComposing = Build.VERSION.SDK_INT >= 31
 
 val UseTransparentNavbar =
     // https://github.com/futo-org/android-keyboard/issues/772
-    !Build.MANUFACTURER.lowercase().contains("motorola")
+    !Build.MANUFACTURER.orEmpty().lowercase().contains("motorola")
 
 val HideKeyboardWhenHardKeyboardConnected = SettingsKey(
     booleanPreferencesKey("hideKeyboardWhenHardKeyboardConnected"),
