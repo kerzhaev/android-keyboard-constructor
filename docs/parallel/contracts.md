@@ -513,3 +513,26 @@ It does not touch the other sections of this file.
   group and compares the route that the row opens with the route of the group. The test must
   fall when the row is removed from the home screen, and when the route of the row is another
   one.
+
+## The wave 16: the manufacturer of the device is read safely
+
+This section is frozen. The tasks of the wave 16 implement it; they do not redesign it.
+It does not touch the other sections of this file.
+
+### The upstream line that breaks the tests of the fork on a plain JVM
+
+- The upstream keyboard reads `Build.MANUFACTURER` in the property `UseTransparentNavbar` of the
+  file `java/src/org/futo/inputmethod/latin/LatinIME.kt`. The platform of the unit tests leaves
+  that field NULL, therefore the class of that file cannot be initialized on a plain JVM, and
+  every test that reaches it dies with `NullPointerException: MANUFACTURER must not be null`
+  before its first assertion.
+- The fork needs the list of the home screen of the settings on a plain JVM (the row of the
+  group "Constructor", the task T65), and it needs the classes of the screens to be loadable.
+- The line of the upstream must read the field safely: `Build.MANUFACTURER.orEmpty()`. The
+  behaviour on a device does not change: the manufacturer of a device is never null, and the
+  value of the property is the same as before.
+- The test of the fork must not need a stub of the platform any more: the test of the row of
+  the home screen reads the list of the home screen directly, without `sun.misc.Unsafe` and
+  without writing a `static final` field of the platform.
+- No other line of the upstream changes. The behaviour of the keyboard on a device does not
+  change.
