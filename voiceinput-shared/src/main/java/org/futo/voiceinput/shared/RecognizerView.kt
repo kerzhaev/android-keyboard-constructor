@@ -22,6 +22,7 @@ import org.futo.voiceinput.shared.types.AudioRecognizerListener
 import org.futo.voiceinput.shared.types.InferenceState
 import org.futo.voiceinput.shared.types.Language
 import org.futo.voiceinput.shared.types.MagnitudeState
+import org.futo.voiceinput.shared.types.RemoteTranscriber
 import org.futo.voiceinput.shared.ui.InnerRecognize
 import org.futo.voiceinput.shared.ui.MicrophoneDeviceState
 import org.futo.voiceinput.shared.ui.PartialDecodingResult
@@ -38,7 +39,11 @@ data class RecognizerViewSettings(
 
     val modelRunConfiguration: MultiModelRunConfiguration,
     val decodingConfiguration: DecodingConfiguration,
-    val recordingConfiguration: RecordingSettings
+    val recordingConfiguration: RecordingSettings,
+
+    // The server of the user: when it is set, the speech can be recognized on
+    // the server of the user instead of the device.
+    val remoteTranscriber: RemoteTranscriber? = null
 )
 
 private val VerboseAnnotations = hashMapOf(
@@ -245,7 +250,8 @@ class RecognizerView(
         settings = AudioRecognizerSettings(
             modelRunConfiguration = settings.modelRunConfiguration,
             decodingConfiguration = settings.decodingConfiguration,
-            recordingConfiguration = settings.recordingConfiguration
+            recordingConfiguration = settings.recordingConfiguration,
+            remoteTranscriber = settings.remoteTranscriber
         )
     )
 
