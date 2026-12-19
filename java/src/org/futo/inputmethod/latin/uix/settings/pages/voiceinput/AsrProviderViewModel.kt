@@ -25,14 +25,18 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.futo.inputmethod.latin.BuildConfig
 import org.futo.inputmethod.latin.R
+import org.futo.inputmethod.latin.engine.ModelPackagePurpose
 import org.futo.inputmethod.latin.engine.ProviderSettings
 import org.futo.inputmethod.latin.engine.asr.AsrMode
-import org.futo.inputmethod.latin.engine.asr.AsrModelPackage
 import org.futo.inputmethod.latin.engine.asr.AsrServerClient
 import org.futo.inputmethod.latin.engine.asr.AsrServerConfig
 import org.futo.inputmethod.latin.engine.asr.AsrServerOutcome
+import org.futo.inputmethod.latin.engine.models.ModelPackage
 import org.futo.inputmethod.latin.engine.models.ModelPackageDownloader
+import org.futo.inputmethod.latin.engine.models.isCompatibleWithAppVersion
+import org.futo.inputmethod.latin.engine.purpose
 import org.futo.inputmethod.latin.engine.provider.ProviderEndpoint
 import org.futo.inputmethod.latin.uix.SettingsKey
 import org.futo.inputmethod.latin.uix.getSetting
@@ -239,10 +243,31 @@ interface AsrPackageSource {
  */
 class DownloaderAsrPackageSource(
     private val downloader: ModelPackageDownloader,
+    /**
+     * The packages of the storage of the application.
+     *
+     * The downloader is the source in the product; the seam exists for the tests,
+     * that build the list of the packages themselves.
+     */
+    private val packages: () -> List<ModelPackage> = { downloader.installedPackages() },
 ) : AsrPackageSource {
 
-    override fun installed(): List<AsrPackageItem> = downloader.installedPackages()
-        .filter { it.installed && AsrModelPackage.FEATURE in it.manifest.features }
+    /**
+     * The packages of the speech that the user may choose.
+     *
+     * The purpose of the package decides: only a package of the speech is offered. A
+     * package of the language model of the keyboard, a package of an undefined purpose
+     * and a package of a contradictory purpose are offered nowhere.
+     *
+     * The version of the application decides too: a package that needs a newer version
+     * of the application is never used.
+     *
+     * The name of the package decides nothing: two packages of different purposes may
+     * carry the same name, therefore only the purpose tells them apart.
+     */
+    override fun installed(): List<AsrPackageItem> = packages()
+        .filter { it.installed && it.manifest.purpose() == ModelPackagePurpose.ASR }
+        .filter { isCompatibleWithAppVersion(it.manifest, BuildConfig.VERSION_CODE) }
         .map {
             AsrPackageItem(
                 key = downloader.packageKey(it.manifest),
