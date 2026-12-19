@@ -784,11 +784,12 @@ class AcceptanceSuiteTest {
     /**
      * Every source file of the constructor carries the SPDX header.
      *
-     * The working notes of the tree (the documents under docs/build and docs/parallel) and the
-     * files of the harness of the agents (tools/agent) are reported, but they do not make the
-     * test fail: they are not sources of the product, they are notes and a worktree harness.
+     * The working notes of the tree (the documents under docs/build and docs/parallel) are
+     * reported, but they do not make the test fail: they are notes, not sources of the product.
      * A source file of the constructor without the header does make the test fail, and the
-     * message names it.
+     * message names it. The files of the harness of the agents (tools/agent) carry the header
+     * as well: a file of the harness without it does make the test fail, and the message
+     * names it.
      */
     @Test
     fun item10_everySourceOfTheConstructorCarriesTheSpdxHeader() {
@@ -813,13 +814,20 @@ class AcceptanceSuiteTest {
             unexpected.isEmpty(),
         )
 
-        // The harness of the agents is reported only: it is not a source of the product and
-        // not a document of the product, therefore it does not make the test fail.
+        // The harness of the agents carries the SPDX header as well: a file of the harness
+        // without the header makes the test fail, and the message names it.
         val toolsWithoutHeader = toolFiles(root).filter { file -> !hasSpdxHeader(file) }
+        assertTrue(
+            "these files of the harness of the agents have no SPDX header: "
+                + toolsWithoutHeader.joinToString(", ") { file -> relative(root, file) },
+            toolsWithoutHeader.isEmpty(),
+        )
+
+        // The report of the tree: the working notes are the only files that are allowed to
+        // have no SPDX header, the test reports them and does not fail on them.
         println(
-            "the files of the tree without the SPDX header: "
-                + (documentsWithoutHeader + toolsWithoutHeader)
-                    .joinToString(", ") { file -> relative(root, file) },
+            "the documents of the tree without the SPDX header: "
+                + documentsWithoutHeader.joinToString(", ") { file -> relative(root, file) },
         )
     }
 
@@ -1880,8 +1888,8 @@ class AcceptanceSuiteTest {
     }
 
     /**
-     * The harness of the parallel agents. It is not a source file of the product: the files
-     * are reported, they do not make the test fail.
+     * The harness of the parallel agents. It is not a source file of the product, but every
+     * file of it carries the SPDX header: a file without it makes the test fail.
      */
     private fun toolFiles(root: File): List<File> {
         val dir = File(root, "tools/agent")
