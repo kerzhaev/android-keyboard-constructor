@@ -62,6 +62,12 @@ object ProviderSettings {
     /** Autocorrect confidence threshold; the current upstream default is 4.0. */
     val AutocorrectThreshold = SettingsKey(floatPreferencesKey("policy_autocorrect_threshold"), 4.0f)
 
+    /**
+     * LEGACY: the key of the upstream. It is read ONLY inside the migration of the
+     * settings and inside the transform of the import of the settings.
+     */
+    val LegacyAutocorrectThreshold = SettingsKey(floatPreferencesKey("lm_autocorrect_threshold"), Float.NaN)
+
     /** Relative rule: a candidate must not be within this ratio of the top candidate. */
     val RelativeRatio = SettingsKey(floatPreferencesKey("policy_relative_ratio"), 2.5f)
 
