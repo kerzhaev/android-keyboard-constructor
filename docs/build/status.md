@@ -22,11 +22,11 @@ Live status of the constructor project. Updated at every wave boundary by the or
 ## Compile status
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
-APK (54 810 654 bytes after the wave 15) and compiles the native code for arm64-v8a, armeabi-v7a,
-x86 and x86_64. The unit tests of the whole repository run green: **731 tests, 0 failures, 0 errors,
-0 skipped** in 56 suites. The last full run on the merged tree (`b8c21ce`, after the merges of T63
-and T65) took 2m 26s (`BUILD SUCCESSFUL`, 47 tasks executed); the APK was rebuilt on the same tree
-(`BUILD SUCCESSFUL in 29s`).
+APK (51 898 458 bytes after the wave 21) and compiles the native code for arm64-v8a, armeabi-v7a,
+x86 and x86_64: all four ABIs are inside the APK. The unit tests of the whole repository run green:
+**843 tests, 0 failures, 0 errors, 0 skipped** in 68 suites. The last full run on the merged tree
+(after the merges of T75 and T81) took 1m 39s (`BUILD SUCCESSFUL`, 47 tasks executed); the APK was
+rebuilt on the same tree (`BUILD SUCCESSFUL in 57s`).
 
 The tracked sources are now **pristine**: the temporary stubs of `EmojiAction.kt` and
 `xlm/ModelPaths.kt` were replaced by local placeholder resources (`java/res/raw/emoji_i18n.bin` and
@@ -2005,3 +2005,102 @@ the import is proved at the level of `applyImportedPreferences` and not with a r
 
 
 **The real numbers of the tests of the fully merged tree: 825 tests in 66 suites, 0 failures, 0 errors, 0 skipped**
+## Wave 21 (the catalog shows the models of the two purposes, the library shows what is on the device, the models of the catalog are verified one by one)
+
+The contract of the wave is frozen in `docs/parallel/contracts.md` (the section "The wave 21: the
+catalog shows the models of the two purposes, the library shows what is on the device, the models
+of the catalog are verified one by one").
+
+| ID | Task | Branch | State |
+|---|---|---|---|
+| T75 | the manager of the models: what is on the device, the catalog, the own sources | `agent/T75` | **merged** - `c458b3d`, merged as `7788843` |
+| T78 | the guide of the user describes the build that exists | `agent/T78` | **merged** - `b68190f` |
+| T79 | the acceptance suite gains the points of the waves 20 and 21 | `agent/T79` | in work |
+| T80 | the models of the catalog are checked on the device | `agent/T80` | in work |
+| T81 | the version of the build is a real one | `agent/T81` | **merged** - `78c2780`, merged as `44eb4d6` |
+
+### The manager of the models has three views
+
+The manager of the models answers THREE questions and shows them in three views:
+
+- ON THE DEVICE: the models that the device holds right now (the built-in models of the base
+  keyboard, the installed packages, the imported files, the voice models). Every model shows its
+  state: used / installed / not used.
+- CATALOG: the models that the user can install (the entries of the built-in index and the entries
+  of the own source).
+- OWN SOURCES: the URL of a manifest and the import of a file.
+
+The two lists are never one list: the catalog does not offer the installation of a model that is
+already installed, and the library does not show a model of the catalog that is not on the device.
+The models of the two purposes are separated in BOTH views, and the purpose of the package (the wave
+20) decides in which list a model may appear. The built-in models of the base keyboard and the
+built-in voice model of the upstream belong to the LOCAL LIBRARY next to the packages of the
+constructor.
+
+The privacy of the manager is proved by a counter: the opening of the manager, the listing of the
+catalog, the listing of the library, the reading of the information of a model and the change of
+the view make NO network request (the count of the calls of the transport stays at zero). There is
+NO automatic check of the updates and NO automatic download; the download happens only after an
+explicit action of the user, and the screen shows the domain of the source, the size and the
+license before it.
+
+The empty catalog speaks the truth: the message says that there is no verified model yet and that
+the models of the device and the own source are available. It does not say that the catalog is
+broken.
+
+The texts of the screen are resources of the application: the literals that the task T73 left in
+`CatalogViewModel.kt` are moved into `java/res/values/strings.xml` (`catalog_*`).
+
+The proof: 11 new tests in `src/test/java/org/futo/inputmethod/constructor/CatalogViewsTest.kt`, and
+four mutations that fall: the catalog and the library merged into one list; the purpose ignored in
+the library; an automatic check of the updates added (the count of the calls of the transport became
+1); the message of the empty catalog replaced by a generic text.
+
+The honest limits of the task (the report of the agent): the screen was NOT run on a device;
+`state.errorMessage` stays a String (the identity of the refusal) because two tests of the wave 20
+read the English phrases of it; `state.packages` stays as a compatibility property for the same
+reason, and the screen never draws it; the state USED is computed for the models of the
+suggestions only.
+
+### The guide of the user describes the build that exists
+
+The guide of the user is brought in line with the tree: every point that describes a possibility of
+the product is verified in the code (the report of the task holds the table: the point of the guide,
+the file of the code and the line), and the list "What the user cannot do yet" holds only the
+points that are really impossible and is renumbered. The guide does not promise a model that the
+catalog does not hold and does not promise an automatic update of the models.
+
+### The version of the build is a real one
+
+The code of the version is the number of the commits of the branch that is BUILT
+(`git rev-list --first-parent --count HEAD`), not the number of the commits of `master`: the branch
+`master` of the fork holds exactly ONE commit, therefore the code of the version was 1 and the
+product could never be updated (the comparison `min_app_version` of the wave 20 could never
+pass). The name of the version names the commit and the branch that are built. The environment
+variables of the CI (`VERSION_CODE`, `VERSION_NAME`) keep their priority.
+
+The proof: 6 new tests in `BuildVersionTest.kt`, and the mutation (the count of the commits of
+`master` put back) falls.
+
+**The repair of the orchestrator.** The name of the branch holds a slash (`constructor/main`), and
+the name of the version goes into the name of the variant of the build: the slash would turn the
+name into a directory. The repair `3339980` replaces the slash with a dash and adds the test
+`theVersionNameOfTheBuildHoldsNoSlash`; the mutation (the slash put back) falls with «the name of
+the version of the build holds a slash: constructor/main-44eb4d6-unstable».
+
+The honest limits of the task (the report of the agent): the CI was NOT measured (the environment
+variables have the priority there); the release build was NOT assembled; the scenario of the update
+of a package was NOT reproduced on a device; the fallback path (git does not answer, the code is 1)
+was read and not measured; `Project.exec` is removed in Gradle 9.
+
+### The findings that the agents reported and that the orchestrator did not fix
+
+- `xlm/LanguageModelFacilitator.kt` still DECLARES the legacy key `AutocorrectThresholdSetting`
+  (`lm_autocorrect_threshold`). It is read NOWHERE (the wave 20 reads it only inside the migration
+  and inside the transform of the import), but it is a trap: a new code that takes it would break
+  the contract, and no test would catch it.
+- No test of the fork reads `docs/user-guide.md`: the guide is unprotected, and that is exactly how
+  it drifted. A test that pins the claims of the guide to the code would prevent a repeat.
+- The text of the empty catalog says "no verified model yet for this language", while the built-in
+  index is empty as a whole and is not filtered by language. The text is the one of the frozen
+  contract, therefore it stays; the mismatch is written down here.
