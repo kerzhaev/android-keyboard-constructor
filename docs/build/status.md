@@ -26,7 +26,7 @@ APK (51 904 318 bytes after the wave 26) and compiles the native code for arm6
 x86 and x86_64: all four ABIs are inside the APK. The unit tests of the whole repository run green:
 **883 tests, 0 failures, 0 errors, 0 skipped** in 71 suites. The last full run on the merged tree
 (after the merge of T88) took 2m 19s (`BUILD SUCCESSFUL`); the APK was built on the
-same tree in a separate run of 1m 4s.
+same tree in a separate run of 28s.
 
 The tracked sources are now **pristine**: the temporary stubs of `EmojiAction.kt` and
 `xlm/ModelPaths.kt` were replaced by local placeholder resources (`java/res/raw/emoji_i18n.bin` and
