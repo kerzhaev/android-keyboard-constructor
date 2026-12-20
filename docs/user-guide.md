@@ -22,7 +22,7 @@ The constructor project adds six screens:
 | The settings of the network provider | `ProviderSettingsScreen` in `java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderSettingsScreen.kt` |
 | The journal of the requests to the provider | `ProviderLogScreen` in `java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderLogScreen.kt` |
 | The statistics of the quality of the suggestions | `QualityScreen` in `java/src/org/futo/inputmethod/latin/uix/settings/pages/quality/QualityScreen.kt` |
-| The catalog of the model packages | `CatalogScreen` in `java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogList.kt` |
+| The manager of the models | `CatalogScreen` in `java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogList.kt` |
 | The transformation of a text | `TransformSettingsScreen` in `java/src/org/futo/inputmethod/latin/uix/settings/pages/transform/TransformSettings.kt` |
 | The synthesis of the speech | `TtsSettingsScreen` in `java/src/org/futo/inputmethod/latin/uix/settings/pages/tts/TtsSettings.kt` |
 
@@ -142,19 +142,67 @@ are sent to the endpoint that was configured. The API key is never sent as a par
 only travels in the `Authorization` header of the request. The geometry of the gesture never
 leaves the device: the body of the request carries the words of the context and nothing else.
 
-## The catalog of the model packages
+## The manager of the models
 
-The screen `CatalogScreen` shows the packages of the models that the user may install. A package
-is a manifest and a payload; the payload is installed only after its checksum matched the
-manifest.
+The screen `CatalogScreen` is the manager of the models of the keyboard. It shows THREE views that
+answer three different questions:
 
-### The two sources
+* the LIBRARY - the models that the device holds right now;
+* the CATALOG - the models that the user can install;
+* the OWN SOURCES - where the packages of the catalog come from.
+
+The two lists of the models are never one list: the catalog does not offer the installation of a
+model that is already installed, and the library does not show a model of the catalog that is not
+on the device. A package is a manifest and a payload; the payload is installed only after its
+checksum matched the manifest.
+
+### The library: the models that the device holds
+
+The library holds every model that the device holds: the packages of the constructor that are
+installed, the models that are built into the base keyboard, the files that the user imported and
+the voice model of the upstream. Every model shows its state:
+
+| The state | What it means |
+|---|---|
+| In use | the keyboard uses the model right now |
+| Installed | the model is on the device, but the keyboard does not use it yet |
+| Not in use | the model is on the device, but it cannot be used: it needs a newer version of the application, for example |
+
+The models of the suggestions and the models of the speech are listed apart in BOTH views: the
+purpose of the package decides in which list a model may appear. Only a package of the language
+model of the keyboard may be assigned to a language; a package of the speech, a package of an
+undefined purpose and a package of a contradictory purpose may not.
+
+### The catalog: the models that the user can install
+
+The catalog holds the packages of the source that the user chose that are not on the device yet.
+Before the download, the screen shows the domain of the source, the size of the download, the
+license of the artifact, the author, the version and the languages of the package.
+
+The built-in catalog is the asset `model-catalog.json` of the application: it is the ONLY
+built-in source of manifests, and it holds the packages of the language model of the keyboard AND
+the packages of the speech. The index is checked strictly: every element of it must be a valid
+manifest, the pair `name@version` must be unique in the index, the source must be an HTTPS
+address, the version must be fixed and not a floating reference, the size must be positive, the
+sha256 must be the sha256 of a file, the author and the license must be named and the purpose must
+be defined and not contradictory. A broken element is not dropped silently: the index as a whole
+is refused and the screen says that the catalog could not be read.
+
+**The built-in index holds no package at the moment.** The file is `{"packages": []}`: the models
+are not chosen and verified yet. The screen therefore says that there is no verified model yet for
+this language and that the models of the device and the own source are available. The mechanism of
+the catalog is ready; the filling of the catalog is not done.
+
+The manager of the models asks nothing of the network when it opens: the reading of the built-in
+index, the listing of the catalog, the listing of the library and the change of the source make no
+network request. There is no automatic check of the updates of the models and no automatic
+download: the download happens only when the user asks for it.
+
+### The own sources
 
 The screen has two buttons:
 
-* **Built in catalog** - the packages that the application ships. The catalog is the asset
-  `model-catalog.json` of the application; the document is either an array of manifests or an
-  object with a `packages` array.
+* **Built in catalog** - the packages that the application ships.
 * **Your own url** - the url that the user gives. The url must point to the MANIFEST of a package
   (a JSON document), not to its payload. The manifest is read with a limit of one megabyte and it
   is parsed with `ModelPackageValidator`; the payload is then installed by the downloader of the
@@ -162,6 +210,11 @@ The screen has two buttons:
 
 The button "Load" reads the manifest of the url of the user. When the keyboard works offline, the
 manifest is not read at all: the request is refused before the transport is called.
+
+The own source of a model FILE is the import of a file of the device. The manager of the models
+does not hold that button: the item "Import from file" is in the screen of the list of the models
+and in the screen of the languages. The imported file lands in the directory of the models of the
+keyboard and shows up in the library as an imported file.
 
 ### Install
 
@@ -172,7 +225,10 @@ the sha256 of the payload matched the manifest; the payload is then moved to its
 the manifest is moved last. The progress is removed when the download is over.
 
 An installation that fails shows the reason on the screen, for example the refusal of the offline
-mode.
+mode. A package that needs a newer version of the application is neither installed nor used: the
+screen says that it needs a newer version of the application. The comparison of the version of the
+manifest with the version of the application lives in ONE function, and the path that installs the
+package and the path that uses it call that function.
 
 ### Delete
 
@@ -181,8 +237,10 @@ with the temporary files of an interrupted download.
 
 ### Activate for a language
 
-The button "Activate for a language" offers the languages that the manifest declares. Choosing
-one makes the package the model of that language. The value that is written in the setting
+The button "Activate for a language" offers the languages that the manifest declares, and it is
+offered to a package of the language model of the keyboard only: a package of the speech, a package
+of an undefined purpose and a package of a contradictory purpose have no such button. Choosing one
+makes the package the model of that language. The value that is written in the setting
 `lmModelsByLanguage` is:
 
 ```
@@ -192,8 +250,8 @@ one makes the package the model of that language. The value that is written in t
 The name of the model is the name of the manifest, never the key of the storage (which is
 `<name>@<version>`). The values of that language are replaced, so the setting keeps exactly one
 activation per language, and the result does not depend on the order of the values. The
-activation is refused when the package is not installed. The keyboard is told to reload its models
-after the write.
+activation is refused when the package is not installed, and when the package needs a newer
+version of the application. The keyboard is told to reload its models after the write.
 
 An installed package wins over a file of the built-in directory with the same name.
 
@@ -283,10 +341,13 @@ sum of the counters.
 The counters hold no text of the user: the store only receives the code of a language. They live
 in the memory of the application; they are never written to a file and never sent anywhere.
 
-**In this build nothing fills the counters.** The three functions that count a decision
-(`recordAccepted`, `recordRejected`, `recordCorrected` of
-`SuggestionQualityStore`) are called by the unit tests only; no path of the product calls them.
-The screen therefore shows "No suggestion was used yet." and the counters stay at zero.
+**The counters are filled by the input of the keyboard.** The three functions that count a
+decision (`recordAccepted`, `recordRejected`, `recordCorrected` of
+`SuggestionQualityStore`) are called by the input logic of the keyboard (`InputLogic`): the user
+took a suggestion from the strip, the user typed a word of his own that the keyboard did not
+offer, or the user undid a correction of the keyboard. The store is the one of the process
+(`EngineWiring.qualityStore()`), therefore the screen reads the very counters that the input
+filled. The screen shows "No suggestion was used yet." as long as no decision was taken.
 
 ### The export
 
@@ -295,6 +356,28 @@ counters and the codes of the languages, and nothing else. The export is asked f
 only: the screen never produces it on its own, and nothing else of the product calls it. The
 export is shown in a dialog, and the button "Copy to the clipboard" puts it into the clipboard of
 the device. Nothing is written to a file and nothing is sent anywhere.
+
+## The threshold of the autocorrection
+
+The screen "Advanced Parameters" (`AdvancedParametersScreen`) holds the slider "Autocorrect
+Threshold". The value is written into the setting `policy_autocorrect_threshold`, whose default
+is 4.0, and the slider ranges from 0.0 to 25.0. The engines, the interface and the native policy
+read only that key. The per-language overrides `policy_autocorrect_overrides` have the priority
+over it, and nothing else touches them.
+
+The key of the upstream, `lm_autocorrect_threshold`, is read in ONE place only: the migration of
+the settings (`AutocorrectThresholdMigration`). The migration is given to the permanent store of
+the settings, and the import of the settings goes through the same transform. The rule of the
+transform:
+
+* when the new key is already there, its value stays as it is;
+* otherwise, when the old key is there, its value is transferred, if it is a finite number between
+  0.0 and 25.0;
+* otherwise the default 4.0 stays in force.
+
+The old key is removed by the same transform that transfers the value: the transfer happens only
+once, and the repeated execution gives the same result. A value that is not a number, or that lies
+outside of the range, is not transferred.
 
 ## The transformation of a text
 
@@ -327,8 +410,9 @@ and the name that the service knows when the engine is the external one. The ext
 asks the OpenAI-compatible endpoint `/v1/audio/speech` of the service, and the key of the
 user travels only in the header `Authorization`: never in the body, never in the url. The rule
 of the endpoint is the one of the provider of the words: `https` towards any host, `http`
-only towards a local server, and nothing leaves the device in the offline mode. The engine
-is off by default and it needs an address and a key.
+only towards a local server, and nothing leaves the device in the offline mode. The external
+engine is not the one that is chosen by default - the engine of the system is - and it needs an
+address and a key.
 
 The button of the check asks the chosen engine to speak a short test text and plays the
 answer, so that the user hears that the engine works.
@@ -438,16 +522,23 @@ forbids the plain http for every other host and allows it for the loopback alone
 These are the limits of this build. They are stated here so that nobody waits for a feature that
 is not there.
 
-1. **The built-in catalog of the packages is empty.** There is no asset `model-catalog.json` in
-   the repository, so the source "Built in catalog" shows the empty list ("The catalog has no
-   package yet.") and only the source "Your own url" works.
-2. **The statistics only count what the user does with a suggestion.** The counters are fed by the
-   real flow of the input: a suggestion the user took from the strip, a word the user typed that was
-   not a suggestion, and a correction of the keyboard that the user undid. What is still not
-   counted: the replacement of a correction by the user inside a word (the move of the cursor erases
-   the only record of the correction), the autocorrection that the user left alone, the path of the
+1. **The built-in catalog of the packages is empty.** The file `java/assets/model-catalog.json`
+   holds no element (`{"packages": []}`): the models are not chosen and verified yet. The source
+   "Built in catalog" therefore shows the message "There is no verified model yet for this
+   language. The models of the device and your own source are available.", and only the source
+   "Your own url" brings a package.
+2. **The models are never updated by themselves.** There is no automatic check of the updates of the
+   models and no automatic download: the user asks for the download of a package every time.
+3. **The own source is only the url of a manifest.** The import of a custom catalog from a JSON
+   file and the connection of a custom remote catalog are not there: the manager of the models
+   reads the built-in index and the url that the user gives.
+4. **The statistics count three decisions only.** The counters are fed by the real flow of the
+   input: a suggestion the user took from the strip, a word the user typed that was not a
+   suggestion, and a correction of the keyboard that the user undid. What is still not counted:
+   the replacement of a correction by the user inside a word (the move of the cursor erases the
+   only record of the correction), the autocorrection that the user left alone, the path of the
    swipe and the words of the applications.
-3. **The local language model of the constructor is not plugged into the suggestions.** The
+5. **The local language model of the constructor is not plugged into the suggestions.** The
    candidates of the local language model reach the suggestion strip through the upstream path of
    the product; the engine `local_lm` is written but is not published by the product path in this
    build.
