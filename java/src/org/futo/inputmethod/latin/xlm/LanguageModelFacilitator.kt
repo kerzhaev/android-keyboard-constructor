@@ -37,6 +37,20 @@ import org.futo.inputmethod.latin.utils.SuggestionResults
 import kotlin.math.ceil
 
 
+/**
+ * LEGACY: the declaration of the upstream. NO path of the product reads it.
+ *
+ * The threshold of the autocorrection comes from the frozen key
+ * `policy_autocorrect_threshold`, with the per-language override
+ * `policy_autocorrect_overrides`: see `ProviderSettings.AutocorrectThreshold` and the
+ * function `lmAutocorrectThreshold` below. The upstream key `lm_autocorrect_threshold`
+ * is read ONLY inside the migration of the settings (`AutocorrectThresholdMigration`).
+ *
+ * The declaration stays as the upstream left it, so the tree of the upstream is not
+ * touched, but it is FENCED: the test `LegacyAutocorrectThresholdKeyTest` proves that
+ * no path of the product reads this declaration. A read here would detach the keyboard
+ * from the frozen key, therefore it is forbidden.
+ */
 val AutocorrectThresholdSetting = SettingsKey(
     floatPreferencesKey("lm_autocorrect_threshold"),
     4.0f
