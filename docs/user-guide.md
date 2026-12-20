@@ -74,9 +74,9 @@ implementation, `ProviderEndpoint` in
 through `ProviderViewModel.isEndpointAllowed`:
 
 * `https://` is allowed for any host;
-* `http://` is allowed only towards a local server: `localhost`, `127.0.0.1`, `::1` and the
-  long form of the IPv6 loopback. For any other host the endpoint is refused, because the API key
-  would travel in clear text;
+* `http://` is allowed only towards a local server: `localhost`, `127.0.0.1`, `::1` and
+  `0:0:0:0:0:0:0:1`, the long form of the IPv6 loopback. For any other host the endpoint is
+  refused, because the API key would travel in clear text;
 * an url without a scheme is refused (`api.openai.com` is not an url);
 * an url without a host is refused (`https://` points nowhere);
 * the segment `/v1` is optional: the engine adds it when it is missing and never twice.
@@ -484,7 +484,7 @@ The rules:
 * the API key travels only in the header `Authorization: Bearer <key>`: it never travels in the
   body, never in the url and never in a message;
 * the endpoint follows the same rule as the provider of the words: `https` towards any host,
-  `http` only towards a local server (`localhost`, `127.0.0.1`, `::1`);
+  `http` only towards a local server (`localhost`, `127.0.0.1`, `::1`, `0:0:0:0:0:0:0:1`);
 * the master switch of the network (the offline mode) refuses the request before anything leaves
   the device;
 * the request has its own deadline (the default is 20 seconds: the upload of the audio needs more
@@ -523,9 +523,10 @@ mode") refuses every request before a socket is opened.
 
 A server of your own that runs on the device itself, or on the computer that is next to it,
 often answers over a plain http and not over https. The application allows the plain http ONLY
-towards a local server: `localhost`, `127.0.0.1` and the IPv6 loopback. Towards every other
-host the plain http is refused before the socket is opened, so the key of the user never
-travels in clear text to a host that you did not choose yourself.
+towards a local server: `localhost`, `127.0.0.1`, `::1` and `0:0:0:0:0:0:0:1`, the two forms
+of the IPv6 loopback. Towards every other host the plain http is refused before the socket is
+opened, so the key of the user never travels in clear text to a host that you did not choose
+yourself.
 
 The platform of Android forbids the plain http for every application that targets Android 9 or
 higher, unless the application says otherwise in a configuration of the network security. The

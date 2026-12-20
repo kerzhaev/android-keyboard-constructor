@@ -11,6 +11,7 @@ package org.futo.inputmethod.constructor
 
 import org.futo.inputmethod.latin.engine.BuiltInCatalogIndex
 import org.futo.inputmethod.latin.engine.ModelPackageManifest
+import org.futo.inputmethod.latin.engine.provider.ProviderEndpoint
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -35,8 +36,11 @@ import java.io.File
  *  - the guide names EVERY package of the built-in index, and it names no model that
  *    the built-in index does not hold;
  *  - the guide states the AUTHOR, the LICENSE, the LANGUAGES and the SIZE of every
- *    package of the built-in index, and it states them as the manifest of the index
- *    holds them.
+ *    package of the built-in index in BOTH directions: every package of the index is
+ *    named in the guide with its fields, and every package that the guide names in
+ *    its table is held by the index;
+ *  - every enumeration of the hosts of the rule of the endpoint that the guide holds
+ *    names EVERY host of that rule, in the place where the enumeration stands.
  *
  * The built-in index `java/assets/model-catalog.json` is a DECLARATION of the product:
  * the application reads it and the checker of the product reads it. Reading it in a
@@ -44,6 +48,11 @@ import java.io.File
  * the SOURCE of a file is not a proof, with ONE exception: when the file itself is a
  * declaration - a manifest, a configuration, a resource of the product"). The test
  * reads the file that the product ships: it does not build it and it does not copy it.
+ *
+ * The hosts of the rule of the endpoint are read through the accessor of the product
+ * ([ProviderEndpoint.loopbackHosts]), NOT from the source of the file of the rule: the
+ * set of the hosts is the DECLARATION of the product, and the accessor exists for the
+ * proofs that compare it with the other declarations.
  */
 class UserGuideTest {
 
@@ -97,6 +106,9 @@ class UserGuideTest {
 
         /** The shape of the name of a package: lower case letters, digits, dashes and underscores. */
         val MODEL_NAME = Regex("^[a-z0-9_-]+$")
+
+        /** The marker of a list item of the guide. */
+        val LIST_ITEM = Regex("^\\s*([*+-]|[0-9]+\\.)\\s")
 
         /** The word of the header of the table of the guide that names the column of the author. */
         const val COLUMN_AUTHOR = "author"
@@ -278,14 +290,31 @@ class UserGuideTest {
      * The author is a part of the identity of the artifact: the guide tells the user who
      * published the package, therefore the author of the guide must be the author of the
      * manifest.
+     *
+     * The correspondence is checked in BOTH directions: every package of the index is
+     * named in the guide with its field, and every package that the guide names in
+     * its table is held by the index.
      */
     @Test
     fun theGuideStatesTheAuthorOfEveryPackageOfTheBuiltInIndex() {
-        for (manifest in indexOfTheProduct()) {
+        val manifests = indexOfTheProduct()
+
+        for (manifest in manifests) {
             val author = authorInTheGuide(manifest)
 
             assertTrue(
                 "the guide says that the author of " + manifest.name + " is " + author +
+                    ", but the manifest of the built-in index says " + manifest.author,
+                author == manifest.author,
+            )
+        }
+
+        for (name in packagesNamedInTheTableOfTheGuide()) {
+            val manifest = manifestThatHolds(name, manifests)
+            val author = authorInTheGuide(manifest)
+
+            assertTrue(
+                "the guide says that the author of " + name + " is " + author +
                     ", but the manifest of the built-in index says " + manifest.author,
                 author == manifest.author,
             )
@@ -297,14 +326,31 @@ class UserGuideTest {
      *
      * The license decides what the user may do with the package: the guide may not name a
      * license that the manifest of the index does not hold.
+     *
+     * The correspondence is checked in BOTH directions: every package of the index is
+     * named in the guide with its field, and every package that the guide names in
+     * its table is held by the index.
      */
     @Test
     fun theGuideStatesTheLicenseOfEveryPackageOfTheBuiltInIndex() {
-        for (manifest in indexOfTheProduct()) {
+        val manifests = indexOfTheProduct()
+
+        for (manifest in manifests) {
             val license = licenseInTheGuide(manifest)
 
             assertTrue(
                 "the guide says that the license of " + manifest.name + " is " + license +
+                    ", but the manifest of the built-in index says " + manifest.license,
+                licenseKey(license) == licenseKey(manifest.license),
+            )
+        }
+
+        for (name in packagesNamedInTheTableOfTheGuide()) {
+            val manifest = manifestThatHolds(name, manifests)
+            val license = licenseInTheGuide(manifest)
+
+            assertTrue(
+                "the guide says that the license of " + name + " is " + license +
                     ", but the manifest of the built-in index says " + manifest.license,
                 licenseKey(license) == licenseKey(manifest.license),
             )
@@ -316,15 +362,34 @@ class UserGuideTest {
      *
      * The languages tell the user which language the package serves: the guide and the
      * manifest must hold the same set of languages, in any order.
+     *
+     * The correspondence is checked in BOTH directions: every package of the index is
+     * named in the guide with its field, and every package that the guide names in
+     * its table is held by the index.
      */
     @Test
     fun theGuideStatesTheLanguagesOfEveryPackageOfTheBuiltInIndex() {
-        for (manifest in indexOfTheProduct()) {
+        val manifests = indexOfTheProduct()
+
+        for (manifest in manifests) {
             val languages = languagesInTheGuide(manifest)
             val declared = manifest.languages.map { it.trim().lowercase() }.toSet()
 
             assertTrue(
                 "the guide says that the languages of " + manifest.name + " are " +
+                    languages.joinToString(", ") + ", but the manifest of the built-in index says " +
+                    declared.joinToString(", "),
+                languages == declared,
+            )
+        }
+
+        for (name in packagesNamedInTheTableOfTheGuide()) {
+            val manifest = manifestThatHolds(name, manifests)
+            val languages = languagesInTheGuide(manifest)
+            val declared = manifest.languages.map { it.trim().lowercase() }.toSet()
+
+            assertTrue(
+                "the guide says that the languages of " + name + " are " +
                     languages.joinToString(", ") + ", but the manifest of the built-in index says " +
                     declared.joinToString(", "),
                 languages == declared,
@@ -337,16 +402,72 @@ class UserGuideTest {
      *
      * The size is the weight of the download: the guide writes it with the separators that
      * the reader may read, the manifest holds the exact number of bytes.
+     *
+     * The correspondence is checked in BOTH directions: every package of the index is
+     * named in the guide with its field, and every package that the guide names in
+     * its table is held by the index.
      */
     @Test
     fun theGuideStatesTheSizeOfEveryPackageOfTheBuiltInIndex() {
-        for (manifest in indexOfTheProduct()) {
+        val manifests = indexOfTheProduct()
+
+        for (manifest in manifests) {
             val size = sizeInTheGuide(manifest)
 
             assertTrue(
                 "the guide says that the size of " + manifest.name + " is " + size +
                     ", but the manifest of the built-in index says " + manifest.size + " bytes",
                 size == manifest.size,
+            )
+        }
+
+        for (name in packagesNamedInTheTableOfTheGuide()) {
+            val manifest = manifestThatHolds(name, manifests)
+            val size = sizeInTheGuide(manifest)
+
+            assertTrue(
+                "the guide says that the size of " + name + " is " + size +
+                    ", but the manifest of the built-in index says " + manifest.size + " bytes",
+                size == manifest.size,
+            )
+        }
+    }
+
+    // ===================================================================================
+    // The endpoint of the guide: every enumeration of the hosts of the rule names all
+    // of them.
+    // ===================================================================================
+
+    /**
+     * Every enumeration of the hosts of the rule of the endpoint names every host.
+     *
+     * The rule of the endpoint allows a plain http towards the local servers only, and
+     * the hosts of that rule are the ones the product holds
+     * ([ProviderEndpoint.loopbackHosts]). The guide names those hosts: a place of the
+     * guide that names ONE of them must name ALL of them, otherwise the guide
+     * describes a rule that is not the rule of the product.
+     *
+     * The check is made PLACE BY PLACE: an enumeration that is short of a host is not
+     * rescued by another place of the guide that names the host.
+     */
+    @Test
+    fun everyEnumerationOfTheHostsOfTheRuleInTheGuideNamesEveryHostOfTheRule() {
+        val hosts = ProviderEndpoint.loopbackHosts
+        val enumerations = unitsOfTheGuide().filter { unit -> hosts.any { host -> unit.contains(host) } }
+
+        assertTrue(
+            "the guide names no host of the rule of the endpoint, the hosts are: " +
+                hosts.joinToString(", "),
+            enumerations.isNotEmpty(),
+        )
+
+        for (enumeration in enumerations) {
+            val missing = hosts.filter { host -> !enumeration.contains(host) }
+
+            assertTrue(
+                "the guide enumerates the hosts of the rule of the endpoint and does not name " +
+                    missing.joinToString(", ") + ": " + enumeration,
+                missing.isEmpty(),
             )
         }
     }
@@ -382,6 +503,34 @@ class UserGuideTest {
         guide().replace(Regex("\\s+"), " ").trim()
 
     /**
+     * The units of the guide: the places where the guide may enumerate the hosts.
+     *
+     * A unit is a list item of the guide, or a sentence of a paragraph that holds no
+     * list item. The sentences of a unit are units of their own: two enumerations of
+     * the same paragraph are two places of the guide.
+     */
+    private fun unitsOfTheGuide(): List<String> {
+        val items = mutableListOf<String>()
+        var current = mutableListOf<String>()
+
+        for (line in guide().split(Regex("\\r?\\n"))) {
+            if (line.isBlank()) {
+                items.add(current.joinToString(" "))
+                current = mutableListOf()
+                continue
+            }
+            if (LIST_ITEM.containsMatchIn(line) && current.isNotEmpty()) {
+                items.add(current.joinToString(" "))
+                current = mutableListOf()
+            }
+            current.add(line.trim())
+        }
+        items.add(current.joinToString(" "))
+
+        return items.filter { it.isNotEmpty() }.flatMap { sentencesOf(it) }
+    }
+
+    /**
      * The text of the resource of the message of the empty built in catalog.
      */
     private fun messageOfTheEmptyCatalog(): String {
@@ -406,6 +555,29 @@ class UserGuideTest {
     }
 
     /**
+     * The manifest of the built-in index that holds the package [name].
+     *
+     * The second side of the correspondence: the guide may name in its table only the
+     * packages that the built-in index holds. A guide that names a package that the
+     * index does not hold is caught here, and the check does not pass vacuously when
+     * the index holds nothing.
+     */
+    private fun manifestThatHolds(
+        name: String,
+        manifests: List<ModelPackageManifest>,
+    ): ModelPackageManifest {
+        val manifest = manifests.firstOrNull { it.name == name }
+
+        assertTrue(
+            "the guide names the package " + name + " in its table, but the built-in index of " +
+                "the product holds " + manifests.size + " package(s) and not that one",
+            manifest != null,
+        )
+
+        return manifest!!
+    }
+
+    /**
      * The guide without the message of the empty catalog.
      *
      * The message is a QUOTATION of the product: it says what the screen shows, and it
@@ -420,6 +592,33 @@ class UserGuideTest {
      */
     private fun sentencesOf(text: String): List<String> =
         text.replace("**", "").split(Regex("(?<=[.!?])\\s+"))
+
+    /**
+     * The packages that the guide names in its table of the catalog.
+     *
+     * A cell of a table of the guide holds the name of a package when it has the shape
+     * of the name of a model of the product. The names of the screens, of the classes,
+     * of the settings and of the reasons of the journal do not have that shape.
+     */
+    private fun packagesNamedInTheTableOfTheGuide(): List<String> {
+        val names = mutableListOf<String>()
+
+        for (table in tablesOfTheGuide()) {
+            for (row in table) {
+                for (cell in row) {
+                    val value = unquote(cell)
+                    if (!isTheNameOfAModel(value)) {
+                        continue
+                    }
+                    if (!names.contains(value)) {
+                        names.add(value)
+                    }
+                }
+            }
+        }
+
+        return names
+    }
 
     /**
      * The names of the models that the guide names.
