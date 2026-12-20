@@ -22,10 +22,10 @@ Live status of the constructor project. Updated at every wave boundary by the or
 ## Compile status
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
-APK (51 898 430 bytes after the wave 22) and compiles the native code for arm64-v8a, armeabi-v7a,
+APK (51 898 818 bytes after the wave 23) and compiles the native code for arm64-v8a, armeabi-v7a,
 x86 and x86_64: all four ABIs are inside the APK. The unit tests of the whole repository run green:
-**866 tests, 0 failures, 0 errors, 0 skipped** in 71 suites. The last full run on the merged tree
-(after the merges of T82, T83 and T84) took 3m 17s (`BUILD SUCCESSFUL`); the APK was built on the
+**867 tests, 0 failures, 0 errors, 0 skipped** in 71 suites. The last full run on the merged tree
+(after the merge of T80) took 3m 7s (`BUILD SUCCESSFUL`); the APK was built on the
 same tree in the same run.
 
 The tracked sources are now **pristine**: the temporary stubs of `EmojiAction.kt` and
@@ -2201,3 +2201,39 @@ seven minutes), therefore the check was made on the phone and not on the emulato
   The details are in `tmp-dl/report-T80-device.md`.
 - The review RV14: the verdict is REJECT, 3 MAJOR and 3 MINOR findings. The state of every finding
   after the repairs of this wave is in `tmp-dl/report-RV14.md` (the addendum of the wave 22).
+
+## The wave 23: the model of the catalog passed the checks on the device and goes into the built-in index
+
+- The device check of the model of the wave 21 is DONE: the checks 9 and 10 were made on the phone of
+  the owner (Xiaomi 21081111RG, Android 14, arm64) on the APK of the merged tree.
+  - the check 9 ("the model performs its function on the device"): the package was activated for the
+    language `en` (`lmModelsByLanguage = en:daen-xbu-q6_k`), the word was typed with the keys of the
+    keyboard of the fork, the transformer answered (the strip of the suggestions held "really |
+    hello | will"), and the file of the package was mapped into the memory of the process of the input
+    method: /data/data/org.futo.inputmethod.latin.unstable/files/model-packages/daen-xbu-q6_k@1/daen-xbu-q6_k.gguf;
+  - the check 10 ("the removal of the model does not break the keyboard"): the package was removed with
+    the button of the screen, the setting kept naming the removed model, the keyboard kept typing and
+    no crash happened; after the restart of the input method the engine fell back with the honest
+    warning "Option for language en set to daen-xbu-q6_k, but could not find ...".
+- The obstacle that had to be removed first: the fork ships no dictionary of a language (the
+  placeholder java/res/raw/main.dict is 34 bytes), and without a dictionary the transformer of the
+  keyboard never runs: DictionaryFacilitatorImpl.getPrimaryLocale() returns Locale.ROOT, so the model
+  is looked up under an empty language. The dictionary of the language was therefore installed through
+  the screen of the import of the fork itself (the file of the publisher of the dictionaries of AOSP,
+  the same file that the notice of the keyboard of the fork points at), and it was removed from the
+  device at the end of the check.
+- The built-in index of the product is NOT empty any more: it holds the manifest of daen-xbu-q6_k with
+  the data of the publisher (the HTTPS address pinned to a commit, the sha256 of the real file, the
+  size, the license CC-BY-SA-4.0, the author, the languages, the features and the tokenizer). The flag
+  of the device check in ModelCatalogDeviceVerifiedIndexTest.kt is true, and two mutations prove that
+  the flag and the data of the element are guarded: the flag put back kills two tests, and a broken
+  checksum kills the third.
+- The models of the speech (ggml-tiny.en, ggml-tiny) were NOT checked on the device: their flag
+  stays false and they are not in the index. The model nl-Q6_K may NEVER go into the index: the
+  license of its artifact forbids the commercial use.
+- **The real numbers of the tests of the merged tree: 867 tests in 71 suites, 0 failures, 0 errors,
+  0 skipped** (the counters of the XML reports of a5284cc). The APK of that tree is
+  **51 898 818 bytes**.
+- The details of the check are in tmp-dl/report-T80-device.md.
+- The review RV14 keeps its verdict (REJECT, 3 MAJOR and 3 MINOR findings); the state of every
+  finding is in tmp-dl/report-RV14.md (the addendum of the wave 22).
