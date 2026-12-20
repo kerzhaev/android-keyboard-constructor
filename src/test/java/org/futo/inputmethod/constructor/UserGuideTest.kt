@@ -40,7 +40,8 @@ import java.io.File
  *    named in the guide with its fields, and every package that the guide names in
  *    its table is held by the index;
  *  - every enumeration of the hosts of the rule of the endpoint that the guide holds
- *    names EVERY host of that rule, in the place where the enumeration stands.
+ *    names EXACTLY the hosts of that rule - no host missing and no extra host - in the
+ *    place where the enumeration stands.
  *
  * The built-in index `java/assets/model-catalog.json` is a DECLARATION of the product:
  * the application reads it and the checker of the product reads it. Reading it in a
@@ -109,6 +110,18 @@ class UserGuideTest {
 
         /** The marker of a list item of the guide. */
         val LIST_ITEM = Regex("^\\s*([*+-]|[0-9]+\\.)\\s")
+
+        /** An IPv4 literal of a host: four groups of digits separated by dots. */
+        val IPV4_HOST = Regex("^[0-9]{1,3}(\\.[0-9]{1,3}){3}$")
+
+        /**
+         * An IPv6 literal of a host: hexadecimal digits, the dots of an embedded IPv4 part
+         * and at least two colons, in the short or in the long form.
+         */
+        val IPV6_HOST = Regex("^(?=[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*:)[0-9A-Fa-f:.]+$")
+
+        /** A name of a host with a dot, in lower case: `api.openai.com` and the like. */
+        val DOTTED_HOST = Regex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\\.[a-z]{2,}$")
 
         /** The word of the header of the table of the guide that names the column of the author. */
         const val COLUMN_AUTHOR = "author"
@@ -434,21 +447,23 @@ class UserGuideTest {
     }
 
     // ===================================================================================
-    // The endpoint of the guide: every enumeration of the hosts of the rule names all
-    // of them.
+    // The endpoint of the guide: every enumeration of the hosts of the rule names exactly
+    // the hosts of the rule, no host missing and no extra host.
     // ===================================================================================
 
     /**
-     * Every enumeration of the hosts of the rule of the endpoint names every host.
+     * Every enumeration of the hosts of the rule of the endpoint names exactly the hosts of
+     * the rule.
      *
      * The rule of the endpoint allows a plain http towards the local servers only, and
      * the hosts of that rule are the ones the product holds
      * ([ProviderEndpoint.loopbackHosts]). The guide names those hosts: a place of the
-     * guide that names ONE of them must name ALL of them, otherwise the guide
-     * describes a rule that is not the rule of the product.
+     * guide that names ONE of them must name exactly them - no host missing and no host
+     * that the rule does not allow - otherwise the guide describes a rule that is not
+     * the rule of the product.
      *
-     * The check is made PLACE BY PLACE: an enumeration that is short of a host is not
-     * rescued by another place of the guide that names the host.
+     * The check is made PLACE BY PLACE: an enumeration that is short of a host, or that
+     * names an extra host, is not rescued by another place of the guide.
      */
     @Test
     fun everyEnumerationOfTheHostsOfTheRuleInTheGuideNamesEveryHostOfTheRule() {
@@ -462,12 +477,19 @@ class UserGuideTest {
         )
 
         for (enumeration in enumerations) {
-            val missing = hosts.filter { host -> !enumeration.contains(host) }
+            val named = hostsNamedIn(enumeration, hosts)
+            val missing = hosts.filter { host -> !named.contains(host) }
+            val unexpected = named.filter { host -> !hosts.contains(host) }
 
             assertTrue(
                 "the guide enumerates the hosts of the rule of the endpoint and does not name " +
                     missing.joinToString(", ") + ": " + enumeration,
                 missing.isEmpty(),
+            )
+            assertTrue(
+                "the guide enumerates the hosts of the rule of the endpoint and names an " +
+                    "unexpected host " + unexpected.joinToString(", ") + ": " + enumeration,
+                unexpected.isEmpty(),
             )
         }
     }
@@ -529,6 +551,45 @@ class UserGuideTest {
 
         return items.filter { it.isNotEmpty() }.flatMap { sentencesOf(it) }
     }
+
+    /**
+     * The hosts that a unit of the guide names.
+     *
+     * A host is a token of the unit that has the shape of a host of a url: an IPv4
+     * literal, an IPv6 literal (with the colons of the short or of the long form), a
+     * name with a dot, or one of the hosts of the rule [hosts] (the only host of the
+     * rule without a dot is `localhost`). The marks of the document and the punctuation
+     * of the sentence around a host are not a part of the host, while the colons of an
+     * IPv6 literal are. The words of the scheme (`http`, `https`) and the urls
+     * (`http://`, `https://`) are not hosts.
+     */
+    private fun hostsNamedIn(unit: String, hosts: Set<String>): Set<String> {
+        val named = mutableSetOf<String>()
+
+        for (token in unit.split(Regex("\\s+"))) {
+            val value = token
+                .trim('`', '"', '\'', '.', ',', ';', '!', '?', '(', ')', '[', ']', '{', '}', '<', '>', '*')
+                .lowercase()
+            if (isTheHostOfAUrl(value, hosts)) {
+                named.add(value)
+            }
+        }
+
+        return named
+    }
+
+    /**
+     * Whether the token has the shape of a host of a url.
+     *
+     * A host of the rule [hosts] keeps the shape of a host even when it has no dot
+     * (`localhost`); the other words without a dot are words of the prose, and the words
+     * of the scheme (`http`, `https`) and the urls (`http://`, `https://`) are not hosts.
+     */
+    private fun isTheHostOfAUrl(token: String, hosts: Set<String>): Boolean =
+        hosts.contains(token) ||
+            IPV4_HOST.matches(token) ||
+            IPV6_HOST.matches(token) ||
+            DOTTED_HOST.matches(token)
 
     /**
      * The text of the resource of the message of the empty built in catalog.
