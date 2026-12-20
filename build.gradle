@@ -86,7 +86,7 @@ def getVersionName = { ->
         if (branch == null || branch.isEmpty() || branch == 'HEAD') {
             branch = 'detached'
         }
-        return "${branch}-${sha}"
+        return "${branch.replace('/', '-')}-${sha}"
     }
     project.logger.warn("Failed to get the commit that is built from git – falling back to git describe.")
 

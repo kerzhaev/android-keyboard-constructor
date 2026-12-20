@@ -128,6 +128,22 @@ class BuildVersionTest {
         )
     }
 
+    /**
+     * The name of the version is a name, not a path: the name of a branch can hold a slash
+     * ("feature/x"), and the name of the version goes into the manifest and into the name of
+     * the variant of the build. A slash in it would turn the name into a directory.
+     */
+    @Test
+    fun theVersionNameOfTheBuildHoldsNoSlash() {
+        if (theEnvironmentSetsTheName()) {
+            return
+        }
+
+        assertFalse(
+            "the name of the version of the build holds a slash: " + BuildConfig.VERSION_NAME,
+            BuildConfig.VERSION_NAME.contains("/"),
+        )
+    }
     // ------------------------------------------------------ the helpers of the test
 
     /**
