@@ -796,8 +796,8 @@ It does not touch the other sections of this file.
 ### The empty catalog speaks the truth
 
 - Until the models are chosen and verified, the built-in index holds no element. The catalog shows
-  the message of the wave 20: there is no verified model yet for this language, the local models and
-  the own source are available.
+  the message of the wave 20: the catalog holds no verified model yet, the local models and the own
+  source are available. The message names no language: the built-in index is checked as a whole.
 - That message means that the mechanism of the catalog is ready and that the filling of the catalog
   is not done. The screen does NOT say that the catalog is empty because the product has no models.
 
