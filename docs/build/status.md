@@ -2016,7 +2016,7 @@ of the catalog are verified one by one").
 | T75 | the manager of the models: what is on the device, the catalog, the own sources | `agent/T75` | **merged** - `c458b3d`, merged as `7788843` |
 | T78 | the guide of the user describes the build that exists | `agent/T78` | **merged** - `b68190f` |
 | T79 | the acceptance suite gains the points of the waves 20 and 21 | `agent/T79` | **merged** - `3de84dc`, merged as `53d48bd` |
-| T80 | the models of the catalog are checked on the device | `agent/T80` | in work |
+| T80 | the models of the catalog are checked on the device | `agent/T80` | **merged** - `3e7965f`, merged as `7d28276` |
 | T81 | the version of the build is a real one | `agent/T81` | **merged** - `78c2780`, merged as `44eb4d6` |
 
 ### The manager of the models has three views
@@ -2070,6 +2070,36 @@ the file of the code and the line), and the list "What the user cannot do yet" h
 points that are really impossible and is renumbered. The guide does not promise a model that the
 catalog does not hold and does not promise an automatic update of the models.
 
+
+### The models of the catalog: the index is empty and it says so
+
+The task T80 checked the candidates of the catalog of the models. The outcome is honest: the index of
+the product stays EMPTY (`{"packages": []}`), because NO candidate passed the check on a device.
+
+| Candidate | Purpose | License | State |
+|---|---|---|---|
+| `ggml-tiny.en` | the speech recognition | MIT | admitted by the license, NOT verified on a device |
+| `ggml-tiny` | the speech recognition | MIT | admitted by the license, NOT verified on a device |
+| `daen-xbu-q6_k` | the model of the suggestions | CC-BY-SA-4.0 | admitted by the license, NOT verified on a device |
+| `nl-Q6_K` | the model of the suggestions | CC-BY-NC-4.0 | FORBIDDEN: the license forbids the commercial use |
+
+The reason of the empty index is NOT the license of the three candidates: it is the absence of the
+device. The check on a device (the model performs its function, and its removal does not break the
+keyboard) needs a running device with a sound source; the emulator of the wave 21 did not survive long
+enough for it, and the phone of the owner was busy with another check.
+
+The proof: 10 new tests in `src/test/java/org/futo/inputmethod/constructor/ModelCatalogDeviceVerifiedIndexTest.kt`:
+the index of the product passes the strict check of the checker; the index holds no element because no
+candidate passed the check on a device; the number of the elements of the file is the number of the
+accepted elements (nothing is dropped silently); the index declares no model that was not verified on
+a device and no model whose license forbids the commercial use. The two mutations fall: the loss of ONE
+element of a COPY of the index is reported; a manifest whose sha256 is NOT the sha256 of the file it
+names is refused at the installation (`CHECKSUM_MISMATCH`).
+
+The honest limits of the task: the flag `deviceCheckDone` of the list of the candidates belongs to the
+task, not to the product; it must be flipped by the task that verifies a candidate on a device,
+otherwise the test falls on purpose.
+
 ### The version of the build is a real one
 
 The code of the version is the number of the commits of the branch that is BUILT
@@ -2092,6 +2122,21 @@ The honest limits of the task (the report of the agent): the CI was NOT measured
 variables have the priority there); the release build was NOT assembled; the scenario of the update
 of a package was NOT reproduced on a device; the fallback path (git does not answer, the code is 1)
 was read and not measured; `Project.exec` is removed in Gradle 9.
+
+
+**The repair of the orchestrator: the version of the build names ONE commit.** The first version of the
+test compared the version of the build with the history of the HEAD of the moment of the test. The HEAD
+of the tree moves while the build and the tests run (a commit of the orchestrator lands in the middle
+of the run), and the test then failed for a reason that has nothing to do with the product
+(`expected:<210> but was:<209>`). The build resolves the commit that is BUILT ONCE (the SHA of `HEAD`
+at the moment of the configuration), and the code of the version, the name of the version and the new
+field `BuildConfig.BUILD_COMMIT_SHA` all speak about that one commit. The test measures the version
+against the history of THAT commit and proves that the commit is in the history of the tree that is
+checked out (`git merge-base --is-ancestor`).
+
+The proof: the test `theBuildNamesTheCommitThatItBuilt` is new, and the mutation (the count of the
+commits of `master` put back) falls: «the version code of the build is not the number of the commits of
+the branch that is built expected:<210> but was:<1>». The repair is the commit `ede101c`.
 
 ### The findings that the agents reported and that the orchestrator did not fix
 
