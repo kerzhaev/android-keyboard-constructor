@@ -548,4 +548,58 @@ mobile devices. [CHAR LIMIT=25] -->
     <string name="catalog_activate_button">Activate for a language</string>
     <!-- The screen of the catalog of the model packages. The name of a language whose model is the active one. -->
     <string name="catalog_language_active">%1$s (active)</string>
+    <!-- The screen of the manager of the models. The title of the view of the models that the device holds. -->
+    <string name="catalog_library_title">On the device</string>
+    <!-- The screen of the manager of the models. The title of the group of the models of the suggestions that the device holds. -->
+    <string name="catalog_library_suggestions_title">Models of the suggestions</string>
+    <!-- The screen of the manager of the models. The title of the group of the models of the speech that the device holds. -->
+    <string name="catalog_library_speech_title">Models of the speech</string>
+    <!-- The screen of the manager of the models. The text that is shown when the device holds no model at all. -->
+    <string name="catalog_library_empty">The device holds no model yet.</string>
+    <!-- The screen of the manager of the models. The title of the view of the models that the user can install. -->
+    <string name="catalog_catalog_title">Catalog</string>
+    <!-- The screen of the manager of the models. The title of the group of the models of the suggestions that the user can install. -->
+    <string name="catalog_catalog_suggestions_title">Models of the suggestions</string>
+    <!-- The screen of the manager of the models. The title of the group of the models of the speech that the user can install. -->
+    <string name="catalog_catalog_speech_title">Models of the speech</string>
+    <!-- The screen of the manager of the models. The text that is shown when the built in index holds no verified model yet. -->
+    <string name="catalog_empty_verified">There is no verified model yet for this language. The models of the device and your own source are available.</string>
+    <!-- The screen of the manager of the models. The kind of a model of the device. -->
+    <string name="catalog_model_kind">Kind: %1$s</string>
+    <!-- The screen of the manager of the models. The kind of a model that is built into the base keyboard. -->
+    <string name="catalog_model_kind_builtin">Built into the keyboard</string>
+    <!-- The screen of the manager of the models. The kind of a model that is a package of the constructor. -->
+    <string name="catalog_model_kind_package">Model package</string>
+    <!-- The screen of the manager of the models. The kind of a model that is a file the user imported. -->
+    <string name="catalog_model_kind_imported">Imported file</string>
+    <!-- The screen of the manager of the models. The kind of a model of the recognition of the speech. -->
+    <string name="catalog_model_kind_voice">Voice model</string>
+    <!-- The screen of the manager of the models. The state of a model of the device. -->
+    <string name="catalog_model_state">State: %1$s</string>
+    <!-- The screen of the manager of the models. The state of a model that the keyboard uses now. -->
+    <string name="catalog_model_state_used">In use</string>
+    <!-- The screen of the manager of the models. The state of a model that is on the device and that the keyboard does not use yet. -->
+    <string name="catalog_model_state_installed">Installed</string>
+    <!-- The screen of the manager of the models. The state of a model that is on the device and that cannot be used. -->
+    <string name="catalog_model_state_not_used">Not in use</string>
+    <!-- The screen of the manager of the models. The domain of the source of a package, shown before the download. -->
+    <string name="catalog_package_domain">Domain: %1$s</string>
+    <!-- The screen of the manager of the models. The refusal of the activation of a package that is not on the device. -->
+    <string name="catalog_refusal_package_is_not_installed">The package %1$s is not installed.</string>
+    <!-- The screen of the manager of the models. The refusal of a package that needs a newer version of the application. -->
+    <string name="catalog_refusal_package_needs_a_newer_version_of_the_application">The package %1$s needs a newer version of the application.</string>
+    <!-- The screen of the manager of the models. The refusal of the activation of a package whose purpose is not the language model of the keyboard. -->
+    <string name="catalog_refusal_package_has_the_purpose">The package %1$s has the purpose %2$s: only a package of the language model of the keyboard may be assigned to a language.</string>
+    <!-- The screen of the manager of the models. The failure of the reading of the catalog of the current source. -->
+    <string name="catalog_error_the_catalog_could_not_be_read">The catalog could not be read: %1$s</string>
+    <!-- The screen of the manager of the models. The failure of an empty url of the user. -->
+    <string name="catalog_error_the_url_of_the_package_is_empty">The url of the package is empty.</string>
+    <!-- The screen of the manager of the models. The failure of the reading of the manifest of the user. -->
+    <string name="catalog_error_the_manifest_could_not_be_read">The manifest could not be read: %1$s</string>
+    <!-- The screen of the manager of the models. The failure of the installation of a package. -->
+    <string name="catalog_error_the_package_could_not_be_installed">The package %1$s could not be installed.</string>
+    <!-- The screen of the manager of the models. The failure of the deletion of a package. -->
+    <string name="catalog_error_the_package_could_not_be_deleted">The package %1$s could not be deleted.</string>
+    <!-- The screen of the manager of the models. The failure of the activation of a model. -->
+    <string name="catalog_error_the_model_could_not_be_activated">The model could not be activated: %1$s</string>
 </resources>

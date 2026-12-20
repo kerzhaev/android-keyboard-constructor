@@ -64,19 +64,30 @@ import org.futo.inputmethod.latin.uix.settings.ScreenTitle
 import org.futo.inputmethod.latin.uix.settings.ScrollableList
 import org.futo.inputmethod.latin.uix.settings.Tip
 import org.futo.inputmethod.latin.uix.theme.Typography
+import org.futo.inputmethod.latin.xlm.BASE_MODEL_NAME
 import org.futo.inputmethod.latin.xlm.MODEL_OPTION_KEY
 import org.futo.inputmethod.latin.xlm.MODEL_PACKAGE_DIRECTORY
 import org.futo.inputmethod.latin.xlm.ModelPaths
+import org.futo.voiceinput.shared.BUILTIN_ENGLISH_MODEL
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
 
 /**
- * The screen of the catalog of the model packages.
+ * The screen of the manager of the models.
  *
- * The screen shows the packages of the catalog: their name, their size, their license
- * and their languages. Every package can be installed, deleted and activated for a
- * language; the progress of a download is shown while it runs.
+ * The screen shows THREE views that answer three different questions:
+ *
+ *  - the LIBRARY: the models that the device holds right now. Every model shows its
+ *    state: used, installed or not used. The models of the suggestions and the models
+ *    of the speech are listed apart.
+ *  - the CATALOG: the models that the user can install. The models of the
+ *    suggestions and the models of the speech are listed apart.
+ *  - the OWN SOURCES: the url of a manifest of the user.
+ *
+ * The two lists of the models are never one list: the catalog does not offer the
+ * installation of a model that is already installed, and the library does not show a
+ * model of the catalog that is not on the device.
  *
  * The composable only renders the state and forwards the actions, so that the model
  * of the screen can be built anywhere: the product builds it with the downloader of
@@ -108,6 +119,97 @@ fun CatalogList(
 
         Tip(stringResource(R.string.catalog_tip))
 
+        val message = state.message
+        if (message != null) {
+            // The text of the failure is the resource of the application: the user
+            // reads it in the language of the device.
+            Tip(stringResource(message.resource, *message.args.toTypedArray()))
+        } else {
+            // The failure of the transport has no resource of its own: the message of
+            // the downloader is shown as it is, so that the refusal of the offline
+            // mode reaches the screen.
+            val detail = state.errorMessage
+            if (detail != null) {
+                Tip(detail)
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // The library: the models that the device holds right now.
+        // ------------------------------------------------------------------
+        ScreenTitle(stringResource(R.string.catalog_library_title))
+
+        if (state.librarySuggestions.isEmpty() && state.librarySpeech.isEmpty()) {
+            Tip(stringResource(R.string.catalog_library_empty))
+        }
+
+        if (state.librarySuggestions.isNotEmpty()) {
+            ScreenTitle(stringResource(R.string.catalog_library_suggestions_title))
+            state.librarySuggestions.forEach { model ->
+                DeviceModelCard(
+                    model = model,
+                    progress = state.progress[model.key],
+                    activeModels = state.activeModels,
+                    busy = state.busy,
+                    onDelete = { model.key?.let { key -> onDelete(key) } },
+                    onActivate = { language ->
+                        model.manifest?.let { manifest -> onActivate(language, manifest) }
+                    },
+                )
+            }
+        }
+
+        if (state.librarySpeech.isNotEmpty()) {
+            ScreenTitle(stringResource(R.string.catalog_library_speech_title))
+            state.librarySpeech.forEach { model ->
+                DeviceModelCard(
+                    model = model,
+                    progress = state.progress[model.key],
+                    activeModels = state.activeModels,
+                    busy = state.busy,
+                    onDelete = { model.key?.let { key -> onDelete(key) } },
+                    onActivate = { language ->
+                        model.manifest?.let { manifest -> onActivate(language, manifest) }
+                    },
+                )
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // The catalog: the models that the user can install.
+        // ------------------------------------------------------------------
+        ScreenTitle(stringResource(R.string.catalog_catalog_title))
+
+        val empty = state.emptyCatalogMessage
+        if (empty != null) {
+            Tip(stringResource(empty.resource, *empty.args.toTypedArray()))
+        }
+
+        if (state.catalogSuggestions.isNotEmpty()) {
+            ScreenTitle(stringResource(R.string.catalog_catalog_suggestions_title))
+            state.catalogSuggestions.forEach { pkg ->
+                CatalogPackageCard(
+                    pkg = pkg,
+                    busy = state.busy,
+                    onInstall = { onInstall(pkg.manifest) },
+                )
+            }
+        }
+
+        if (state.catalogSpeech.isNotEmpty()) {
+            ScreenTitle(stringResource(R.string.catalog_catalog_speech_title))
+            state.catalogSpeech.forEach { pkg ->
+                CatalogPackageCard(
+                    pkg = pkg,
+                    busy = state.busy,
+                    onInstall = { onInstall(pkg.manifest) },
+                )
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // The own sources: the url of a manifest of the user.
+        // ------------------------------------------------------------------
         ScreenTitle(stringResource(R.string.catalog_source_title))
         Row(
             modifier = Modifier
@@ -147,35 +249,15 @@ fun CatalogList(
                 }
             }
         }
-
-        val errorMessage = state.errorMessage
-        if (errorMessage != null) {
-            Tip(errorMessage)
-        }
-
-        if (state.packages.isEmpty()) {
-            Tip(stringResource(R.string.catalog_empty))
-        }
-
-        state.packages.forEach { pkg ->
-            CatalogPackageCard(
-                pkg = pkg,
-                progress = state.progress[pkg.key],
-                activeModels = state.activeModels,
-                busy = state.busy,
-                onInstall = { onInstall(pkg.manifest) },
-                onDelete = { onDelete(pkg.key) },
-                onActivate = { language -> onActivate(language, pkg.manifest) },
-            )
-        }
     }
 }
 
 /**
- * The screen of the catalog of the model packages, with the model of the product.
+ * The screen of the manager of the models, with the model of the product.
  *
  * The model is built with the downloader of the application, the setting of the
- * model options and the catalog that is built into the application.
+ * model options, the catalog that is built into the application and the models of the
+ * device.
  *
  * The scope of the composition is given to the model for the reading of the catalog
  * and for the downloads: a download is cancelled when the screen leaves the
@@ -203,17 +285,17 @@ fun CatalogScreen(modifier: Modifier = Modifier) {
 }
 
 /**
- * One package of the catalog, with the buttons that work on it.
+ * One entry of the catalog: a model that the user can install.
+ *
+ * The card shows the domain of the source, the size of the download and the license
+ * of the artifact: the user sees them before the download, which happens only when
+ * the user asks for it.
  */
 @Composable
 private fun CatalogPackageCard(
     pkg: CatalogPackage,
-    progress: CatalogProgress?,
-    activeModels: Map<String, String>,
     busy: Boolean,
     onInstall: () -> Unit,
-    onDelete: () -> Unit,
-    onActivate: (String) -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -222,6 +304,10 @@ private fun CatalogPackageCard(
     ) {
         Text(pkg.name, style = Typography.Heading.Medium)
         Text(stringResource(R.string.catalog_package_version, pkg.version), style = Typography.Body.RegularMl)
+        Text(
+            stringResource(R.string.catalog_package_domain, domainOf(pkg.manifest.url)),
+            style = Typography.Body.RegularMl,
+        )
         Text(
             stringResource(R.string.catalog_package_size, humanReadableByteCountSI(pkg.sizeBytes)),
             style = Typography.Body.RegularMl,
@@ -236,6 +322,62 @@ private fun CatalogPackageCard(
         )
         Text(stringResource(R.string.catalog_package_author, pkg.author), style = Typography.Body.RegularMl)
 
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(onClick = onInstall, enabled = !busy) {
+            Text(stringResource(R.string.catalog_install_button))
+        }
+    }
+}
+
+/**
+ * One model of the device: the built in models of the base keyboard, the installed
+ * packages, the imported files and the voice models.
+ *
+ * The card shows the state of the model: used, installed or not used.
+ */
+@Composable
+private fun DeviceModelCard(
+    model: DeviceModel,
+    progress: CatalogProgress?,
+    activeModels: Map<String, String>,
+    busy: Boolean,
+    onDelete: () -> Unit,
+    onActivate: (String) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Text(model.name, style = Typography.Heading.Medium)
+        Text(
+            stringResource(R.string.catalog_model_kind, stringResource(kindTextOf(model.kind))),
+            style = Typography.Body.RegularMl,
+        )
+        Text(
+            stringResource(R.string.catalog_model_state, stringResource(stateTextOf(model.state))),
+            style = Typography.Body.MediumMl,
+        )
+        if (model.languages.isNotEmpty()) {
+            Text(
+                stringResource(
+                    R.string.catalog_package_languages,
+                    model.languages.joinToString(stringResource(R.string.catalog_languages_separator)),
+                ),
+                style = Typography.Body.RegularMl,
+            )
+        }
+        val size = model.sizeBytes
+        if (size != null) {
+            Text(
+                stringResource(R.string.catalog_package_size, humanReadableByteCountSI(size)),
+                style = Typography.Body.RegularMl,
+            )
+        }
+        val license = model.license
+        if (license != null) {
+            Text(stringResource(R.string.catalog_package_license, license), style = Typography.Body.RegularMl)
+        }
         if (progress != null) {
             Text(
                 stringResource(
@@ -246,28 +388,25 @@ private fun CatalogPackageCard(
                 style = Typography.Body.MediumMl,
             )
         }
-        if (pkg.installed) {
-            Text(stringResource(R.string.catalog_package_installed), style = Typography.Body.MediumMl)
-        }
 
         Spacer(modifier = Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!pkg.installed) {
-                Button(onClick = onInstall, enabled = !busy) {
-                    Text(stringResource(R.string.catalog_install_button))
-                }
-            } else {
+            val key = model.key
+            if (key != null) {
                 OutlinedButton(onClick = onDelete, enabled = !busy) {
                     Text(stringResource(R.string.catalog_delete_button))
                 }
-                val activationLanguages = activationLanguagesOf(pkg.manifest)
+            }
+            val manifest = model.manifest
+            if (manifest != null) {
+                val activationLanguages = activationLanguagesOf(manifest)
                 if (activationLanguages.isNotEmpty()) {
                     // The interface does not offer the action: a package that may
                     // not serve a language has no button that assigns it to one.
                     CatalogLanguageButton(
                         languages = activationLanguages,
                         activeModels = activeModels,
-                        activeName = pkg.name,
+                        activeName = model.name,
                         enabled = !busy,
                         onActivate = onActivate,
                     )
@@ -276,6 +415,35 @@ private fun CatalogPackageCard(
         }
     }
 }
+
+/**
+ * The text of the kind of a model of the device: the resource of the application.
+ */
+private fun kindTextOf(kind: DeviceModelKind): Int = when (kind) {
+    DeviceModelKind.BUILT_IN -> R.string.catalog_model_kind_builtin
+    DeviceModelKind.PACKAGE -> R.string.catalog_model_kind_package
+    DeviceModelKind.IMPORTED -> R.string.catalog_model_kind_imported
+    DeviceModelKind.VOICE -> R.string.catalog_model_kind_voice
+}
+
+/**
+ * The text of the state of a model of the device: the resource of the application.
+ */
+private fun stateTextOf(state: DeviceModelState): Int = when (state) {
+    DeviceModelState.USED -> R.string.catalog_model_state_used
+    DeviceModelState.INSTALLED -> R.string.catalog_model_state_installed
+    DeviceModelState.NOT_USED -> R.string.catalog_model_state_not_used
+}
+
+/**
+ * The domain of the source of a package: the host of the address of the manifest.
+ *
+ * The user sees the domain of the source before the download: the domain, the size
+ * of the download and the license of the artifact are the three things that the
+ * screen shows about a package that is not on the device yet.
+ */
+internal fun domainOf(url: String): String =
+    url.substringAfter("://", url).substringBefore('/').substringBefore('?')
 
 /**
  * The languages for which the package may be activated, or an empty list when the
@@ -361,6 +529,7 @@ private fun createCatalogViewModel(context: Context, scope: CoroutineScope): Cat
         scope = scope,
         catalogProvider = AssetsModelCatalogProvider(context),
         manifestFetcher = UrlModelManifestFetcher(),
+        deviceModels = ProductDeviceModelProvider(context),
     )
 }
 
@@ -407,8 +576,8 @@ internal class DownloaderModelPackageGateway(
  *
  * The setting keeps its format `<language>:<modelName>`.
  *
- * The access to the setting of the application is injected, so that the class can
- * be built and tested without the Android framework. The reload of the models is
+ * The access to the setting of the application is injected, so that the class can be
+ * built and tested without the Android framework. The reload of the models is
  * signalled after every write: the keyboard has to pick the new model up.
  */
 internal class DataStoreModelOptionStore(
@@ -422,6 +591,51 @@ internal class DataStoreModelOptionStore(
     override suspend fun setOptions(options: Set<String>) {
         write(options)
         signalReload()
+    }
+}
+
+/**
+ * The models of the device that are not packages of the constructor: the built in
+ * models of the base keyboard, the files that the user imported and the voice model
+ * of the upstream.
+ *
+ * The provider reads the local storage only: it never touches the network, and the
+ * opening of the manager of the models therefore asks nothing of the server.
+ */
+private class ProductDeviceModelProvider(
+    private val context: Context,
+) : DeviceModelProvider {
+
+    override suspend fun models(): List<DeviceModel> {
+        val models = mutableListOf<DeviceModel>()
+        // The models of the base keyboard and the files that the user imported.
+        val directory = ModelPaths.getModelDirectory(context)
+        for (file in directory.listFiles() ?: emptyArray()) {
+            if (!file.isFile) {
+                continue
+            }
+            val name = file.nameWithoutExtension
+            models += DeviceModel(
+                name = name,
+                purpose = ModelPackagePurpose.KEYBOARD_LM,
+                kind = if (name == BASE_MODEL_NAME) {
+                    DeviceModelKind.BUILT_IN
+                } else {
+                    DeviceModelKind.IMPORTED
+                },
+                state = DeviceModelState.INSTALLED,
+                sizeBytes = file.length(),
+            )
+        }
+        // The voice model of the upstream: the model that the speech recognition uses
+        // when the user chose no package.
+        models += DeviceModel(
+            name = context.getString(BUILTIN_ENGLISH_MODEL.name),
+            purpose = ModelPackagePurpose.ASR,
+            kind = DeviceModelKind.VOICE,
+            state = DeviceModelState.INSTALLED,
+        )
+        return models
     }
 }
 
@@ -544,7 +758,7 @@ private const val HTTP_OK = 200
 private fun CatalogListPreview() {
     CatalogList(
         state = CatalogUiState(
-            packages = listOf(
+            catalogSuggestions = listOf(
                 CatalogPackage(
                     manifest = ModelPackageManifest(
                         name = "ml4_q6_k-en",
@@ -558,7 +772,15 @@ private fun CatalogListPreview() {
                         features = listOf("base_v1"),
                         tokenizer = "SentencePiece",
                     ),
-                    installed = true,
+                    installed = false,
+                ),
+            ),
+            librarySuggestions = listOf(
+                DeviceModel(
+                    name = "ml4_q6_k",
+                    purpose = ModelPackagePurpose.KEYBOARD_LM,
+                    kind = DeviceModelKind.BUILT_IN,
+                    state = DeviceModelState.USED,
                 ),
             ),
             progress = mapOf("ml4_q6_k-en@1" to CatalogProgress(512L, 1024L)),
