@@ -40,12 +40,17 @@ import java.security.MessageDigest
  * those checks need a device: the model performs its function on the device, and the removal
  * of the model does not break the keyboard.
  *
- * No candidate of the wave 21 passed the device check yet, therefore the built-in index of
- * the product holds no element. That is the truth of the product, and these tests prove it:
+ * ONE candidate of the wave 21 passed the device check: the model of the suggestions
+ * `daen-xbu-q6_k` was installed on the device of the owner, it performed its function
+ * there, and its removal did not break the keyboard. The built-in index of the product
+ * therefore holds that model, and these tests prove it:
  *
  *  - the index of the product passes the strict check of the checker;
  *  - the number of the elements of the file is the number of the elements that the checker
  *    accepted: nothing is dropped silently;
+ *  - the index holds every model that passed the device check, and nothing else;
+ *  - the element of a verified model carries the data of the publisher: the address, the
+ *    checksum and the size of the real file, the license and the author of the artifact;
  *  - the index declares no model that was not verified on a device, and no model whose
  *    license forbids the commercial use.
  *
@@ -107,14 +112,40 @@ class ModelCatalogDeviceVerifiedIndexTest {
     /**
      * The candidates of the wave 21 and the state of their checks.
      *
-     * NONE of them passed the device check yet, and one of them may NEVER go into the index
-     * because the license of its artifact forbids the commercial use.
+     * ONE of them passed the device check: `daen-xbu-q6_k` was installed on the device of
+     * the owner, it performed its function there, and its removal did not break the
+     * keyboard. One of them may NEVER go into the index because the license of its artifact
+     * forbids the commercial use.
      */
     private val CANDIDATES = listOf(
         Candidate("ggml-tiny.en", deviceCheckDone = false, commercialUseAllowed = true),
         Candidate("ggml-tiny", deviceCheckDone = false, commercialUseAllowed = true),
-        Candidate("daen-xbu-q6_k", deviceCheckDone = false, commercialUseAllowed = true),
+        Candidate("daen-xbu-q6_k", deviceCheckDone = true, commercialUseAllowed = true),
         Candidate("nl-Q6_K", deviceCheckDone = false, commercialUseAllowed = false),
+    )
+
+    /**
+     * The model that passed the device check: the manifest of the publisher.
+     *
+     * The data is the data of the artifact: the address is the HTTPS address of the
+     * publisher, the checksum and the size are the checksum and the size of the real file,
+     * the license and the author are named by the publisher.
+     */
+    private val VERIFIED_MODEL = ModelPackageManifest(
+        name = "daen-xbu-q6_k",
+        version = 1,
+        url = "https://huggingface.co/MrBob1337/keyboard-lm-daen/resolve/" +
+            "0bc4e92782575cdb324328c523a6649a7615ece4/daen-xbu-q6_k.gguf",
+        sha256 = "47b3a97a80ab96df2c7148b8bb155f471d0fe74bffed392c0c4ea220d36ea5f8",
+        size = 54763904L,
+        license = "CC-BY-SA-4.0",
+        author = "MrBob1337",
+        languages = listOf("da", "en"),
+        features = listOf("base_v1", "xbu_char_autocorrect_v1", "char_embed_mixing_v1"),
+        tokenizer = "SentencePiece",
+        baseModel = null,
+        adapter = null,
+        minAppVersion = 1,
     )
 
     private lateinit var root: File
@@ -145,12 +176,69 @@ class ModelCatalogDeviceVerifiedIndexTest {
     }
 
     @Test
-    fun theBuiltInIndexOfTheProductHoldsNoElementBecauseNoModelPassedTheDeviceCheck() {
-        val manifests = BuiltInCatalogIndex.manifests(indexOfTheProduct())
+    fun theBuiltInIndexOfTheProductHoldsEveryModelThatPassedTheDeviceCheckAndNothingElse() {
+        val verified = CANDIDATES.filter { it.deviceCheckDone }.map { it.name }.sorted()
+        val declared = BuiltInCatalogIndex.manifests(indexOfTheProduct()).map { it.name }.sorted()
+
+        assertEquals(
+            "the built-in index must hold every model that passed the device check, " +
+                "and nothing else",
+            verified,
+            declared,
+        )
+    }
+
+    @Test
+    fun theVerifiedModelIsDeclaredWithTheDataOfItsPublisher() {
+        val declared = BuiltInCatalogIndex.manifests(indexOfTheProduct())
+        val element = declared.firstOrNull {
+            it.name == VERIFIED_MODEL.name && it.version == VERIFIED_MODEL.version
+        }
 
         assertTrue(
-            "the built-in index declares a model, but no candidate passed the device check",
-            manifests.isEmpty(),
+            "the model that passed the device check is missing from the built-in index",
+            element != null,
+        )
+
+        assertEquals(
+            "the address of the element must be the address of the publisher",
+            VERIFIED_MODEL.url,
+            element!!.url,
+        )
+        assertEquals(
+            "the checksum of the element must be the checksum of the real file",
+            VERIFIED_MODEL.sha256,
+            element.sha256,
+        )
+        assertEquals(
+            "the size of the element must be the size of the real file",
+            VERIFIED_MODEL.size,
+            element.size,
+        )
+        assertEquals(
+            "the license of the element must be the license of the artifact",
+            VERIFIED_MODEL.license,
+            element.license,
+        )
+        assertEquals(
+            "the author of the element must be the author of the artifact",
+            VERIFIED_MODEL.author,
+            element.author,
+        )
+        assertEquals(
+            "the languages of the element must be the languages of the file",
+            VERIFIED_MODEL.languages,
+            element.languages,
+        )
+        assertEquals(
+            "the features of the element must be the features of the file",
+            VERIFIED_MODEL.features,
+            element.features,
+        )
+        assertEquals(
+            "the tokenizer of the element must be the tokenizer of the file",
+            VERIFIED_MODEL.tokenizer,
+            element.tokenizer,
         )
     }
 
@@ -207,7 +295,7 @@ class ModelCatalogDeviceVerifiedIndexTest {
 
         // The mutation: ONE element is deleted from the copy of the index.
         val mutated = JsonObject(
-            mapOf("packages" to JsonArray(packagesOf(copy).drop(1)))
+            mapOf("packages" to JsonArray(packagesOf(copy).dropLast(1)))
         ).toString()
 
         val errors = errorsOfTheIndex(mutated, verified)

@@ -1,3 +1,26 @@
 {
-  "packages": []
+  "packages": [
+    {
+      "name": "daen-xbu-q6_k",
+      "version": 1,
+      "url": "https://huggingface.co/MrBob1337/keyboard-lm-daen/resolve/0bc4e92782575cdb324328c523a6649a7615ece4/daen-xbu-q6_k.gguf",
+      "sha256": "47b3a97a80ab96df2c7148b8bb155f471d0fe74bffed392c0c4ea220d36ea5f8",
+      "size": 54763904,
+      "license": "CC-BY-SA-4.0",
+      "author": "MrBob1337",
+      "languages": [
+        "da",
+        "en"
+      ],
+      "features": [
+        "base_v1",
+        "xbu_char_autocorrect_v1",
+        "char_embed_mixing_v1"
+      ],
+      "tokenizer": "SentencePiece",
+      "base_model": null,
+      "adapter": null,
+      "min_app_version": 1
+    }
+  ]
 }

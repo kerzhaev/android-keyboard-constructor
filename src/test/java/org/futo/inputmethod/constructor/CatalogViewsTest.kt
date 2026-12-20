@@ -265,7 +265,13 @@ class CatalogViewsTest {
         val model = managerWithTheRealDownloader(transport)
 
         assertEquals(0, transport.requestCount())
-        assertTrue(model.state.value.catalogPackages.isEmpty())
+        // The catalog holds the models of the built in index: the catalog names the
+        // address of a model, and yet NOTHING was downloaded. The reading of the index
+        // is not a download.
+        assertTrue(
+            "the catalog must hold the model of the built in index",
+            model.state.value.catalogPackages.isNotEmpty(),
+        )
         assertEquals(0, transport.requestCount())
     }
 
