@@ -1278,7 +1278,7 @@ places of the documentation that described the OLD owner of the state of the mas
 the agent of T40).
 
 **The state of the tree after the merges (measured, not estimated):** `27ac1fe` — **626 tests, 0
-failures, 0 errors, 0 skipped, 44 suites** (`--rerun-tasks`, the counters read from the XML reports of the tree `0c21e45`, measured by the orchestrator).
+failures, 0 errors, 0 skipped, 44 suites** (`--rerun-tasks`, the counters read from the XML reports).
 
 **What each finding became:**
 
@@ -1362,7 +1362,7 @@ Plus the two minors that the orchestrator closed himself, in the acceptance suit
 coverage of the licences: `3302d4b`.
 
 **The state of the tree after the merges (measured, not estimated):** `a2c3c20` — **634 tests, 0
-failures, 0 errors, 0 skipped, 46 suites** (`--rerun-tasks`, the counters read from the XML reports of the tree `0c21e45`, measured by the orchestrator).
+failures, 0 errors, 0 skipped, 46 suites** (`--rerun-tasks`, the counters read from the XML reports).
 
 **What the three fixes became:**
 
@@ -1610,7 +1610,7 @@ The merged tree of the wave 13 was built, installed and measured on the emulator
 - the log of the engine holds no `asr:` line of a failure.
 
 The real numbers of the tests of the merged tree (`afde0f4`): **730 tests in 55 suites, 0
-failures, 0 errors, 0 skipped** (`--rerun-tasks`, the counters of the XML reports of the tree `0c21e45`, measured by the orchestrator).
+failures, 0 errors, 0 skipped** (`--rerun-tasks`, the counters of the XML reports).
 ### The negative proof on the device: the door did not open wider
 
 The same live run measured the other side of the promise: a plain http towards a host that is
@@ -1706,7 +1706,7 @@ line is the candidate for a future task: it should read `Build.MANUFACTURER.orEm
 
 The real numbers of the tests of the merged tree (`b8c21ce`, after the merges of T63 and T65):
 **731 tests in 56 suites, 0 failures, 0 errors, 0 skipped** (`--rerun-tasks`, the counters of
-the XML reports of the tree `0c21e45`, measured by the orchestrator).
+the XML reports).
 
 ### The proof of the wave 15 on the device
 
@@ -1762,7 +1762,7 @@ output directory, therefore the numbers of the orchestrator are reliable only wh
 build runs in that tree. The measurement of this wave was made with the tree free.
 
 The real numbers of the tests of the merged tree (`060c95b`): **731 tests in 56 suites,
-0 failures, 0 errors, 0 skipped** (`--rerun-tasks`, the counters of the XML reports of the tree `0c21e45`, measured by the orchestrator).
+0 failures, 0 errors, 0 skipped** (`--rerun-tasks`, the counters of the XML reports).
 ## Wave 17 (the findings of the review RV13)
 
 The independent review RV13 (the verdict: ACCEPT WITH NOTES, 0 BLOCKER, 3 MAJOR, 7 MINOR) went
@@ -1887,7 +1887,7 @@ requests\" of org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderLog
 The line was restored and the suite was green again.
 
 The real numbers of the tests of the branch: **747 tests in 58 suites, 0 failures, 0 errors, 0
-skipped** (the counters of the XML reports of the tree `0c21e45`, measured by the orchestrator).
+skipped** (the counters of the XML reports).
 
 What stayed outside of the wave: the texts that a screen SHOWS but that come from other classes (the
 warnings of `ProviderViewModel`, the error messages of `CatalogViewModel` and of the downloader, the
