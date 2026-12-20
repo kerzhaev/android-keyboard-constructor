@@ -96,7 +96,7 @@ The full text of the Apache-2.0 license is in `NOTICE`, after the notice of the 
 
 ### The files that carry the header
 
-The constructor project added 154 files to the tree and EVERY one of them carries the SPDX header:
+The constructor project added 155 files to the tree and EVERY one of them carries the SPDX header:
 
 * the engine layer, 35 files:
   `java/src/org/futo/inputmethod/latin/engine/AutocorrectThresholdMigration.kt`,
@@ -182,7 +182,7 @@ The constructor project added 154 files to the tree and EVERY one of them carrie
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/RemoteTranscriber.kt`,
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/TranscriptionPolicy.kt`,
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/VoiceDeliveryPolicy.kt`,
-* the unit tests, 71 files under `src/test/java/org/futo/inputmethod/`:
+* the unit tests, 72 files under `src/test/java/org/futo/inputmethod/`:
   `src/test/java/org/futo/inputmethod/constructor/AcceptanceSuiteTest.kt`,
   `src/test/java/org/futo/inputmethod/constructor/AutocorrectThresholdMigrationTest.kt`,
 
@@ -201,6 +201,8 @@ The constructor project added 154 files to the tree and EVERY one of them carrie
   `src/test/java/org/futo/inputmethod/constructor/NetworkSecurityConfigTest.kt`,
   `src/test/java/org/futo/inputmethod/constructor/ProviderLogPrefixTest.kt`,
   `src/test/java/org/futo/inputmethod/constructor/ScreenTextsTest.kt`,
+  `src/test/java/org/futo/inputmethod/constructor/UserGuideTest.kt`,
+
   `src/test/java/org/futo/inputmethod/latin/engine/EngineWiringRequestValuesTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/EngineWiringTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/NetworkSwitchSingleWriterTest.kt`,
@@ -316,7 +318,7 @@ fork one by one, and the files of the upstream that live in the same directories
 by it. In particular `java/src/org/futo/inputmethod/latin/network/HttpUrlConnectionBuilder.java`
 belongs to the upstream project and keeps the license of the upstream: the NOTICE names it in
 none of its paths. A file of the fork that carries the header and is outside of the paths of the NOTICE would be a defect: the
-inventory above names all 154 of them. The one file of the fork that cannot carry the header is a data
+inventory above names all 155 of them. The one file of the fork that cannot carry the header is a data
 file of the product, `java/assets/model-catalog.json`: it is named in the section above.
 
 The last line of `NOTICE` is a separate attribution: "Includes Dictionaries © Lexiteria LLC.
