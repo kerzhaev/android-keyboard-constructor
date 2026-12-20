@@ -22,11 +22,11 @@ Live status of the constructor project. Updated at every wave boundary by the or
 ## Compile status
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
-APK (51 898 394 bytes after the wave 21) and compiles the native code for arm64-v8a, armeabi-v7a,
+APK (51 898 430 bytes after the wave 22) and compiles the native code for arm64-v8a, armeabi-v7a,
 x86 and x86_64: all four ABIs are inside the APK. The unit tests of the whole repository run green:
-**857 tests, 0 failures, 0 errors, 0 skipped** in 69 suites. The last full run on the merged tree
-(after the merges of T75 and T81) took 1m 39s (`BUILD SUCCESSFUL`, 47 tasks executed); the APK was
-rebuilt on the same tree (`BUILD SUCCESSFUL in 57s`).
+**866 tests, 0 failures, 0 errors, 0 skipped** in 71 suites. The last full run on the merged tree
+(after the merges of T82, T83 and T84) took 3m 17s (`BUILD SUCCESSFUL`); the APK was built on the
+same tree in the same run.
 
 The tracked sources are now **pristine**: the temporary stubs of `EmojiAction.kt` and
 `xlm/ModelPaths.kt` were replaced by local placeholder resources (`java/res/raw/emoji_i18n.bin` and
@@ -2185,3 +2185,19 @@ seven minutes), therefore the check was made on the phone and not on the emulato
   contract, therefore it stays; the mismatch is written down here.
 
 **The real numbers of the tests of the fully merged tree: 857 tests in 69 suites, 0 failures, 0 errors, 0 skipped** (`--rerun-tasks`, the counters of the XML reports of `9c15ff7`).
+
+## The wave 22: the catalog of the models is verified on the device, the guide of the user is in step with the tree
+
+- The merges of the wave: T82 (`d6e8cc6`, the message of the empty catalog speaks about the
+  catalog), T83 (`dfb43f7`, the legacy key of the threshold is fenced), T84 (`ea0cd9d`, the guide
+  of the user speaks about the catalog and a test keeps it in step with the tree).
+- The inventory of the files of the fork: **155 files** (`db7f966`).
+- **The real numbers of the tests of the merged tree: 866 tests in 71 suites, 0 failures, 0 errors,
+  0 skipped** (the counters of the XML reports of `db7f966`). The APK of that tree is
+  **51 898 430 bytes**.
+- The device check of the model (the checks 9 and 10 of the wave 21): **NOT done**. The phone of the
+  owner was locked with a PIN, and the emulator did not answer a command in 200 seconds. The
+  built-in index therefore still holds no element, and the flag of the device check is still false.
+  The details are in `tmp-dl/report-T80-device.md`.
+- The review RV14: the verdict is REJECT, 3 MAJOR and 3 MINOR findings. The state of every finding
+  after the repairs of this wave is in `tmp-dl/report-RV14.md` (the addendum of the wave 22).
