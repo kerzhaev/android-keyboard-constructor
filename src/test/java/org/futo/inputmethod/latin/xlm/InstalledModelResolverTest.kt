@@ -9,6 +9,7 @@
 
 package org.futo.inputmethod.latin.xlm
 
+import org.futo.inputmethod.latin.BuildConfig
 import org.futo.inputmethod.latin.engine.ModelPackageManifest
 import org.futo.inputmethod.latin.engine.models.ModelPackage
 import org.junit.Assert.assertEquals
@@ -47,6 +48,8 @@ class InstalledModelResolverTest {
         name: String = "ml4_q6_k-en",
         version: Int = 1,
         languages: List<String> = listOf("en"),
+        features: List<String> = listOf("base_v1"),
+        minAppVersion: Int = 1,
         installed: Boolean = true,
         payloadPath: String = payload.absolutePath,
     ): ModelPackage = ModelPackage(
@@ -59,8 +62,9 @@ class InstalledModelResolverTest {
             license = "MIT",
             author = "someone",
             languages = languages,
-            features = listOf("base_v1"),
+            features = features,
             tokenizer = "SentencePiece",
+            minAppVersion = minAppVersion,
         ),
         payloadPath = payloadPath,
         installed = installed,
@@ -264,6 +268,204 @@ class InstalledModelResolverTest {
     fun matchesTheLanguageRegardlessOfTheRegion() {
         val resolver = resolverOf(packageOf("ml4_q6_k-en", languages = listOf("en")))
         assertEquals(payload.absolutePath, resolver.resolve("en-US", "ml4_q6_k-en").absolutePath)
+    }
+
+    // -------------------------------------------------- the reason of the refusal
+
+    /**
+     * The reason of a refusal is read by the caller of the resolution: the text
+     * travels in the message of the exception. Every situation has its own text:
+     * two different situations must never share one sentence, otherwise the real
+     * reason of the refusal is lost.
+     */
+    private fun reasonOf(
+        resolver: InstalledModelResolver,
+        language: String = "en",
+        modelName: String = "ml4_q6_k-en",
+    ): String {
+        try {
+            resolver.resolve(language, modelName)
+        } catch (e: ModelNotInstalledException) {
+            return e.message!!
+        }
+        throw AssertionError("the model must not be served")
+    }
+
+    /**
+     * A model that is not on the device at all: the reason says that it is not
+     * installed.
+     */
+    @Test
+    fun theReasonOfAnUnknownModelSaysThatItIsNotInstalled() {
+        val resolver = resolverOf(packageOf("other-model"))
+
+        val reason = reasonOf(resolver)
+
+        assertTrue("the reason must name the model: " + reason, reason.contains("ml4_q6_k-en"))
+        assertTrue("the reason must say that it is not installed: " + reason, reason.contains("is not installed"))
+        assertFalse(
+            "the reason must not say that the payload is not available: " + reason,
+            reason.contains("its payload is not available"),
+        )
+    }
+
+    /**
+     * A package of that name whose payload is not on the device: the reason says
+     * that the payload is not available.
+     */
+    @Test
+    fun theReasonOfAPackageWithoutItsPayloadSaysThatThePayloadIsNotAvailable() {
+        val resolver = resolverOf(packageOf(installed = false))
+
+        val reason = reasonOf(resolver)
+
+        assertTrue(
+            "the reason must say that the payload is not available: " + reason,
+            reason.contains("its payload is not available"),
+        )
+    }
+
+    /**
+     * A package that is on the device but that does not serve the language: the
+     * reason says that the language is not supported.
+     */
+    @Test
+    fun theReasonOfAModelOfAnotherLanguageSaysThatTheLanguageIsNotSupported() {
+        val resolver = resolverOf(packageOf(languages = listOf("de")))
+
+        val reason = reasonOf(resolver)
+
+        assertTrue(
+            "the reason must say that the language is not supported: " + reason,
+            reason.contains("does not support the language en"),
+        )
+    }
+
+    /**
+     * A package of another purpose: the reason says that it is not a package of
+     * the language model of the keyboard.
+     */
+    @Test
+    fun theReasonOfAPackageOfAnotherPurposeSaysThatItIsNotTheModelOfTheKeyboard() {
+        val resolver = resolverOf(packageOf(features = listOf("asr_v1")))
+
+        val reason = reasonOf(resolver)
+
+        assertTrue(
+            "the reason must say that it is not a package of the language model of the keyboard: " + reason,
+            reason.contains("is not a package of the language model of the keyboard"),
+        )
+        assertFalse(
+            "the reason must not be the text of two packages that do not fit together: " + reason,
+            reason.contains("cannot serve the language"),
+        )
+    }
+
+    /**
+     * A package that needs a newer version of the application: the reason says so.
+     */
+    @Test
+    fun theReasonOfAPackageThatNeedsANewerVersionSaysSo() {
+        val resolver = resolverOf(packageOf(minAppVersion = BuildConfig.VERSION_CODE + 1))
+
+        val reason = reasonOf(resolver)
+
+        assertTrue(
+            "the reason must say that it needs a newer version of the application: " + reason,
+            reason.contains("needs a newer version of the application"),
+        )
+    }
+
+    /**
+     * The purpose and the version belong to two different packages: no installed
+     * package of that name is both a package of the language model of the keyboard
+     * and usable with this version of the application. This situation has its own
+     * text: it must not be the text of the refusal of a model that does not
+     * support the language.
+     */
+    @Test
+    fun theReasonOfTwoPackagesThatDoNotFitTogetherIsItsOwnText() {
+        val resolver = resolverOf(
+            packageOf(version = 2, features = listOf("base_v1"), minAppVersion = BuildConfig.VERSION_CODE + 1),
+            packageOf(version = 3, features = listOf("asr_v1")),
+        )
+
+        val reason = reasonOf(resolver)
+
+        assertTrue(
+            "the reason must say that the model cannot serve the language: " + reason,
+            reason.contains("cannot serve the language en"),
+        )
+        assertFalse(
+            "the reason must not be the text of the refusal of a language that is not supported: " + reason,
+            reason.contains("does not support the language"),
+        )
+    }
+
+    /**
+     * The reason is computed over the packages whose payload is on the device: a
+     * package that is not installed says nothing about the state of the device, and
+     * its purpose must not hide the reason of the refusal.
+     */
+    @Test
+    fun thePurposeIsNotTakenFromAPackageThatIsNotInstalled() {
+        val resolver = resolverOf(
+            packageOf(version = 2, features = listOf("asr_v1")),
+            packageOf(version = 3, features = listOf("base_v1"), installed = false),
+        )
+
+        val reason = reasonOf(resolver)
+
+        assertEquals(
+            "the reason must be computed over the installed packages",
+            "The model ml4_q6_k-en is not a package of the language model of the keyboard",
+            reason,
+        )
+    }
+
+    /**
+     * The version is read from the packages whose payload is on the device too: a
+     * package that is not installed cannot make the model usable.
+     */
+    @Test
+    fun theVersionIsNotTakenFromAPackageThatIsNotInstalled() {
+        val resolver = resolverOf(
+            packageOf(version = 2, features = listOf("base_v1"), minAppVersion = BuildConfig.VERSION_CODE + 1),
+            packageOf(version = 3, features = listOf("base_v1"), installed = false),
+        )
+
+        val reason = reasonOf(resolver)
+
+        assertEquals(
+            "the reason must be computed over the installed packages",
+            "The model ml4_q6_k-en needs a newer version of the application",
+            reason,
+        )
+    }
+
+    /**
+     * Every situation of the refusal has its own text: two situations must never
+     * share one sentence, otherwise the real reason of the refusal is lost.
+     */
+    @Test
+    fun everySituationOfTheRefusalHasItsOwnText() {
+        val reasons = listOf(
+            reasonOf(resolverOf(packageOf("other-model"))),
+            reasonOf(resolverOf(packageOf(installed = false))),
+            reasonOf(resolverOf(packageOf(languages = listOf("de")))),
+            reasonOf(resolverOf(packageOf(features = listOf("asr_v1")))),
+            reasonOf(resolverOf(packageOf(minAppVersion = BuildConfig.VERSION_CODE + 1))),
+            reasonOf(resolverOf(
+                packageOf(version = 2, features = listOf("base_v1"), minAppVersion = BuildConfig.VERSION_CODE + 1),
+                packageOf(version = 3, features = listOf("asr_v1")),
+            )),
+        )
+
+        assertEquals(
+            "every situation of the refusal must have its own text",
+            reasons.size,
+            reasons.toSet().size,
+        )
     }
 
     // --------------------------------------------------------- the probe of the caller

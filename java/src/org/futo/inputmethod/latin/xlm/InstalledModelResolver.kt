@@ -270,6 +270,11 @@ class InstalledModelResolver(
 
     /**
      * Why the model cannot be used.
+     *
+     * Every situation has its own text: two different situations must never share one
+     * sentence, otherwise the real reason of the refusal is lost. The texts are the
+     * diagnostics of the resolver: they travel in the message of the exception of the
+     * resolution, they are not the texts of a screen of the fork.
      */
     private fun missingReason(
         registry: List<ModelPackage>,
@@ -283,7 +288,12 @@ class InstalledModelResolver(
         if (named.none { it.installed }) {
             return "The model $modelName is not installed, its payload is not available"
         }
-        val serving = named.filter { supportsLanguage(it, language) }
+        // Only the packages whose payload is on the device may tell why the model
+        // cannot serve the language: the purpose and the version of a package that is
+        // not installed say nothing about the state of the device.
+        val serving = named
+            .filter { it.installed }
+            .filter { supportsLanguage(it, language) }
         if (serving.isEmpty()) {
             return "The model $modelName does not support the language $language"
         }
@@ -293,7 +303,15 @@ class InstalledModelResolver(
         if (serving.none { isUsableWithThisVersion(it) }) {
             return "The model $modelName needs a newer version of the application"
         }
-        return "The model $modelName does not support the language $language"
+        // The purpose and the version belong to two different packages: the package of
+        // the language model of the keyboard needs a newer version of the application,
+        // and the package that fits this version of the application is not a package
+        // of the language model of the keyboard. This is a situation of its own, it
+        // gets a text of its own.
+        return "The model $modelName cannot serve the language $language: the package of the " +
+            "language model of the keyboard needs a newer version of the application, and the " +
+            "package that fits this version of the application is not a package of the " +
+            "language model of the keyboard"
     }
 
     /**
