@@ -2265,6 +2265,11 @@ closes the texts of the screens and the blind proof of the wave 19.
   contract: either the contract declares it, or the proofs become behavioural) and m-1 (the reports of
   the tasks T67, T68, T69, T70 and T71 do not exist on the disk; they cannot be restored honestly, so
   the debt is accepted and documented).
+- The live check on the device of the owner: the APK of this tree was installed on the phone of the
+  owner. The screen of the provider shows its texts (they are resources of the application now), and
+  the screen of the catalog shows the model of the BUILT-IN index with the data of the publisher
+  (daen-xbu-q6_k, huggingface.co, 54.8 MB, CC-BY-SA-4.0, MrBob1337, da/en). The phone was returned:
+  the keyboard of the owner is active again, the tunnels are removed, the phone is on the launcher.
 - **The real numbers of the tests of the merged tree: 876 tests in 71 suites, 0 failures,
   0 errors, 0 skipped** (the counters of the XML reports of the merged tree). The APK of that tree is
   **51 904 302 bytes**.
