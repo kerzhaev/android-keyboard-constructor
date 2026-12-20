@@ -563,7 +563,7 @@ mobile devices. [CHAR LIMIT=25] -->
     <!-- The screen of the manager of the models. The title of the group of the models of the speech that the user can install. -->
     <string name="catalog_catalog_speech_title">Models of the speech</string>
     <!-- The screen of the manager of the models. The text that is shown when the built in index holds no verified model yet. -->
-    <string name="catalog_empty_verified">There is no verified model yet for this language. The models of the device and your own source are available.</string>
+    <string name="catalog_empty_verified">The catalog holds no verified model yet. The models of the device and your own source are available.</string>
     <!-- The screen of the manager of the models. The kind of a model of the device. -->
     <string name="catalog_model_kind">Kind: %1$s</string>
     <!-- The screen of the manager of the models. The kind of a model that is built into the base keyboard. -->

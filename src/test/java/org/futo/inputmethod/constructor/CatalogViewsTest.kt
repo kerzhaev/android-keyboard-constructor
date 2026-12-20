@@ -58,7 +58,7 @@ import java.io.InputStream
  *  - the purpose of the package decides in which list a model may appear;
  *  - the manager of the models makes no network request when it opens, when it lists
  *    the catalog, when it lists the library and when the view changes;
- *  - the empty catalog says that no model is verified yet;
+ *  - the empty catalog says that no model is verified yet, and names no language;
  *  - every text of the manager is a resource of the application.
  *
  * The tests run on a plain JVM: the storage of the packages, the setting of the
@@ -274,9 +274,9 @@ class CatalogViewsTest {
     // ===================================================================================
 
     /**
-     * The empty catalog says that there is no verified model yet for this language,
-     * and that the models of the device and the own source are available. It does not
-     * say that the catalog is broken.
+     * The empty catalog says that there is no verified model yet, and that the models
+     * of the device and the own source are available. It does not say that the catalog
+     * is broken.
      */
     @Test
     fun theEmptyCatalogSaysThatNoModelIsVerifiedYet() {
@@ -298,6 +298,32 @@ class CatalogViewsTest {
         assertFalse(
             "the message of the empty catalog says that the catalog is broken: " + text,
             text.contains("broken"),
+        )
+    }
+
+    /**
+     * The message of the empty catalog speaks about the catalog itself and names no
+     * language: the built in index holds no element at all, so no language was ever
+     * looked at.
+     *
+     * The second sentence of the message stays: the models of the device and the own
+     * source are available.
+     */
+    @Test
+    fun theMessageOfTheEmptyCatalogNamesNoLanguage() {
+        val text = resourceValueOf("catalog_empty_verified")
+
+        assertFalse(
+            "the message of the empty catalog names a language, but the built in index holds no element at all: " + text,
+            text.lowercase().contains("language"),
+        )
+        assertTrue(
+            "the message of the empty catalog does not speak about the catalog itself: " + text,
+            text.contains("catalog"),
+        )
+        assertTrue(
+            "the message of the empty catalog does not offer the models of the device and the own source: " + text,
+            text.contains("The models of the device and your own source are available."),
         )
     }
 
