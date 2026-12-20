@@ -19,17 +19,36 @@ def getVersionCode = { ->
         project.logger.warn("VERSION_CODE env variable not set – falling back to git rev-list.")
     }
 
+    // The code of the version counts the commits of the branch that is BUILT: the branch that
+    // is checked out (HEAD). A branch whose name is written in the script counts the commits of
+    // a branch that is never built, and then the code of the version never grows.
+    def counted = null
     try {
         def stdout = new ByteArrayOutputStream()
         exec {
-            commandLine 'git', 'rev-list', '--first-parent', '--count', 'master'
+            commandLine 'git', 'rev-list', '--first-parent', '--count', 'HEAD'
             standardOutput = stdout
         }
-        return Integer.parseInt(stdout.toString().trim())
+        counted = stdout.toString().trim()
     } catch (ignored) {
-        project.logger.lifecycle("Failed to get rev-list count from git!")
-        return -1
+        counted = null
     }
+
+    if (counted) {
+        try {
+            def commits = Integer.parseInt(counted)
+            if (commits > 0) {
+                return commits
+            }
+            project.logger.warn("git rev-list counted $commits commits of the branch that is built – using 1.")
+        } catch (NumberFormatException ignored) {
+            project.logger.warn("git rev-list answered '$counted' – using 1.")
+        }
+    } else {
+        project.logger.warn("Failed to get rev-list count from git – using 1.")
+    }
+    // The build does not fail and the code of the version stays positive.
+    return 1
 }
 
 def getVersionName = { ->
@@ -37,8 +56,39 @@ def getVersionName = { ->
     if (envName?.trim()) {
         return envName.trim()
     } else {
-        project.logger.warn("VERSION_NAME env variable not set – falling back to git describe.")
+        project.logger.warn("VERSION_NAME env variable not set – falling back to the commit that is built.")
     }
+
+    // The answer of git: the text that it prints, or null when it cannot answer.
+    def git = { List<String> args ->
+        try {
+            def stdout = new ByteArrayOutputStream()
+            exec {
+                commandLine(['git'] + args)
+                standardOutput = stdout
+            }
+            def text = stdout.toString().trim()
+            return text.isEmpty() ? null : text
+        } catch (Exception ignored) {
+            return null
+        }
+    }
+
+    // The name of the version names the commit that is built: the short SHA of the HEAD of the
+    // branch that is built and the name of that branch, so that a build of a device can be
+    // traced to a commit.
+    def sha = git(['rev-parse', '--short', 'HEAD'])
+    if (sha != null) {
+        def branch = git(['branch', '--show-current'])
+        if (branch == null || branch == 'HEAD') {
+            branch = git(['rev-parse', '--abbrev-ref', 'HEAD'])
+        }
+        if (branch == null || branch.isEmpty() || branch == 'HEAD') {
+            branch = 'detached'
+        }
+        return "${branch}-${sha}"
+    }
+    project.logger.warn("Failed to get the commit that is built from git – falling back to git describe.")
 
     try {
         def stdout = new ByteArrayOutputStream()
@@ -46,7 +96,12 @@ def getVersionName = { ->
             commandLine 'git', 'describe', '--tags'
             standardOutput = stdout
         }
-        return stdout.toString().trim()
+        def described = stdout.toString().trim()
+        if (described.isEmpty()) {
+            project.logger.lifecycle("Failed to get version name tag from git!")
+            return "0.0.0"
+        }
+        return described
     } catch (ignored) {
         project.logger.lifecycle("Failed to get version name tag from git!")
         return "0.0.0"
