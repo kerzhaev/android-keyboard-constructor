@@ -22,11 +22,11 @@ Live status of the constructor project. Updated at every wave boundary by the or
 ## Compile status
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
-APK (51 904 278 bytes after the wave 27) and compiles the native code for arm64-v8a, armeabi-v7a,
+APK (51 904 346 bytes after the wave 28) and compiles the native code for arm64-v8a, armeabi-v7a,
 x86 and x86_64: all four ABIs are inside the APK. The unit tests of the whole repository run green:
 **884 tests, 0 failures, 0 errors, 0 skipped** in 71 suites. The last full run on the merged tree
-(after the merge of T89) took 2m 13s (`BUILD SUCCESSFUL`); the APK was built on the
-same tree in a separate run of 26s.
+(after the merge of T90) took 1m 54s (`BUILD SUCCESSFUL`); the APK was built on the
+same tree in a separate run of 23s.
 
 The tracked sources are now **pristine**: the temporary stubs of `EmojiAction.kt` and
 `xlm/ModelPaths.kt` were replaced by local placeholder resources (`java/res/raw/emoji_i18n.bin` and
@@ -2394,3 +2394,36 @@ needed for; the two MAJOR findings and the ShareAlike finding remain OPEN and wa
 - The numbers of the merged tree: 884 tests in 71 suites with 0 failures, 0 errors and 0
   skipped; the inventory holds 155 files (T89 added no file to the tree); the APK of that tree
   is 51 904 278 bytes.
+
+## Wave 28 (the loopback guard compares the whole set, both directions)
+
+The independent review RV18 (the range of wave 27, `b90a80f..6d969c8`) returned REJECT on the tree as
+a whole: 0 BLOCKER, 2 MAJOR, 2 MINOR. Its report is `tmp-dl/report-RV18.md`. The review accepted the
+work of wave 27: T89's correction was audited, F-3 and F-5 of RV17 are closed, the numbers are honest,
+and there are no regressions. The two MAJOR findings are the inherited owner decisions F-1 (the debt
+M-3: eleven proofs read implementation source) and F-2 (checks 7/9/10 rest on `deviceCheckDone` and an
+older APK witness). The inherited MINOR is F-4 (the ShareAlike conditions are not checked in the
+tree). The one NEW finding was MINOR-1.
+
+- T90 (commit `8ba8b47`, merged `fe1c5d4`): MINOR-1 was a hole in the loopback guard. T89's test checked
+  that every host of `ProviderEndpoint.loopbackHosts` occurs in an enumeration, but accepted an EXTRA
+  host. RV18 proved it by adding `10.0.0.1` to the line-487 enumeration: all 884 tests stayed green,
+  although the product allows plain http only to the four loopback hosts. T90 changes only
+  `UserGuideTest.kt`: `hostsNamedIn` extracts the hosts a unit names, and the test compares that set
+  with the product accessor in both directions. A missing host and an unexpected host each fail with
+  the offending host named. The place-by-place units, the non-vacuous requirement that the guide names
+  at least one enumeration, the six older guide tests and the four bidirectional field tests are
+  unchanged. The guide and the product were already correct; neither is edited.
+- Proof of T90 (counters from the XML reports of the T90 branch): 884 tests in 71 suites, 0 failures,
+  0 errors and 0 skipped. ADV-extra-host adds `10.0.0.1` to the enumeration at old line 487 and fails
+  exactly one test, `everyEnumerationOfTheHostsOfTheRuleInTheGuideNamesEveryHostOfTheRule`, whose
+  message names the unexpected host. MU-2 (the long IPv6 host removed from the same enumeration)
+  still fails exactly that test. Extra hosts at old lines 77 and 526 and `example.com` also fail the
+  same test alone. Every control is green and the guide is restored byte for byte.
+- The findings that still wait for the owner: F-1 = the debt M-3 (eleven proofs in five files read
+  implementation source; the exception is not declared), F-2 = checks 7, 9 and 10 of the model rest
+  on the hardcoded `deviceCheckDone` flag and an older APK witness, and F-4 = the conditions of the
+  ShareAlike licence are not checked in the tree.
+- The numbers of the merged tree: 884 tests in 71 suites with 0 failures, 0 errors and 0 skipped;
+  the inventory holds 155 files (T90 added no file to the tree); the APK of that tree is
+  51 904 346 bytes.
