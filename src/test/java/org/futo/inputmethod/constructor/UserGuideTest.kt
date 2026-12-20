@@ -33,7 +33,10 @@ import java.io.File
  *  - the guide does not say that the built-in index holds no element when the index of
  *    the product holds one;
  *  - the guide names EVERY package of the built-in index, and it names no model that
- *    the built-in index does not hold.
+ *    the built-in index does not hold;
+ *  - the guide states the AUTHOR, the LICENSE, the LANGUAGES and the SIZE of every
+ *    package of the built-in index, and it states them as the manifest of the index
+ *    holds them.
  *
  * The built-in index `java/assets/model-catalog.json` is a DECLARATION of the product:
  * the application reads it and the checker of the product reads it. Reading it in a
@@ -94,6 +97,18 @@ class UserGuideTest {
 
         /** The shape of the name of a package: lower case letters, digits, dashes and underscores. */
         val MODEL_NAME = Regex("^[a-z0-9_-]+$")
+
+        /** The word of the header of the table of the guide that names the column of the author. */
+        const val COLUMN_AUTHOR = "author"
+
+        /** The word of the header of the table of the guide that names the column of the license. */
+        const val COLUMN_LICENSE = "license"
+
+        /** The word of the header of the table of the guide that names the column of the languages. */
+        const val COLUMN_LANGUAGES = "language"
+
+        /** The word of the header of the table of the guide that names the column of the size. */
+        const val COLUMN_SIZE = "size"
     }
 
     /**
@@ -253,6 +268,90 @@ class UserGuideTest {
     }
 
     // ===================================================================================
+    // The table of the guide of the catalog: the author, the license, the languages and
+    // the size of every package of the built-in index.
+    // ===================================================================================
+
+    /**
+     * The guide states the author of every package of the built-in index.
+     *
+     * The author is a part of the identity of the artifact: the guide tells the user who
+     * published the package, therefore the author of the guide must be the author of the
+     * manifest.
+     */
+    @Test
+    fun theGuideStatesTheAuthorOfEveryPackageOfTheBuiltInIndex() {
+        for (manifest in indexOfTheProduct()) {
+            val author = authorInTheGuide(manifest)
+
+            assertTrue(
+                "the guide says that the author of " + manifest.name + " is " + author +
+                    ", but the manifest of the built-in index says " + manifest.author,
+                author == manifest.author,
+            )
+        }
+    }
+
+    /**
+     * The guide states the license of the artifact of every package of the built-in index.
+     *
+     * The license decides what the user may do with the package: the guide may not name a
+     * license that the manifest of the index does not hold.
+     */
+    @Test
+    fun theGuideStatesTheLicenseOfEveryPackageOfTheBuiltInIndex() {
+        for (manifest in indexOfTheProduct()) {
+            val license = licenseInTheGuide(manifest)
+
+            assertTrue(
+                "the guide says that the license of " + manifest.name + " is " + license +
+                    ", but the manifest of the built-in index says " + manifest.license,
+                licenseKey(license) == licenseKey(manifest.license),
+            )
+        }
+    }
+
+    /**
+     * The guide states the languages of every package of the built-in index.
+     *
+     * The languages tell the user which language the package serves: the guide and the
+     * manifest must hold the same set of languages, in any order.
+     */
+    @Test
+    fun theGuideStatesTheLanguagesOfEveryPackageOfTheBuiltInIndex() {
+        for (manifest in indexOfTheProduct()) {
+            val languages = languagesInTheGuide(manifest)
+            val declared = manifest.languages.map { it.trim().lowercase() }.toSet()
+
+            assertTrue(
+                "the guide says that the languages of " + manifest.name + " are " +
+                    languages.joinToString(", ") + ", but the manifest of the built-in index says " +
+                    declared.joinToString(", "),
+                languages == declared,
+            )
+        }
+    }
+
+    /**
+     * The guide states the size of the file of every package of the built-in index.
+     *
+     * The size is the weight of the download: the guide writes it with the separators that
+     * the reader may read, the manifest holds the exact number of bytes.
+     */
+    @Test
+    fun theGuideStatesTheSizeOfEveryPackageOfTheBuiltInIndex() {
+        for (manifest in indexOfTheProduct()) {
+            val size = sizeInTheGuide(manifest)
+
+            assertTrue(
+                "the guide says that the size of " + manifest.name + " is " + size +
+                    ", but the manifest of the built-in index says " + manifest.size + " bytes",
+                size == manifest.size,
+            )
+        }
+    }
+
+    // ===================================================================================
     // The helpers of the test.
     // ===================================================================================
 
@@ -389,4 +488,139 @@ class UserGuideTest {
 
         return paths
     }
+
+    /**
+     * A row of a table of the guide, with the header of the table that holds it.
+     */
+    private class GuideRow(val header: List<String>, val cells: List<String>)
+
+    /**
+     * The author that the guide states for a package of the built-in index.
+     */
+    private fun authorInTheGuide(manifest: ModelPackageManifest): String =
+        unquote(cellOfTheRow(manifest, COLUMN_AUTHOR))
+
+    /**
+     * The license that the guide states for a package of the built-in index.
+     */
+    private fun licenseInTheGuide(manifest: ModelPackageManifest): String =
+        unquote(cellOfTheRow(manifest, COLUMN_LICENSE))
+
+    /**
+     * The languages that the guide states for a package of the built-in index.
+     *
+     * The guide writes them as a list separated by commas: the set of the languages is the
+     * fact, the order of the list is not.
+     */
+    private fun languagesInTheGuide(manifest: ModelPackageManifest): Set<String> =
+        cellOfTheRow(manifest, COLUMN_LANGUAGES)
+            .split(",")
+            .map { it.trim().lowercase() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+
+    /**
+     * The size that the guide states for a package of the built-in index, in bytes.
+     *
+     * The guide writes the number with the separators that the reader may read; the digits
+     * of the cell are the number of bytes.
+     */
+    private fun sizeInTheGuide(manifest: ModelPackageManifest): Long? {
+        val number = Regex("[0-9][0-9\\s,_]*").find(cellOfTheRow(manifest, COLUMN_SIZE))
+        if (number == null) {
+            return null
+        }
+        return number.value.filter { it.isDigit() }.toLongOrNull()
+    }
+
+    /**
+     * The cell of the row of the guide that describes a package of the built-in index.
+     *
+     * The column is found by the word of the header of the table: the name of the column is
+     * the fact, the order of the columns is only the shape of the table.
+     */
+    private fun cellOfTheRow(manifest: ModelPackageManifest, column: String): String {
+        val row = rowOfTheGuide(manifest)
+        assertTrue(
+            "the guide holds no row for the package " + manifest.name + " of the built-in index",
+            row != null,
+        )
+        val header = row!!.header
+        val index = header.indexOfFirst { it.lowercase().contains(column) }
+        assertTrue(
+            "the table of the guide has no column of " + column + " for the package " +
+                manifest.name,
+            index >= 0,
+        )
+        assertTrue(
+            "the row of the package " + manifest.name + " holds no cell of " + column,
+            index < row.cells.size,
+        )
+        return unquote(row.cells[index])
+    }
+
+    /**
+     * The row of the guide that describes a package of the built-in index, with the header
+     * of the table that holds it.
+     */
+    private fun rowOfTheGuide(manifest: ModelPackageManifest): GuideRow? {
+        for (table in tablesOfTheGuide()) {
+            for (row in table) {
+                if (row.any { unquote(it) == manifest.name }) {
+                    return GuideRow(table.first(), row)
+                }
+            }
+        }
+        return null
+    }
+
+    /**
+     * The tables of the guide: the blocks of lines that begin with a bar.
+     *
+     * The first line of a block is the header of the table: it names the columns.
+     */
+    private fun tablesOfTheGuide(): List<List<List<String>>> {
+        val tables = mutableListOf<List<List<String>>>()
+        var table = mutableListOf<List<String>>()
+
+        for (line in guide().split(Regex("\\r?\\n"))) {
+            if (line.trim().startsWith("|")) {
+                table.add(cellsOfLine(line))
+            } else if (table.isNotEmpty()) {
+                tables.add(table)
+                table = mutableListOf()
+            }
+        }
+        if (table.isNotEmpty()) {
+            tables.add(table)
+        }
+
+        return tables
+    }
+
+    /**
+     * The cells of a line of a table.
+     *
+     * The bars of the line hold the cells: the empty pieces at the two ends are dropped,
+     * and every cell is trimmed.
+     */
+    private fun cellsOfLine(line: String): List<String> =
+        line.trim().split("|").drop(1).dropLast(1).map { it.trim() }
+
+    /**
+     * The value of a cell, without the marks of the document.
+     */
+    private fun unquote(value: String): String =
+        value.trim().replace("`", "").trim()
+
+    /**
+     * The key of a license: the name of the license without its case and without the
+     * separators of the writing.
+     *
+     * The license is a closed value: the guide may write it as CC-BY-SA-4.0 or as
+     * CC BY SA 4.0, but the NAME of the license may not change. The key keeps the family
+     * of the license and its version: CC-BY-NC-4.0 is another key than CC-BY-SA-4.0.
+     */
+    private fun licenseKey(license: String): String =
+        license.trim().trimEnd('.').uppercase().replace(Regex("[\\s_-]"), "")
 }
