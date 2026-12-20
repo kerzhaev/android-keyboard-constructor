@@ -22,11 +22,11 @@ Live status of the constructor project. Updated at every wave boundary by the or
 ## Compile status
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
-APK (51 904 318 bytes after the wave 26) and compiles the native code for arm64-v8a, armeabi-v7a,
+APK (51 904 278 bytes after the wave 27) and compiles the native code for arm64-v8a, armeabi-v7a,
 x86 and x86_64: all four ABIs are inside the APK. The unit tests of the whole repository run green:
-**883 tests, 0 failures, 0 errors, 0 skipped** in 71 suites. The last full run on the merged tree
-(after the merge of T88) took 2m 19s (`BUILD SUCCESSFUL`); the APK was built on the
-same tree in a separate run of 28s.
+**884 tests, 0 failures, 0 errors, 0 skipped** in 71 suites. The last full run on the merged tree
+(after the merge of T89) took 2m 13s (`BUILD SUCCESSFUL`); the APK was built on the
+same tree in a separate run of 26s.
 
 The tracked sources are now **pristine**: the temporary stubs of `EmojiAction.kt` and
 `xlm/ModelPaths.kt` were replaced by local placeholder resources (`java/res/raw/emoji_i18n.bin` and
@@ -2350,3 +2350,47 @@ about the tree, in which the debt M-3 is still open, and that one is the decisio
 - The numbers of the merged tree: 883 tests in 71 suites with 0 failures, 0 errors and 0
   skipped; the inventory holds 155 files (the repair added no file to the tree); the APK of that tree is
   51 904 318 bytes.
+
+## Wave 27 (the guide names every loopback host, and the field guard does not pass vacuously)
+
+The independent review RV17 (the wave 26 and the contract clauses that no earlier review had checked,
+range `1b78706..b90a80f`) returned REJECT: 0 BLOCKER, 2 MAJOR, 3 MINOR. Its report is
+`tmp-dl/report-RV17.md`. This wave closes the two MINOR findings that no decision of the owner was
+needed for; the two MAJOR findings and the ShareAlike finding remain OPEN and wait for the owner.
+
+- T89 (commit `940bd90`, merged `4b15660`): F-3 was a short enumeration in the guide. The guide
+  named three loopback hosts where the code allows four. All three enumerations (the endpoint rule at
+  the old lines 77-78, the recognition rule at 487 and the local-server paragraph at 526) now name
+  `localhost`, `127.0.0.1`, `::1` and `0:0:0:0:0:0:0:1` literally. The new test
+  `everyEnumerationOfTheHostsOfTheRuleInTheGuideNamesEveryHostOfTheRule` takes the set from the product
+  accessor `ProviderEndpoint.loopbackHosts` and checks each guide unit separately: a unit that names
+  one host of the rule must name all of them. The test is not satisfied by another place of the guide.
+- T89 also closes F-5. The four field tests of the wave 26 used to loop over the built-in index and
+  made no assertion when it was empty. Each now checks BOTH directions: every package of the index is
+  named in the guide with the right author, licence, languages and size; and every package named by the
+  guide's table is held by that same index (through `manifestThatHolds`). The legitimate empty state
+  (empty index and a guide that names no package) stays GREEN for the guide tests. The six older guide
+  tests were not changed; the model values are still not hardcoded; the index is still read once,
+  through the product checker `BuiltInCatalogIndex.manifests(...)`.
+- What the takeover found before the merge: the handed-over T89 commit `cd4022a` had been made during
+  the interrupted licence mutation and contained `CC-BY-NC-4.0` in the guide. The hand-over report also
+  said that the proof was complete when the journal stopped in MU-3a. The orchestrator restored the
+  guide from `tmp-dl/t89-baseline/user-guide.md`, amended the single T89 commit to `940bd90`, and ran
+  the missing proofs in the corrected branch. The final tree keeps `CC-BY-SA-4.0` in both the guide and
+  the index. The first log, the correction report and the completion log are preserved outside the git:
+  `tmp-dl/log-T89-mutations.log`, `tmp-dl/report-T89-correction.md`,
+  `tmp-dl/log-T89-completions.log`.
+- The corrected proof (counters from the XML reports of the T89 branch): 884 tests in 71 suites,
+  0 failures, 0 errors and 0 skipped. MU-1 (empty index) fails 8 tests, among them all four new
+  bidirectional field tests; MU-2 (long IPv6 host removed only from the old line 487) fails exactly
+  the new loopback test; each of MU-3a..MU-3d (licence, size, author, languages) fails exactly one
+  field test; MU-4 (empty index together with a guide that names no package) leaves all guide tests
+  green. Every control after restoration is green, and the guide and index hashes are restored byte
+  for byte after each mutation.
+- The findings that still wait for the owner: F-1 = the debt M-3 (eleven proofs read implementation
+  source; the exception is not declared), F-2 = checks 7, 9 and 10 of the model rest in the tree only
+  on the hardcoded `deviceCheckDone` flag and an older APK witness, and F-4 = the conditions of the
+  ShareAlike licence are not checked in the tree.
+- The numbers of the merged tree: 884 tests in 71 suites with 0 failures, 0 errors and 0
+  skipped; the inventory holds 155 files (T89 added no file to the tree); the APK of that tree
+  is 51 904 278 bytes.
