@@ -722,7 +722,7 @@ other sections of this file.
   of the elements that the check accepted.
 - Until the models are chosen and verified, the index holds NO element: `{"packages": []}` is a valid
   state of the mechanism. The product shows the user a message that says that there is no verified
-  model yet for this language and that the local models and the own source are available. This state
+  model yet in the catalog and that the local models and the own source are available. This state
   means that the mechanism of the catalog is ready; it does NOT mean that the filling of the catalog
   is done.
 - No fictitious URL, no invented license, no demonstration sha256 and no unverified manifest go into
