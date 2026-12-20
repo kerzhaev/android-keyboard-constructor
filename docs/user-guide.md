@@ -188,11 +188,23 @@ sha256 must be the sha256 of a file, the author and the license must be named an
 be defined and not contradictory. A broken element is not dropped silently: the index as a whole
 is refused and the screen says that the catalog could not be read.
 
-**The built-in index holds no package at the moment.** The file is `{"packages": []}`: the models
-are not chosen and verified yet. The screen therefore shows the message of the product: "The catalog
-holds no verified model yet. The models of the device and your own source are available." The message
-speaks about the catalog itself and names no language, because the built-in index holds no element at
-all. The mechanism of the catalog is ready; the filling of the catalog is not done.
+**The built-in index holds one package.** The file `java/assets/model-catalog.json` holds one
+element: the package `daen-xbu-q6_k`, the model of the suggestions.
+
+| The package of the built-in index | The author | The license of the artifact | The languages | The size of the file |
+|---|---|---|---|---|
+| `daen-xbu-q6_k` | MrBob1337 | CC-BY-SA-4.0 | da, en | 54 763 904 bytes |
+
+The license of the artifact is the one that the publisher declared. The fork does not carry the
+file of the model and does not mirror it: the index names the address of the publisher, pinned to
+a commit, and the checksum of the file. The user downloads the file from the address of the
+publisher.
+
+The message of the product "The catalog holds no verified model yet. The models of the device and
+your own source are available." is what the screen shows when the built-in index holds nothing at
+all. That is not the state of this build: the index of this build holds the package above. The
+message speaks about the catalog itself and names no language, because the index is checked as a
+whole.
 
 The manager of the models asks nothing of the network when it opens: the reading of the built-in
 index, the listing of the catalog, the listing of the library and the change of the source make no
@@ -203,7 +215,8 @@ download: the download happens only when the user asks for it.
 
 The screen has two buttons:
 
-* **Built in catalog** - the packages that the application ships.
+* **Built in catalog** - the packages of the built-in index: the application ships the index and
+  not the files of the models.
 * **Your own url** - the url that the user gives. The url must point to the MANIFEST of a package
   (a JSON document), not to its payload. The manifest is read with a limit of one megabyte and it
   is parsed with `ModelPackageValidator`; the payload is then installed by the downloader of the
@@ -523,23 +536,18 @@ forbids the plain http for every other host and allows it for the loopback alone
 These are the limits of this build. They are stated here so that nobody waits for a feature that
 is not there.
 
-1. **The built-in catalog of the packages is empty.** The file `java/assets/model-catalog.json`
-   holds no element (`{"packages": []}`): the models are not chosen and verified yet. The source
-   "Built in catalog" therefore shows the message "The catalog holds no verified model yet. The
-   models of the device and your own source are available.", and only the source "Your own url"
-   brings a package. The message speaks about the catalog itself and names no language.
-2. **The models are never updated by themselves.** There is no automatic check of the updates of the
+1. **The models are never updated by themselves.** There is no automatic check of the updates of the
    models and no automatic download: the user asks for the download of a package every time.
-3. **The own source is only the url of a manifest.** The import of a custom catalog from a JSON
+2. **The own source is only the url of a manifest.** The import of a custom catalog from a JSON
    file and the connection of a custom remote catalog are not there: the manager of the models
    reads the built-in index and the url that the user gives.
-4. **The statistics count three decisions only.** The counters are fed by the real flow of the
+3. **The statistics count three decisions only.** The counters are fed by the real flow of the
    input: a suggestion the user took from the strip, a word the user typed that was not a
    suggestion, and a correction of the keyboard that the user undid. What is still not counted:
    the replacement of a correction by the user inside a word (the move of the cursor erases the
    only record of the correction), the autocorrection that the user left alone, the path of the
    swipe and the words of the applications.
-5. **The local language model of the constructor is not plugged into the suggestions.** The
+4. **The local language model of the constructor is not plugged into the suggestions.** The
    candidates of the local language model reach the suggestion strip through the upstream path of
    the product; the engine `local_lm` is written but is not published by the product path in this
    build.
