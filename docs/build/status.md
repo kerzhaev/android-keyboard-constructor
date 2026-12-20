@@ -2015,7 +2015,7 @@ of the catalog are verified one by one").
 |---|---|---|---|
 | T75 | the manager of the models: what is on the device, the catalog, the own sources | `agent/T75` | **merged** - `c458b3d`, merged as `7788843` |
 | T78 | the guide of the user describes the build that exists | `agent/T78` | **merged** - `b68190f` |
-| T79 | the acceptance suite gains the points of the waves 20 and 21 | `agent/T79` | in work |
+| T79 | the acceptance suite gains the points of the waves 20 and 21 | `agent/T79` | **merged** - `3de84dc`, merged as `53d48bd` |
 | T80 | the models of the catalog are checked on the device | `agent/T80` | in work |
 | T81 | the version of the build is a real one | `agent/T81` | **merged** - `78c2780`, merged as `44eb4d6` |
 
