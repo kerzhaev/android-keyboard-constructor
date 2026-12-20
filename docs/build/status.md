@@ -22,10 +22,10 @@ Live status of the constructor project. Updated at every wave boundary by the or
 ## Compile status
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
-APK (51 904 302 bytes after the wave 24) and compiles the native code for arm64-v8a, armeabi-v7a,
+APK (51 904 914 bytes after the wave 25) and compiles the native code for arm64-v8a, armeabi-v7a,
 x86 and x86_64: all four ABIs are inside the APK. The unit tests of the whole repository run green:
-**876 tests, 0 failures, 0 errors, 0 skipped** in 71 suites. The last full run on the merged tree
-(after the merge of T85 and T86) took 2m 45s (`BUILD SUCCESSFUL`); the APK was built on the
+**879 tests, 0 failures, 0 errors, 0 skipped** in 71 suites. The last full run on the merged tree
+(after the merge of T87) took 2m 31s (`BUILD SUCCESSFUL`); the APK was built on the
 same tree in the same run.
 
 The tracked sources are now **pristine**: the temporary stubs of `EmojiAction.kt` and
@@ -2273,3 +2273,41 @@ closes the texts of the screens and the blind proof of the wave 19.
 - **The real numbers of the tests of the merged tree: 876 tests in 71 suites, 0 failures,
   0 errors, 0 skipped** (the counters of the XML reports of the merged tree). The APK of that tree is
   **51 904 302 bytes**.
+
+## Wave 25 (the guide of the user is in step with the index of the models, and the review RV15 is answered)
+
+The independent review RV15 returned REJECT with two MAJOR and four MINOR findings. This wave closes
+the MAJOR that the drift of the guide opens, and it records the state of every finding.
+
+- T87 (merged `cb07761` -> `5dbd288`): the guide of the user was out of step with the tree in two
+  places - it said that the built-in index holds no package and that the file is `{"packages": []}`,
+  while the wave 23 put the verified model `daen-xbu-q6_k` into that index. The guide now names the
+  model, its author (MrBob1337), its license (CC-BY-SA-4.0), its languages (da, en) and its size, and
+  says that the fork only names the address of the publisher and that the user downloads the file.
+  The first point of the list "What the user cannot do yet" (the built-in catalog is empty) was
+  removed and the list renumbered: the contract demands that the list holds only the real limits of
+  this build.
+  The proof that makes this drift impossible: three new tests check the guide against the REAL index
+  `java/assets/model-catalog.json` - a DECLARATION of the product, the one exception of the rule "a
+  test that reads the source is not a proof". The guide may not claim that the index holds no element
+  while the index holds one, it must name every package of the index, and it must name no model that
+  the index does not hold. The old wording makes two of the three tests fail.
+- F-5: the report of T84 did not exist (that task was done by the agent that took the handover, so it
+  had no task report of its own). The report `tmp-dl/report-T84.md` now exists and states what the task
+  did, which commit it is and where its evidence is.
+- F-3: the clause of the wave 20 of the contract quoted the old wording of the message of the empty
+  catalog, so the contract contradicted itself after the repair of the wave 24. The clause now quotes
+  the message as the product shows it.
+- The findings that stay OPEN: F-2 (the guard of the legacy key of the threshold reads the SOURCE of
+  the files of the implementation and the exception is not declared in the frozen contract - the debt
+  of M-3 GREW instead of closing, the decision belongs to the owner), F-4 (the checks 9 and 10 of the
+  model are asserted in the tree by a hardcoded flag, the evidence of the device is outside the tree),
+  F-6 (the conditions of the licence of ShareAlike for a product that is sold are not checked in the
+  tree - the decision of the owner).
+- What the review confirmed by its own measurement: the mutation M-6 of the review RV14 (a new English
+  sentence in a compiled class of a screen of the fork) NOW FAILS the proof of the wave 19 - before
+  the repair of T85 it left 136 tests of 11 suites green. Both mutations of T86 fail their tests.
+  The numbers of the tree are 879 tests in 71 suites with 0 failures, 0 errors and 0
+  skipped; the inventory holds 155 files of the fork and the NOTICE is clean in both directions; the
+  sha256, the size, the license and the languages of the model match the live API of the publisher,
+  and the file that the device used is the file of the publisher byte for byte.
