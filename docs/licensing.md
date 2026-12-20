@@ -94,187 +94,193 @@ header. The header is the block that opens the file:
 
 The full text of the Apache-2.0 license is in `NOTICE`, after the notice of the modification.
 
-### The files that carry the header
-
-The constructor project added 150 files to the tree and EVERY one of them carries the SPDX header:
-
-* the engine layer, 35 files:
+### The files that carry the header
+
+The constructor project added 150 files to the tree and EVERY one of them carries the SPDX header:
+
+* the engine layer, 35 files:
   `java/src/org/futo/inputmethod/latin/engine/AutocorrectThresholdMigration.kt`,
 
   `java/src/org/futo/inputmethod/latin/engine/BuiltInCatalogIndex.kt`,
 
-  `java/src/org/futo/inputmethod/latin/engine/EngineRegistry.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/EngineWiring.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/ModelPackageManifest.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/EngineRegistry.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/EngineWiring.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/ModelPackageManifest.kt`,
   `java/src/org/futo/inputmethod/latin/engine/ModelPackagePurpose.kt`,
 
-  `java/src/org/futo/inputmethod/latin/engine/OfflineSwitchPublisher.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/ProviderSettings.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/SuggestEngine.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/SuggestRequest.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/SuggestionCandidate.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/asr/AsrModelPackage.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/asr/AsrProvider.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/asr/AsrRegistry.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/asr/AsrServerClient.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/asr/AsrTranscriber.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/fusion/FusionPolicy.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/fusion/SuggestionFusion.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/impl/LocalDictionaryEngine.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/impl/LocalLmEngine.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/models/ModelPackage.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/models/ModelPackageDownloader.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/models/ModelPackageValidator.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/policy/PolicyParams.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/provider/ProviderEndpoint.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/provider/ProviderExceptions.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/provider/ProviderHttpClient.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/provider/ProviderModels.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/provider/ProviderRequestLog.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/provider/RemoteProviderEngine.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/quality/SuggestionQualityStore.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/transform/RemoteTransformEngine.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/transform/TextTransformEngine.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/transform/TextTransformRequest.kt`,
-  `java/src/org/futo/inputmethod/latin/engine/transform/TextTransformResult.kt`,
-* the layer of the synthesis of the speech, 5 files:
-  `java/src/org/futo/inputmethod/latin/tts/AndroidTtsEngine.kt`,
-  `java/src/org/futo/inputmethod/latin/tts/RemoteTtsEngine.kt`,
-  `java/src/org/futo/inputmethod/latin/tts/TtsEngine.kt`,
-  `java/src/org/futo/inputmethod/latin/tts/TtsRequest.kt`,
-  `java/src/org/futo/inputmethod/latin/tts/TtsVoice.kt`,
-* the network guard, 3 files:
-  `java/src/org/futo/inputmethod/latin/network/HttpTransportRules.kt`,
-  `java/src/org/futo/inputmethod/latin/network/NetworkPolicy.kt`,
-  `java/src/org/futo/inputmethod/latin/network/OfflineGuard.kt`,
-* the screens, 24 files:
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/constructor/ConstructorMenu.kt`,
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogList.kt`,
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogUiState.kt`,
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogViewModel.kt`,
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderLogScreen.kt`,
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderLogViewModel.kt`,
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderSettingsScreen.kt`,
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderSettingsWrites.kt`,
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderUiState.kt`,
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderViewModel.kt`,
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/quality/QualityScreen.kt`,
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/transform/TransformSettings.kt`,
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/transform/TransformUiState.kt`,
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/transform/TransformViewModel.kt`,
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/tts/MediaPlayerSpeechPlayer.kt`,
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/tts/SpeechPlayer.kt`,
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/tts/TtsSettings.kt`,
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/tts/TtsUiState.kt`,
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/tts/TtsViewModel.kt`,
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrModelProvider.kt`,
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrProviderSettings.kt`,
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrProviderUiState.kt`,
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrProviderViewModel.kt`,
-  `java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/ServerAsrTranscriber.kt`,
-* the resources of the constructor, 2 files:
-  `java/res/drawable/ic_constructor.xml`,
-  `java/res/xml/network_security_config.xml`,
-* the resolver of the model options, 2 files:
-  `java/src/org/futo/inputmethod/latin/uix/actions/TransformAction.kt`,
-  `java/src/org/futo/inputmethod/latin/xlm/InstalledModelResolver.kt`,
-* the seam of the voice input, 3 files:
-  `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/RemoteTranscriber.kt`,
-  `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/TranscriptionPolicy.kt`,
-  `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/VoiceDeliveryPolicy.kt`,
-* the unit tests, 67 files under `src/test/java/org/futo/inputmethod/`:
-  `src/test/java/org/futo/inputmethod/constructor/AcceptanceSuiteTest.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/OfflineSwitchPublisher.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/ProviderSettings.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/SuggestEngine.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/SuggestRequest.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/SuggestionCandidate.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/asr/AsrModelPackage.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/asr/AsrProvider.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/asr/AsrRegistry.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/asr/AsrServerClient.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/asr/AsrTranscriber.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/fusion/FusionPolicy.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/fusion/SuggestionFusion.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/impl/LocalDictionaryEngine.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/impl/LocalLmEngine.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/models/ModelPackage.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/models/ModelPackageDownloader.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/models/ModelPackageValidator.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/policy/PolicyParams.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/provider/ProviderEndpoint.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/provider/ProviderExceptions.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/provider/ProviderHttpClient.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/provider/ProviderModels.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/provider/ProviderRequestLog.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/provider/RemoteProviderEngine.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/quality/SuggestionQualityStore.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/transform/RemoteTransformEngine.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/transform/TextTransformEngine.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/transform/TextTransformRequest.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/transform/TextTransformResult.kt`,
+* the layer of the synthesis of the speech, 5 files:
+  `java/src/org/futo/inputmethod/latin/tts/AndroidTtsEngine.kt`,
+  `java/src/org/futo/inputmethod/latin/tts/RemoteTtsEngine.kt`,
+  `java/src/org/futo/inputmethod/latin/tts/TtsEngine.kt`,
+  `java/src/org/futo/inputmethod/latin/tts/TtsRequest.kt`,
+  `java/src/org/futo/inputmethod/latin/tts/TtsVoice.kt`,
+* the network guard, 3 files:
+  `java/src/org/futo/inputmethod/latin/network/HttpTransportRules.kt`,
+  `java/src/org/futo/inputmethod/latin/network/NetworkPolicy.kt`,
+  `java/src/org/futo/inputmethod/latin/network/OfflineGuard.kt`,
+* the screens, 24 files:
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/constructor/ConstructorMenu.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogList.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogUiState.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogViewModel.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderLogScreen.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderLogViewModel.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderSettingsScreen.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderSettingsWrites.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderUiState.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderViewModel.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/quality/QualityScreen.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/transform/TransformSettings.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/transform/TransformUiState.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/transform/TransformViewModel.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/tts/MediaPlayerSpeechPlayer.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/tts/SpeechPlayer.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/tts/TtsSettings.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/tts/TtsUiState.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/tts/TtsViewModel.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrModelProvider.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrProviderSettings.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrProviderUiState.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrProviderViewModel.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/ServerAsrTranscriber.kt`,
+* the resources of the constructor, 2 files:
+  `java/res/drawable/ic_constructor.xml`,
+  `java/res/xml/network_security_config.xml`,
+* the resolver of the model options, 2 files:
+  `java/src/org/futo/inputmethod/latin/uix/actions/TransformAction.kt`,
+  `java/src/org/futo/inputmethod/latin/xlm/InstalledModelResolver.kt`,
+* the seam of the voice input, 3 files:
+  `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/RemoteTranscriber.kt`,
+  `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/TranscriptionPolicy.kt`,
+  `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/VoiceDeliveryPolicy.kt`,
+* the unit tests, 67 files under `src/test/java/org/futo/inputmethod/`:
+  `src/test/java/org/futo/inputmethod/constructor/AcceptanceSuiteTest.kt`,
   `src/test/java/org/futo/inputmethod/constructor/AutocorrectThresholdMigrationTest.kt`,
 
   `src/test/java/org/futo/inputmethod/constructor/BuiltInCatalogIndexTest.kt`,
 
-  `src/test/java/org/futo/inputmethod/constructor/InternetPermissionTest.kt`,
+  `src/test/java/org/futo/inputmethod/constructor/InternetPermissionTest.kt`,
   `src/test/java/org/futo/inputmethod/constructor/ModelPackagePurposeAcceptanceTest.kt`,
 
-  `src/test/java/org/futo/inputmethod/constructor/NetworkSecurityConfigTest.kt`,
+  `src/test/java/org/futo/inputmethod/constructor/NetworkSecurityConfigTest.kt`,
   `src/test/java/org/futo/inputmethod/constructor/ProviderLogPrefixTest.kt`,
   `src/test/java/org/futo/inputmethod/constructor/ScreenTextsTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/engine/EngineWiringRequestValuesTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/engine/EngineWiringTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/engine/NetworkSwitchSingleWriterTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/engine/OfflineSwitchPublisherTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/engine/ProviderSettingsKeysTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/engine/asr/AsrProviderTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/engine/asr/AsrServerConfigDeadlineTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/engine/asr/AsrTranscriberTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/engine/fusion/FusionPolicyTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/engine/impl/LocalDictionaryEngineTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/engine/impl/LocalLmEngineTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/engine/models/ModelPackageDownloaderTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/EngineWiringRequestValuesTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/EngineWiringTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/NetworkSwitchSingleWriterTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/OfflineSwitchPublisherTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/ProviderSettingsKeysTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/asr/AsrProviderTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/asr/AsrServerConfigDeadlineTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/asr/AsrTranscriberTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/fusion/FusionPolicyTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/impl/LocalDictionaryEngineTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/impl/LocalLmEngineTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/models/ModelPackageDownloaderTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/models/ModelPackagePurposeTest.kt`,
 
-  `src/test/java/org/futo/inputmethod/latin/engine/models/ModelPackageValidatorTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/models/ModelPackageValidatorTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/models/ModelPackageVersionCompatibilityTest.kt`,
 
-  `src/test/java/org/futo/inputmethod/latin/engine/policy/PolicyOptionsContractTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/engine/policy/PolicyParamsTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/engine/provider/ProviderEndpointTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/engine/provider/ProviderModelsTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/engine/provider/ProviderRequestLogTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/engine/provider/RemoteProviderEngineTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/engine/quality/SuggestionQualityRecorderTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/engine/quality/SuggestionQualityStoreTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/engine/transform/RemoteTransformEngineTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/network/HttpTransportRulesTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/network/HttpUrlConnectionBuilderOfflineTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/network/OfflineGuardTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/tts/RemoteTtsEngineTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/tts/TtsEngineSelectorTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/tts/TtsSecurityTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/uix/SettingsImportOfflineSwitchTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/uix/actions/TransformActionTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/uix/settings/NavigationTarget.kt`,
-  `src/test/java/org/futo/inputmethod/latin/uix/settings/SettingsNavigatorTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/AdvancedParametersThresholdKeyTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/HomeConstructorRowTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/constructor/ConstructorMenuTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/policy/PolicyOptionsContractTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/policy/PolicyParamsTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/provider/ProviderEndpointTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/provider/ProviderModelsTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/provider/ProviderRequestLogTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/provider/RemoteProviderEngineTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/quality/SuggestionQualityRecorderTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/quality/SuggestionQualityStoreTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/transform/RemoteTransformEngineTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/network/HttpTransportRulesTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/network/HttpUrlConnectionBuilderOfflineTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/network/OfflineGuardTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/tts/RemoteTtsEngineTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/tts/TtsEngineSelectorTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/tts/TtsSecurityTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/SettingsImportOfflineSwitchTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/actions/TransformActionTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/NavigationTarget.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/SettingsNavigatorTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/AdvancedParametersThresholdKeyTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/HomeConstructorRowTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/constructor/ConstructorMenuTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogPurposeTest.kt`,
 
-  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogViewModelTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderLogContentTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderViewModelTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderWriteScopeTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/quality/QualityScreenTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/transform/TransformViewModelTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/tts/TtsSpeechPlaybackTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/tts/TtsViewModelTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrModelProviderTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrProviderViewModelTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogViewModelTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderLogContentTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderViewModelTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderWriteScopeTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/quality/QualityScreenTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/transform/TransformViewModelTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/tts/TtsSpeechPlaybackTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/tts/TtsViewModelTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrModelProviderTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrProviderViewModelTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrPurposeTest.kt`,
 
-  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrServerModeProductPathTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrServerScreenStateTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/ServerAsrTranscriberTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/TranscriptionPolicyTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/VoiceDeliveryPolicyTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/xlm/InstalledModelResolverTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/xlm/LanguageModelPolicyTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/xlm/ModelOptionsResolverTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrServerModeProductPathTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrServerScreenStateTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/ServerAsrTranscriberTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/TranscriptionPolicyTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/VoiceDeliveryPolicyTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/xlm/InstalledModelResolverTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/xlm/LanguageModelPolicyTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/xlm/ModelOptionsResolverTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/xlm/ModelPurposeResolverTest.kt`,
 
-  `src/test/java/org/futo/inputmethod/licenses/NoticeComponentsTest.kt`,
-* the documents, 6 files under `docs/`:
-  `docs/architecture.md`,
-  `docs/build/baseline.md`,
-  `docs/build/status.md`,
-  `docs/licensing.md`,
-  `docs/parallel/contracts.md`,
-  `docs/user-guide.md`,
-* the tools of the agents, 3 files under `tools/agent/`:
-  `tools/agent/README.md`,
-  `tools/agent/prompt-template.md`,
-  `tools/agent/wt.ps1`,
-
-### The files where the header is missing
-
-There is no such file. Every file that this fork added carries the header, the documents
-included: the markdown files of `docs/` carry it in the HTML comment form, and the three
-files of `tools/agent/` carry it as well.
+  `src/test/java/org/futo/inputmethod/licenses/NoticeComponentsTest.kt`,
+* the documents, 6 files under `docs/`:
+  `docs/architecture.md`,
+  `docs/build/baseline.md`,
+  `docs/build/status.md`,
+  `docs/licensing.md`,
+  `docs/parallel/contracts.md`,
+  `docs/user-guide.md`,
+* the tools of the agents, 3 files under `tools/agent/`:
+  `tools/agent/README.md`,
+  `tools/agent/prompt-template.md`,
+  `tools/agent/wt.ps1`,
+
+### The files where the header is missing
+
+There is exactly one: `java/assets/model-catalog.json`. It is a data file of the product
+(the built-in index of the model packages) and the JSON format has no comments, so the SPDX
+header cannot be written in it. The file is a work of the fork and it is released under
+Apache-2.0 like the other files of the fork: it is named here because the inventory of the
+files with the header cannot name it.
+
+Every other file that this fork added carries the header, the documents included: the markdown
+files of `docs/` carry it in the HTML comment form, and the three files of `tools/agent/`
+carry it as well.
 
 ## The rule of the repository
 
@@ -292,7 +298,7 @@ The section **"License split"** of `NOTICE` states the split of the licenses: ev
 inherited from FUTO Keyboard stays under the FUTO Source First License 1.1, the original AOSP
 LatinIME code up to commit `d847619a2b48945465f840b8d81644fa455cc115` stays under Apache-2.0,
 and the modules added by the fork are released under Apache-2.0 with the SPDX header. The list of
-the modules in `NOTICE` names EVERY file that this fork added: the engine layer, the network
+the modules in `NOTICE` names EVERY file that this fork added that carries the header: the engine layer, the network
 guard, the synthesis of the speech, the screens of the constructor, of the model packages, of the
 provider, of the quality, of the rewriting, of the synthesis and of the recognition, the actions
 of the constructor, the policies of the recognition, the resolver of the installed packages, the
@@ -302,8 +308,9 @@ header: where a directory holds files of the upstream as well, the NOTICE names 
 fork one by one, and the files of the upstream that live in the same directories are NOT covered
 by it. In particular `java/src/org/futo/inputmethod/latin/network/HttpUrlConnectionBuilder.java`
 belongs to the upstream project and keeps the license of the upstream: the NOTICE names it in
-none of its paths. A file of the fork outside of the paths of the NOTICE would be a defect: the
-inventory above names all 150 of them.
+none of its paths. A file of the fork that carries the header and is outside of the paths of the NOTICE would be a defect: the
+inventory above names all 150 of them. The one file of the fork that cannot carry the header is a data
+file of the product, `java/assets/model-catalog.json`: it is named in the section above.
 
 The last line of `NOTICE` is a separate attribution: "Includes Dictionaries © Lexiteria LLC.
 Used by permission."

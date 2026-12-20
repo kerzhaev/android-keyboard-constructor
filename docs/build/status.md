@@ -2001,4 +2001,4 @@ and `shouldMigrate`), the direct boot is proved by the code of the path and not 
 the import is proved at the level of `applyImportedPreferences` and not with a real backup archive.
 
 
-**The real numbers of the tests of the fully merged tree: @@TESTS20@@**
+**The real numbers of the tests of the fully merged tree: 825 tests in 66 suites, 0 failures, 0 errors, 0 skipped**
