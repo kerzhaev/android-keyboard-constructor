@@ -9,6 +9,8 @@
 
 package org.futo.inputmethod.constructor
 
+import org.futo.inputmethod.latin.engine.BuiltInCatalogIndex
+import org.futo.inputmethod.latin.engine.ModelPackageManifest
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -20,13 +22,25 @@ import java.io.File
  * and what the product does. The test reads the guide itself, the resources of the
  * application and the files of the tree; it does NOT read the source of the product.
  *
- * The three claims of the test:
+ * The claims of the test:
  *
  *  - the guide does not tell the user that a model is missing FOR A LANGUAGE: the
- *    built in index holds no element at all, therefore no language was ever looked at;
+ *    message of the empty catalog speaks about the catalog itself, because the index
+ *    is checked as a whole;
  *  - the guide quotes the message of the empty catalog exactly as the application
  *    shows it;
- *  - every file that the guide names exists in the tree.
+ *  - every file that the guide names exists in the tree;
+ *  - the guide does not say that the built-in index holds no element when the index of
+ *    the product holds one;
+ *  - the guide names EVERY package of the built-in index, and it names no model that
+ *    the built-in index does not hold.
+ *
+ * The built-in index `java/assets/model-catalog.json` is a DECLARATION of the product:
+ * the application reads it and the checker of the product reads it. Reading it in a
+ * test is therefore the ONE exception of the rule of the project ("a test that reads
+ * the SOURCE of a file is not a proof, with ONE exception: when the file itself is a
+ * declaration - a manifest, a configuration, a resource of the product"). The test
+ * reads the file that the product ships: it does not build it and it does not copy it.
  */
 class UserGuideTest {
 
@@ -37,28 +51,64 @@ class UserGuideTest {
         /** The resources of the application: the declaration of the texts of the screens. */
         const val RESOURCES_FILE = "java/res/values/strings.xml"
 
+        /** The built-in index of the model packages: the declaration of the models. */
+        const val INDEX_FILE = "java/assets/model-catalog.json"
+
         /** The file that marks the root of the repository. */
         const val PRODUCT_FILE = "java/src/org/futo/inputmethod/latin/engine/ModelPackageManifest.kt"
 
         /** The name of the resource of the message of the empty built in catalog. */
         const val EMPTY_MESSAGE_RESOURCE = "catalog_empty_verified"
 
+        /** The content of the empty built-in index: the claim that the index holds nothing. */
+        const val EMPTY_INDEX = "{\"packages\": []}"
+
         /** The roots under which the guide may name a file. */
         val ROOTS = listOf("", "java/src/org/futo/inputmethod/latin/")
+
+        /**
+         * The expressions that say that the built-in index holds no package.
+         *
+         * A sentence that holds one of them describes the STATE of the index of the
+         * build. Such a sentence is a lie when the index of the product holds an
+         * element. The same sentence, with a conditional word, describes the
+         * MECHANISM of the screen: the message of the empty catalog is shown when the
+         * index holds nothing. That sentence is the truth in every build.
+         */
+        val EMPTINESS_EXPRESSIONS = listOf(
+            "holds no package",
+            "no package",
+            "no element",
+            "holds nothing",
+            "is empty",
+            "are empty",
+            "not chosen and verified",
+            "the filling of the catalog is not done",
+        )
+
+        /** The words that make a sentence about the empty index a statement about the mechanism. */
+        val CONDITIONAL = Regex("\\b(when|whenever|if|would|should|unless)\\b")
+
+        /** The subjects of the emptiness: the index and the catalog of the models. */
+        val SUBJECT = Regex("\\b(index|catalog)\\b")
+
+        /** The shape of the name of a package: lower case letters, digits, dashes and underscores. */
+        val MODEL_NAME = Regex("^[a-z0-9_-]+$")
     }
 
     /**
      * The guide does not speak about a language for the empty catalog.
      *
-     * The built in index holds no element at all: no language was ever looked at,
-     * therefore the guide may not tell the user that a model is missing for a language.
+     * The message of the empty catalog speaks about the catalog itself: the index is
+     * checked as a whole, therefore the guide may not tell the user that a model is
+     * missing for a language.
      */
     @Test
     fun theGuideNamesNoLanguageForTheEmptyCatalog() {
         val guide = normalizedGuide()
 
         assertTrue(
-            "the guide names a language for the empty catalog, but the built in index holds no element at all",
+            "the guide names a language for the empty catalog, but the message of the empty catalog speaks about the catalog itself",
             !guide.contains("for this language"),
         )
     }
@@ -112,6 +162,97 @@ class UserGuideTest {
     }
 
     // ===================================================================================
+    // The guide and the built-in index of the models: the guide speaks about the build
+    // that exists.
+    // ===================================================================================
+
+    /**
+     * The guide does not say that the built-in index holds no element when it holds one.
+     *
+     * The index of the product is a declaration: the guide has to speak about it. The
+     * guide may describe the message of the empty catalog - that message is shown when
+     * the index holds nothing - but it may not say that the index of this build is
+     * empty.
+     */
+    @Test
+    fun theGuideDoesNotSayThatTheBuiltInIndexIsEmpty() {
+        val packages = indexOfTheProduct()
+        if (packages.isEmpty()) {
+            // The empty index may be described: the guide speaks about the state of the build.
+            return
+        }
+
+        val guide = guideWithoutTheQuotedMessage()
+
+        assertTrue(
+            "the guide says that the built-in index is the file " + EMPTY_INDEX +
+                ", but the index of the product holds " + packages.size + " element(s)",
+            !guide.contains(EMPTY_INDEX),
+        )
+
+        val claims = mutableListOf<String>()
+        for (sentence in sentencesOf(guide)) {
+            val expression = EMPTINESS_EXPRESSIONS.firstOrNull { sentence.contains(it) }
+            if (expression == null) {
+                continue
+            }
+            if (!SUBJECT.containsMatchIn(sentence)) {
+                // The sentence speaks about something else: the endpoint, the model of the
+                // provider or the journal. It says nothing about the built-in index.
+                continue
+            }
+            if (CONDITIONAL.containsMatchIn(sentence)) {
+                // The sentence describes the mechanism of the screen, not the state of the build.
+                continue
+            }
+            claims.add("\"" + expression + "\" in: " + sentence)
+        }
+
+        assertTrue(
+            "the guide says that the built-in index holds no element, but the index of the " +
+                "product holds " + packages.size + " element(s): " + claims.joinToString("; "),
+            claims.isEmpty(),
+        )
+    }
+
+    /**
+     * The guide names every package of the built-in index.
+     *
+     * A package of the built-in index is a model of the product: the guide has to name
+     * it, otherwise the user does not know what the catalog of the build holds.
+     */
+    @Test
+    fun theGuideNamesEveryPackageOfTheBuiltInIndex() {
+        val packages = indexOfTheProduct()
+        val guide = guide()
+
+        val missing = packages.filter { !guide.contains("`" + it.name + "`") }.map { it.name }
+
+        assertTrue(
+            "the guide does not name the packages of the built-in index: " + missing.joinToString(", "),
+            missing.isEmpty(),
+        )
+    }
+
+    /**
+     * The guide names no model that the built-in index does not hold.
+     *
+     * The guide may not promise a model that the catalog of the product does not hold.
+     */
+    @Test
+    fun theGuideNamesNoModelThatTheBuiltInIndexDoesNotHold() {
+        val names = indexOfTheProduct().map { it.name }.toSet()
+        val promised = modelNamesNamedByTheGuide()
+
+        val unknown = promised.filter { !names.contains(it) }.sorted()
+
+        assertTrue(
+            "the guide names models that the built-in index does not hold: " + unknown.joinToString(", "),
+            unknown.isEmpty(),
+        )
+    }
+
+    // ===================================================================================
     // The helpers of the test.
     // ===================================================================================
 
@@ -151,6 +292,74 @@ class UserGuideTest {
 
         assertTrue("the resource " + EMPTY_MESSAGE_RESOURCE + " is missing", match != null)
         return match!!.groupValues[1].trim()
+    }
+
+    /**
+     * The manifests of the built-in index of the product.
+     *
+     * The index is read with the checker of the product: an index that the product
+     * refuses is an index that this test cannot speak about.
+     */
+    private fun indexOfTheProduct(): List<ModelPackageManifest> {
+        val file = File(repoRoot(), INDEX_FILE)
+        assertTrue("the built-in index of the product is missing: " + INDEX_FILE, file.isFile)
+        return BuiltInCatalogIndex.manifests(file.readText())
+    }
+
+    /**
+     * The guide without the message of the empty catalog.
+     *
+     * The message is a QUOTATION of the product: it says what the screen shows, and it
+     * is not a claim of the guide about the state of the build.
+     */
+    private fun guideWithoutTheQuotedMessage(): String =
+        normalizedGuide().replace(messageOfTheEmptyCatalog(), "THE MESSAGE OF THE EMPTY CATALOG")
+
+    /**
+     * The sentences of a text: the marks of the bold are removed, and the sentences are
+     * cut at the full stop, the question mark and the exclamation mark.
+     */
+    private fun sentencesOf(text: String): List<String> =
+        text.replace("**", "").split(Regex("(?<=[.!?])\\s+"))
+
+    /**
+     * The names of the models that the guide names.
+     *
+     * The name of a package of the product is made of lower case words and of the tag
+     * of the quantisation: it holds a dash and a digit, and every one of its parts
+     * holds a letter. The other identifiers of the guide (the reasons of the journal,
+     * the keys of the settings, the names of the classes) do not have that shape.
+     */
+    private fun modelNamesNamedByTheGuide(): List<String> {
+        val names = mutableListOf<String>()
+
+        for (token in guide().split(Regex("\\s+"))) {
+            val value = token.trim('`', '"', '\'', '.', ',', ':', ';', '(', ')', '[', ']')
+            if (!isTheNameOfAModel(value)) {
+                continue
+            }
+            if (!names.contains(value)) {
+                names.add(value)
+            }
+        }
+
+        return names
+    }
+
+    /**
+     * Whether the token is the name of a model of the product.
+     */
+    private fun isTheNameOfAModel(token: String): Boolean {
+        if (!MODEL_NAME.matches(token)) {
+            return false
+        }
+        if (!token.contains('-')) {
+            return false
+        }
+        if (!token.any { it.isDigit() }) {
+            return false
+        }
+        return token.split('-').all { part -> part.any { it.isLetter() } }
     }
 
     /**
