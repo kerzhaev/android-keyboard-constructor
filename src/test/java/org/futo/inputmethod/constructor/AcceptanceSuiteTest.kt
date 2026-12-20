@@ -9,7 +9,14 @@
 
 package org.futo.inputmethod.constructor
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.mutablePreferencesOf
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -20,9 +27,12 @@ import org.futo.inputmethod.latin.R
 import org.futo.inputmethod.latin.SuggestedWords.SuggestedWordInfo
 import org.futo.inputmethod.latin.common.ComposedData
 import org.futo.inputmethod.latin.common.InputPointers
+import org.futo.inputmethod.latin.engine.AutocorrectThresholdMigration
+import org.futo.inputmethod.latin.engine.BuiltInCatalogIndex
 import org.futo.inputmethod.latin.engine.CandidateSource
 import org.futo.inputmethod.latin.engine.EngineWiring
 import org.futo.inputmethod.latin.engine.ModelPackageManifest
+import org.futo.inputmethod.latin.engine.ModelPackagePurpose
 import org.futo.inputmethod.latin.engine.ProviderSettings
 import org.futo.inputmethod.latin.engine.ProviderType
 import org.futo.inputmethod.latin.engine.SuggestEngine
@@ -38,6 +48,7 @@ import org.futo.inputmethod.latin.engine.impl.LocalLmEngine
 import org.futo.inputmethod.latin.engine.impl.UserDictionarySource
 import org.futo.inputmethod.latin.engine.models.ModelDownloadRequest
 import org.futo.inputmethod.latin.engine.models.ModelDownloadResponse
+import org.futo.inputmethod.latin.engine.models.ModelPackage
 import org.futo.inputmethod.latin.engine.models.ModelPackageDownloader
 import org.futo.inputmethod.latin.engine.models.ModelPackageDownloadResult
 import org.futo.inputmethod.latin.engine.models.ModelPackageLogger
@@ -53,6 +64,7 @@ import org.futo.inputmethod.latin.engine.provider.ProviderLogger
 import org.futo.inputmethod.latin.engine.provider.ProviderRequestLog
 import org.futo.inputmethod.latin.engine.provider.ProviderSettingsSource
 import org.futo.inputmethod.latin.engine.provider.RemoteProviderEngine
+import org.futo.inputmethod.latin.engine.purpose
 import org.futo.inputmethod.latin.engine.transform.RemoteTransformEngine
 import org.futo.inputmethod.latin.engine.transform.TextTransformEngine
 import org.futo.inputmethod.latin.engine.transform.TextTransformRequest
@@ -73,6 +85,7 @@ import org.futo.inputmethod.latin.tts.TtsHttpTransport
 import org.futo.inputmethod.latin.tts.TtsRequest
 import org.futo.inputmethod.latin.tts.TtsResult
 import org.futo.inputmethod.latin.tts.TtsVoice
+import org.futo.inputmethod.latin.uix.SettingsExporter
 import org.futo.inputmethod.latin.uix.SettingsKey
 import org.futo.inputmethod.latin.uix.settings.AsrProviderScreenRoute
 import org.futo.inputmethod.latin.uix.settings.navigationTargetOf
@@ -82,6 +95,10 @@ import org.futo.inputmethod.latin.uix.settings.pages.constructor.ConstructorNavG
 import org.futo.inputmethod.latin.uix.settings.pages.constructor.ConstructorRoutes
 import org.futo.inputmethod.latin.uix.settings.pages.constructor.ConstructorScreen
 import org.futo.inputmethod.latin.uix.settings.pages.constructor.ConstructorScreens
+import org.futo.inputmethod.latin.uix.settings.pages.modelmanager.CatalogViewModel
+import org.futo.inputmethod.latin.uix.settings.pages.modelmanager.ModelInstallResult
+import org.futo.inputmethod.latin.uix.settings.pages.modelmanager.ModelOptionStore
+import org.futo.inputmethod.latin.uix.settings.pages.modelmanager.ModelPackageGateway
 import org.futo.inputmethod.latin.uix.settings.pages.tts.SpeechPlayer
 import org.futo.inputmethod.latin.uix.settings.pages.tts.TtsEngineChoice
 import org.futo.inputmethod.latin.uix.settings.pages.tts.TtsEngineProvider
@@ -106,6 +123,9 @@ import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrUiState
 import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrWarning
 import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.serverConnectedTipRes
 import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.serverNotConnectedTipRes
+import org.futo.inputmethod.latin.xlm.InstalledModelResolver
+import org.futo.inputmethod.latin.xlm.ModelNotInstalledException
+import org.futo.inputmethod.latin.xlm.ModelOptionsResolver
 import org.futo.voiceinput.shared.types.ModelFileFile
 import org.futo.voiceinput.shared.types.RemoteTranscription
 import org.futo.voiceinput.shared.types.TranscriptionDecision
@@ -208,6 +228,15 @@ import java.util.concurrent.CopyOnWriteArrayList
  *     -> item15_theKeyOfTheUserTravelsInTheHeaderOfTheRequestOnly
  *     -> item15_theFailureOfTheServerFallsBackToTheDeviceAndIsReported
  *     -> item15_theScreenShowsTheTipOfTheServerOnlyWhenTheServerDidNotAnswer
+ * 16. a package has a purpose: the activation refuses the package of the speech and the
+ *     resolver never returns it, even when the stored setting names it
+ *     -> item16_aPackageOfTheSpeechIsNeverAssignedToALanguage
+ * 17. the built-in index is checked strictly: every element of the file of the product is
+ *     valid and no element is dropped silently
+ *     -> item17_theBuiltInIndexOfTheProductIsCheckedStrictly
+ * 18. the threshold of the autocorrection is migrated once, in the store and in the
+ *     import of the settings
+ *     -> item18_theThresholdOfTheAutocorrectionIsMigratedOnce
  *
  * The suite runs on a plain JVM: no Robolectric and no Android runtime. The seams are the ones
  * the product already has:
@@ -225,7 +254,12 @@ import java.util.concurrent.CopyOnWriteArrayList
  *    transport;
  *  - the layer of the rewriting, RemoteTransformEngine, with its transport;
  *  - the screens of the settings, through the stores of their settings and through the
- *    graph of the navigator.
+ *    graph of the navigator;
+ *  - the purpose of a package, ModelPackagePurpose, with the activation of the catalog,
+ *    CatalogViewModel, and the resolver of the models, InstalledModelResolver;
+ *  - the checker of the built-in index, BuiltInCatalogIndex;
+ *  - the migration of the threshold, AutocorrectThresholdMigration, with the import of
+ *    the settings, SettingsExporter.
  *
  * No test performs a real network call: the transport of the provider, the transport of
  * the downloader, the transport of the speech and the transport of the rewriting are
@@ -2108,6 +2142,248 @@ class AcceptanceSuiteTest {
     }
 
     // ===================================================================================
+    // Item 16 of the checklist: a package has a purpose.
+    // ===================================================================================
+
+    /**
+     * A package of the speech is never assigned to a language, and the resolver that
+     * answers which package serves a language never returns it, even when the stored
+     * setting names it.
+     *
+     * The purpose is the one of the product ([ModelPackagePurpose]): it is computed from
+     * the features that the manifest declares, never from the name of the package.
+     *
+     * The proof walks the two paths of the product: the activation of the catalog
+     * ([CatalogViewModel]) refuses the package, and the resolver of the models
+     * ([InstalledModelResolver]) never serves a language with it.
+     *
+     * The last part of the proof is the one that matters for the user: a WRONG setting
+     * that is already on the device must not break the language. The setting names the
+     * package of the speech, the resolver refuses it, and the built-in model of the
+     * language serves the language as before.
+     */
+    @Test
+    fun item16_aPackageOfTheSpeechIsNeverAssignedToALanguage() {
+        // The package of the speech is really on the device: it carries its payload.
+        val storage = temporaryStorage()
+        val directory = File(storage, "whisper-en@3")
+        directory.mkdirs()
+        val payload = File(directory, "whisper-en.gguf")
+        payload.writeText("the payload of the package of the speech", Charsets.UTF_8)
+
+        val speech = manifest(
+            name = "whisper-en",
+            url = "https://example.org/models/whisper-en.bin",
+            features = listOf(AsrModelPackage.FEATURE),
+        )
+        val installed = ModelPackage(
+            manifest = speech,
+            payloadPath = payload.absolutePath,
+            installed = true,
+        )
+
+        // The purpose of the package is the one of the product: the feature of the speech
+        // alone gives the purpose ASR, and the name of the package decides nothing.
+        assertEquals(ModelPackagePurpose.ASR, speech.purpose())
+        assertEquals("asr_v1", AsrModelPackage.FEATURE)
+
+        // The activation refuses the package: nothing is written into the setting of the
+        // models and the refusal is reported.
+        val optionStore = RecordingModelOptionStore()
+        val viewModel = CatalogViewModel(
+            gateway = FakeModelPackageGateway(listOf(installed)),
+            optionStore = optionStore,
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            ioDispatcher = Dispatchers.Unconfined,
+            activationScope = CoroutineScope(Job() + Dispatchers.Unconfined),
+        )
+        viewModel.activate("en", speech)
+
+        assertNull("nothing must be written into the setting", optionStore.written)
+        val refusal = viewModel.state.value.errorMessage
+        assertNotNull("the refusal must be reported", refusal)
+        assertTrue("the refusal must name the purpose: " + refusal, refusal!!.contains("ASR"))
+        assertTrue("no model must be active", viewModel.state.value.activeModels.isEmpty())
+
+        // The resolver never returns the package of the speech: it is not a candidate and
+        // it is not found, even though it is installed and it declares the language.
+        val resolver = InstalledModelResolver(storage, listOf(installed))
+        assertTrue(
+            "the package of the speech must not serve a language",
+            resolver.candidates("en").isEmpty(),
+        )
+        assertNull(
+            "the package of the speech must not be found",
+            resolver.findInstalledModel("en", speech.name),
+        )
+        val failure = runCatching { resolver.resolve("en", speech.name) }.exceptionOrNull()
+        assertTrue(
+            "the resolver must refuse the package of the speech: " + failure,
+            failure is ModelNotInstalledException,
+        )
+
+        // The setting that is already on the device names the package of the speech.
+        val modelDirectory = File(storage, "models")
+        modelDirectory.mkdirs()
+        val builtIn = File(modelDirectory, speech.name + ".gguf")
+        builtIn.writeText("the built-in model of the language", Charsets.UTF_8)
+
+        val resolved = ModelOptionsResolver.resolve(
+            values = listOf("en:" + speech.name),
+            modelDirectory = modelDirectory,
+            storageRoot = storage,
+            installedPackages = { listOf(installed) },
+        )
+
+        // The language of the wrong setting still works: it is served by the built-in
+        // model of the keyboard and it does not break.
+        val model = resolved["en"]
+        assertNotNull("the language of the wrong setting must still work", model)
+        assertEquals(
+            "the built-in model must serve the language",
+            builtIn.absolutePath,
+            model!!.file.absolutePath,
+        )
+    }
+
+    // ===================================================================================
+    // Item 17 of the checklist: the built-in index is checked strictly.
+    // ===================================================================================
+
+    /**
+     * The built-in index of the model packages is checked strictly: every element of the
+     * file of the product is valid, and a broken element is refused AS A WHOLE with the
+     * errors of the elements that failed. No element is ever dropped silently.
+     *
+     * The file `java/assets/model-catalog.json` is a DECLARATION of the product: the
+     * product reads it and the checker of the product checks it. Therefore reading that
+     * very file in the test is the PROOF and not a shortcut: the test does not build the
+     * file of the product, it reads the file that the product ships. A broken element
+     * that would be added to it would break this test.
+     *
+     * The broken index is built inside the test: it is a fixture of the test and not a
+     * file of the product.
+     */
+    @Test
+    fun item17_theBuiltInIndexOfTheProductIsCheckedStrictly() {
+        // The file of the product.
+        val file = File(repoRoot(), "java/assets/model-catalog.json")
+        assertTrue("the built-in index of the product is missing", file.isFile)
+        val index = file.readText()
+
+        // Every element of the file of the product is valid.
+        val errors = BuiltInCatalogIndex.check(index)
+        assertTrue(
+            "the built-in index of the product is broken: " + errors.joinToString("; "),
+            errors.isEmpty(),
+        )
+
+        // No element is dropped silently: the number of the elements of the file is the
+        // number of the elements that the checker accepted.
+        assertEquals(
+            "an element of the built-in index was dropped silently",
+            elementCountOf(index),
+            BuiltInCatalogIndex.manifests(index).size,
+        )
+
+        // A broken index is refused AS A WHOLE, with the errors of the elements that
+        // failed: the good element does not save the broken one.
+        val broken = brokenIndexOfTheTest()
+        val brokenErrors = BuiltInCatalogIndex.check(broken)
+        assertTrue("the broken index must be refused", brokenErrors.isNotEmpty())
+        assertTrue(
+            "the error must name the element that failed: " + brokenErrors,
+            brokenErrors.any { error -> error.contains("element[1]") },
+        )
+
+        val failure = runCatching { BuiltInCatalogIndex.manifests(broken) }.exceptionOrNull()
+        assertTrue(
+            "the broken index must be refused as a whole",
+            failure is IllegalArgumentException,
+        )
+        assertTrue(
+            "the refusal must carry the errors of the elements: " + failure?.message,
+            failure!!.message!!.contains("element[1]"),
+        )
+    }
+
+    // ===================================================================================
+    // Item 18 of the checklist: the threshold of the autocorrection is migrated once.
+    // ===================================================================================
+
+    /**
+     * The threshold of the autocorrection is migrated once: the old key of the upstream is
+     * transferred into the frozen key when the frozen key is absent, the frozen key wins
+     * when it is present, and the old key is removed by the transfer itself, so that the
+     * repeated execution changes nothing.
+     *
+     * The migration is the one of the product ([AutocorrectThresholdMigration]) and it is
+     * the SAME transform in the two paths: the migration of the permanent store and the
+     * import of the settings ([SettingsExporter]). The import transfers the threshold
+     * without a restart of the application, and the publication of `offline_only` after
+     * the import still happens.
+     */
+    @Test
+    fun item18_theThresholdOfTheAutocorrectionIsMigratedOnce() = runBlocking {
+        val oldKey = ProviderSettings.LegacyAutocorrectThreshold.key
+        val newKey = ProviderSettings.AutocorrectThreshold.key
+
+        // The old key of the upstream is transferred into the frozen key when the frozen
+        // key is absent.
+        val transferred = AutocorrectThresholdMigration.transform(
+            mutablePreferencesOf(oldKey to 6.5f),
+        )
+        assertTrue("the frozen key must be written", transferred.contains(newKey))
+        assertEquals(6.5f, thresholdOf(transferred), 0.0f)
+        // The old key is removed by the transfer itself.
+        assertFalse("the old key must be removed", transferred.contains(oldKey))
+
+        // The frozen key wins when it is present, even when it holds the default that was
+        // written explicitly.
+        val frozen = AutocorrectThresholdMigration.transform(
+            mutablePreferencesOf(oldKey to 6.5f, newKey to 4.0f),
+        )
+        assertEquals(4.0f, thresholdOf(frozen), 0.0f)
+        assertFalse("the old key must be removed", frozen.contains(oldKey))
+
+        // The transfer is ONE-TIME: the repeated execution has nothing to transfer any
+        // more and changes nothing.
+        val again = AutocorrectThresholdMigration.transform(transferred)
+        assertEquals(
+            "the repeated execution must not change the set",
+            transferred.asMap().size,
+            again.asMap().size,
+        )
+        assertEquals(6.5f, thresholdOf(again), 0.0f)
+        assertFalse("the old key must stay gone", again.contains(oldKey))
+
+        // The import of the settings transfers the threshold as well, without a restart of
+        // the application.
+        val datastore = FakePreferencesDataStore()
+        val imported = mutablePreferencesOf(
+            oldKey to 6.5f,
+            ProviderSettings.OfflineOnly.key to true,
+        )
+
+        // The state of the process before the import: the network is allowed.
+        assertTrue(NetworkSwitch.isNetworkAllowed())
+
+        SettingsExporter.applyImportedPreferences(imported, datastore)
+
+        val written = datastore.current
+        assertTrue("the threshold must be written under the frozen key", written.contains(newKey))
+        assertEquals(6.5f, thresholdOf(written), 0.0f)
+        assertFalse("the old key must be removed", written.contains(oldKey))
+
+        // The publication of `offline_only` after the import still happens: the state of
+        // the process follows the imported set at once, without a restart.
+        assertFalse(
+            "the offline mode must be published after the import",
+            NetworkSwitch.isNetworkAllowed(),
+        )
+    }
+
+    // ===================================================================================
     // The helpers
     // ===================================================================================
 
@@ -2699,6 +2975,47 @@ class AcceptanceSuiteTest {
     )
 
     /**
+     * The number of the elements of a built-in index: the number of the packages that the
+     * file declares.
+     *
+     * The number is read from the file itself, therefore the comparison with the number
+     * of the accepted elements is a proof and not a tautology.
+     */
+    private fun elementCountOf(index: String): Int {
+        val root = JSON.parseToJsonElement(index).jsonObject
+        return root["packages"]!!.jsonArray.size
+    }
+
+    /**
+     * A broken built-in index, built inside the test.
+     *
+     * The first element is valid and the second one is broken: the checker has a good
+     * element that it could drop, and the refusal must name the element that failed.
+     * The checksum of the second element is not the checksum of a file.
+     */
+    private fun brokenIndexOfTheTest(): String {
+        val good = """{"name":"ml4_q6_k-en","version":3,""" +
+            """"url":"https://example.org/models/ml4_q6_k-en.gguf",""" +
+            """"sha256":"0000000000000000000000000000000000000000000000000000000000000000","size":1024,"license":"MIT",""" +
+            """"author":"the constructor","languages":["en"],"features":["base_v1"],""" +
+            """"tokenizer":"SentencePiece"}"""
+        val broken = """{"name":"ml4_q6_k-de","version":3,""" +
+            """"url":"https://example.org/models/ml4_q6_k-de.gguf",""" +
+            """"sha256":"not-the-checksum-of-a-file","size":1024,"license":"MIT",""" +
+            """"author":"the constructor","languages":["de"],"features":["base_v1"],""" +
+            """"tokenizer":"SentencePiece"}"""
+        return """{"packages":[$good,$broken]}"""
+    }
+
+    /**
+     * The threshold that the product uses for the given set: the value of the frozen key,
+     * or the default of the product when the key is not there.
+     */
+    private fun thresholdOf(preferences: Preferences): Float =
+        preferences[ProviderSettings.AutocorrectThreshold.key]
+            ?: ProviderSettings.AutocorrectThreshold.default
+
+    /**
      * The screen of the choice of the engine of the synthesis, with the settings of
      * the user in it.
      *
@@ -2776,6 +3093,71 @@ class AcceptanceSuiteTest {
         ConstructorScreen::class.java.getMethod("getScreen").genericReturnType.typeName
 
     // ------------------------------------------- the fakes of the new capabilities
+
+    /**
+     * The storage of the model packages of the test: the packages are already there and
+     * nothing is ever downloaded.
+     */
+    private class FakeModelPackageGateway(
+        private val packages: List<ModelPackage> = emptyList(),
+    ) : ModelPackageGateway {
+
+        override fun packageKey(manifest: ModelPackageManifest): String =
+            manifest.name + "@" + manifest.version
+
+        override suspend fun install(
+            manifest: ModelPackageManifest,
+            url: String,
+            progress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
+        ): ModelInstallResult = ModelInstallResult(installed = false)
+
+        override fun installed(): List<ModelPackage> = packages
+
+        override fun delete(key: String): Boolean = false
+    }
+
+    /**
+     * The setting of the model options: it keeps the values that were written, so that a
+     * test can prove that nothing was written at all.
+     */
+    private class RecordingModelOptionStore(
+        private var values: Set<String> = setOf(),
+    ) : ModelOptionStore {
+
+        /** The values that were written into the setting, null when nothing was written. */
+        var written: Set<String>? = null
+
+        override suspend fun options(): Set<String> = values
+
+        override suspend fun setOptions(options: Set<String>) {
+            values = options
+            written = options
+        }
+    }
+
+    /**
+     * The datastore of the preferences of the test: it keeps the set of the preferences in
+     * memory and writes nothing on the disk.
+     */
+    private class FakePreferencesDataStore(
+        initial: Preferences = mutablePreferencesOf(),
+    ) : DataStore<Preferences> {
+
+        private val state: MutableStateFlow<Preferences> = MutableStateFlow(initial)
+
+        override val data: Flow<Preferences> = state
+
+        override suspend fun updateData(
+            transform: suspend (t: Preferences) -> Preferences,
+        ): Preferences {
+            val updated = transform(state.value)
+            state.value = updated
+            return updated
+        }
+
+        /** The set of the preferences that the datastore holds. */
+        val current: Preferences get() = state.value
+    }
 
     /**
      * The engine of the system of the device: it speaks on the device and it counts
