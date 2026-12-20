@@ -148,13 +148,16 @@ gives suggestions with it**. The critical path is `T15 -> T16 -> T24`.
 | 2026-12-19 | An installed package is matched by the name of the model and by its language, not by `name@version`: the value of the setting names a MODEL. |
 | 2026-12-19 | A word of the network never pushes a local word out of the strip: the room that is left for it is `limit - localSuggestions.size`, so the words of the network are dropped when the strip is full of the local ones. |
 
-## Open build-hygiene item
+## The build hygiene item is closed
 
-`kotlinx-coroutines-core` is used by the new engine code but reaches the classpath transitively through
-`androidx.lifecycle:lifecycle-runtime-ktx`. The dependency should be declared explicitly in
-`build.gradle`. It was left alone for now: the root `kotlinx-coroutines-core` module is not in the local
-Gradle cache, so declaring it would need a network fetch on a throttled link. The item is picked up the next
-time the orchestrator owns a build file change (T22 or T27).
+`kotlinx-coroutines-core` is used by the new engine code directly, therefore the dependency is declared
+EXPLICITLY in `build.gradle` (`implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0'`). The
+version is the one the tree already resolved through `androidx.lifecycle:lifecycle-runtime-ktx`, therefore the
+classpath of the build does not change because of the declaration.
+
+The item was deferred while the root module `kotlinx-coroutines-core` was not in the local Gradle cache
+and the link was throttled. The module is fetched from Maven Central now, and the declaration is in the
+tree.
 
 ## Wave 4
 
