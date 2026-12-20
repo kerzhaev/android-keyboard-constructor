@@ -22,10 +22,10 @@ Live status of the constructor project. Updated at every wave boundary by the or
 ## Compile status
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
-APK (51 904 914 bytes after the wave 25) and compiles the native code for arm64-v8a, armeabi-v7a,
+APK (51 904 318 bytes after the wave 26) and compiles the native code for arm64-v8a, armeabi-v7a,
 x86 and x86_64: all four ABIs are inside the APK. The unit tests of the whole repository run green:
-**879 tests, 0 failures, 0 errors, 0 skipped** in 71 suites. The last full run on the merged tree
-(after the merge of T87) took 2m 31s (`BUILD SUCCESSFUL`); the APK was built on the
+**883 tests, 0 failures, 0 errors, 0 skipped** in 71 suites. The last full run on the merged tree
+(after the merge of T88) took 2m 19s (`BUILD SUCCESSFUL`); the APK was built on the
 same tree in a separate run of 1m 4s.
 
 The tracked sources are now **pristine**: the temporary stubs of `EmojiAction.kt` and
@@ -2311,3 +2311,42 @@ the MAJOR that the drift of the guide opens, and it records the state of every f
   skipped; the inventory holds 155 files of the fork and the NOTICE is clean in both directions; the
   sha256, the size, the license and the languages of the model match the live API of the publisher,
   and the file that the device used is the file of the publisher byte for byte.
+
+## Wave 26 (the guard of the guide checks the author, the license, the languages and the size)
+
+The independent review RV16 (the range of the wave 25, `86788e5..1b78706`) returned REJECT: 0 BLOCKER,
+1 MAJOR, 1 MINOR. The review says that the range of the wave 25 can be closed as a WORK - its numbers and
+its documents are honest, the new guard works and did not weaken the rule of the wave 19. The REJECT is
+about the tree, in which the debt M-3 is still open, and that one is the decision of the owner.
+
+- T88 (merged `ade0fe7` -> `d41e550`): the MINOR finding F-1 of the review was a HOLE IN THE GUARD, not
+  a drift of the tree. The three tests of T87 compare the guide with the built-in index by the NAME of the
+  package only, while the table that the same wave added to the guide carries four more fields about the
+  model (the author, the license, the languages, the size). The review proved it with two mutations: a
+  change of the size (54 763 904 -> 54 763 905) and a change of the license (CC-BY-SA-4.0 ->
+  CC-BY-NC-4.0) in the guide left ALL 879 tests green. The tree itself was in order - the review checked
+  the four fields against the index and against the live API of the publisher - so the TEST moved and the
+  guide was NOT changed.
+  Four new tests in `UserGuideTest.kt` compare the four fields with the manifests that the test already
+  reads through `BuiltInCatalogIndex.manifests(...)`: the author as a string, the license as the KEY of
+  the license (the case and the separators of the writing carry no meaning, the family and the version
+  do), the languages as SETS, and the size as the NUMBER of the cell (the separators of the digits carry
+  no meaning). The values of the model are not hardcoded in the test, and the index is not read a second
+  way.
+  Four mutations, and each of them fails EXACTLY ONE test: the license, the size, the author, the
+  languages. The three tests of T87 keep working, and the guide was restored byte for byte after every
+  mutation.
+- The finding that stays OPEN and waits for the owner: F-2 = the debt M-3. Eleven proofs of the tree read
+  the SOURCE of the files of the implementation, and the exception is NOT declared in the frozen contract.
+  It is not closed by a repair: either the contract declares the exception in one clause with the five
+  files of the proofs, or the eleven proofs are rewritten as behavioural - and for the clause of the wave
+  20 ("the migration is not applied to a direct load") a behavioural proof does not exist at all today.
+  The review says plainly: one line in the contract - and the verdict becomes ACCEPT WITH NOTES.
+- What the review confirmed by its own measurement: the yardstick was NOT moved in favour of the code; the
+  numbers of the tree matched the claims; the inventory and the NOTICE are clean in both directions; the
+  built-in index matches the live API of the publisher; the checks 9 and 10 rest on a real witness, but
+  that witness lies OUTSIDE the tree (and in a configuration that the delivered build does not have: the
+  dictionary of the language is a placeholder of 34 bytes).
+- The numbers of the merged tree: 883 tests in 71 suites with 0 failures, 0 errors and 0
+  skipped; the inventory holds 155 files (the repair added no file to the tree); the APK of that tree is
+  51 904 318 bytes.
