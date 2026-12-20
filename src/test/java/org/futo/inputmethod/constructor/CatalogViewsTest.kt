@@ -354,16 +354,30 @@ class CatalogViewsTest {
     /**
      * The texts that the manager shows are resources of the application: none of them
      * is a literal of the files of the manager.
+     *
+     * The proof is made on the COMPILED classes of the manager: a text that is still
+     * a literal of the manager sits in the constant pool of its classes.
      */
     @Test
     fun theTextsOfTheManagerAreResourcesOfTheApplication() {
+        val classes = compiledClassesOfTheFork().filter { compiled ->
+            compiled.sourcePath?.startsWith(PATH_OF_THE_MANAGER) == true
+        }
         for (file in FILES_OF_THE_MANAGER) {
-            val code = codeOf(file)
-            for (text in OLD_TEXTS) {
-                assertFalse(
-                    "the text \"" + text + "\" is still a literal of " + file,
-                    code.contains(text),
-                )
+            assertTrue(
+                "the compiled classes of " + file + " were not found by the scan",
+                classes.any { compiled -> compiled.sourceFile == file },
+            )
+        }
+        for (text in OLD_TEXTS) {
+            for (compiled in classes) {
+                for (constant in compiled.constants) {
+                    assertFalse(
+                        "the text \"" + text + "\" is still a literal of " + compiled.sourceFile +
+                            ": it is the constant \"" + constant + "\" of " + compiled.name,
+                        holdsTheText(constant, text),
+                    )
+                }
             }
         }
         for (name in NAMES_OF_THE_RESOURCES) {
@@ -372,6 +386,24 @@ class CatalogViewsTest {
                 resourceValueOf(name).isNotEmpty(),
             )
         }
+    }
+
+    /**
+     * The constant holds the text of the screen.
+     *
+     * A text that was a literal is the constant itself or a part of it: the
+     * compiler cuts a text that is written with a template into pieces.
+     */
+    private fun holdsTheText(constant: String, text: String): Boolean {
+        if (constant == text) {
+            return true
+        }
+        if (constant.contains(text)) {
+            return true
+        }
+        // A text that was written with a template is cut into pieces by the
+        // compiler: a piece is a part of the text with words of its own.
+        return constant.length >= 8 && constant.contains(' ') && text.contains(constant)
     }
 
     // ===================================================================================
@@ -449,59 +481,6 @@ class CatalogViewsTest {
             ioDispatcher = Dispatchers.Unconfined,
             activationScope = CoroutineScope(Job() + Dispatchers.Unconfined),
         )
-    }
-
-    /**
-     * The code of a file of the manager: the comments are stripped, because a comment
-     * is not a text of the screen.
-     *
-     * The comments are removed by a scan that knows the strings of the code: a url
-     * that holds two slashes is not a comment.
-     */
-    private fun codeOf(file: String): String {
-        val source = File(repoRoot(), DIRECTORY + "/" + file).readText()
-        val out = StringBuilder()
-        var index = 0
-        var inString = false
-        while (index < source.length) {
-            val character = source[index]
-            if (inString) {
-                out.append(character)
-                if (character == '\\') {
-                    if (index + 1 < source.length) {
-                        out.append(source[index + 1])
-                    }
-                    index += 2
-                    continue
-                }
-                if (character == '"') {
-                    inString = false
-                }
-                index++
-                continue
-            }
-            if (character == '"') {
-                inString = true
-                out.append(character)
-                index++
-                continue
-            }
-            if (character == '/' && index + 1 < source.length && source[index + 1] == '*') {
-                val end = source.indexOf("*/", index + 2)
-                index = if (end < 0) source.length else end + 2
-                out.append(' ')
-                continue
-            }
-            if (character == '/' && index + 1 < source.length && source[index + 1] == '/') {
-                val end = source.indexOf('\n', index)
-                index = if (end < 0) source.length else end
-                out.append(' ')
-                continue
-            }
-            out.append(character)
-            index++
-        }
-        return out.toString()
     }
 
     /**
@@ -665,6 +644,14 @@ class CatalogViewsTest {
 
         /** The directory of the files of the manager. */
         const val DIRECTORY = "java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager"
+
+        /**
+         * The path of the files of the manager, as the path of the sources.
+         *
+         * The compiled classes hold the path of their file: the path is the
+         * package of the class and the name of the file.
+         */
+        const val PATH_OF_THE_MANAGER = "org/futo/inputmethod/latin/uix/settings/pages/modelmanager/"
 
         /**
          * The files of the manager: the model of the screen, its state and the screen

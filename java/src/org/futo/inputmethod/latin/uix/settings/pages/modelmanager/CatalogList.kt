@@ -640,6 +640,14 @@ private class ProductDeviceModelProvider(
 }
 
 /**
+ * The diagnostic of the built-in index of the model packages that could not be read.
+ *
+ * It is a TOKEN and not a sentence: the user reads the resource of the
+ * application, and the token names the failure for the trace.
+ */
+private const val DIAGNOSTIC_BUILTIN_INDEX_UNREADABLE = "catalog_builtin_index_unreadable"
+
+/**
  * The catalog that is built into the application.
  *
  * The catalog is a JSON document of the assets: either an array of manifests or an
@@ -659,11 +667,11 @@ private class AssetsModelCatalogProvider(
         } catch (e: IOException) {
             // The file of the built-in index is missing: the catalog of the product
             // is broken, and the user is told that it is broken.
-            throw IOException(
-                "the built-in index of the model packages could not be read: "
-                    + (e.message ?: e.javaClass.simpleName),
-                e,
-            )
+            //
+            // The message of the exception is a DIAGNOSTIC TOKEN and not a
+            // sentence: the user reads the resource of the application, and the
+            // token names the failure for the trace.
+            throw IOException(DIAGNOSTIC_BUILTIN_INDEX_UNREADABLE, e)
         }
         return parseCatalog(text)
     }

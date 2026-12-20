@@ -191,7 +191,7 @@ fun TtsSettingsScreen(navController: NavHostController = rememberNavController()
             }
             state.detail?.let { detail ->
                 Text(
-                    detail,
+                    textOfTheDetail(detail),
                     style = Typography.SmallMl,
                     modifier = Modifier.padding(16.dp, 0.dp),
                 )
@@ -242,6 +242,27 @@ private fun TtsEngineChoice.resource(): Int = when (this) {
 private fun TtsEngineChoice.subtitleResource(): Int = when (this) {
     TtsEngineChoice.SYSTEM -> R.string.tts_engine_system_subtitle
     TtsEngineChoice.REMOTE -> R.string.tts_engine_remote_subtitle
+}
+
+/**
+ * The text of the detail of the last check, as the screen shows it.
+ *
+ * The detail is either the token of a reason of the check — the reason is a
+ * resource of the application, and the screen shows it in the language of the
+ * device — or a diagnostic of the transport, which is shown as it is.
+ */
+@Composable
+private fun textOfTheDetail(detail: String): String {
+    val reason = TtsCheckReason.entries.firstOrNull { it.token == detail }
+    if (reason == null) {
+        return detail
+    }
+    return stringResource(reason.resource())
+}
+
+/** The text of a reason of the check, as the screen shows it. */
+private fun TtsCheckReason.resource(): Int = when (this) {
+    TtsCheckReason.NOT_PLAYED -> R.string.tts_check_not_played
 }
 
 /** The text of a warning of the screen. */

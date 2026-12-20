@@ -9,13 +9,15 @@
 
 package org.futo.inputmethod.latin.uix.settings.pages.provider
 
+import org.futo.inputmethod.latin.R
 import org.futo.inputmethod.latin.engine.ProviderType
 
 /**
  * The warnings the provider screen can show.
  *
  * They are plain values: the view model decides which ones apply to the current
- * settings and the screen only renders their message.
+ * settings and the screen only renders their text, which is a resource of the
+ * application.
  */
 enum class ProviderWarning {
     /** The keyboard works offline: no request may leave the device. */
@@ -44,30 +46,21 @@ enum class ProviderWarning {
     ;
 
     /**
-     * The message of the warning, as the screen shows it.
+     * The text of the warning, as the screen shows it.
      *
-     * The texts live here, next to the state, so that they can be checked without
-     * a device.
+     * The text is a RESOURCE of the application: the class holds the ID of the
+     * resource and never the text itself, so that the user reads the warning in
+     * the language of the device.
      */
-    fun message(): String = when (this) {
-        OFFLINE_MODE ->
-            "The provider does not work in the offline mode: the keyboard sends nothing to the network."
-        PROVIDER_DISABLED ->
-            "The provider is disabled: it does not work at all."
-        TYPE_IS_OFF ->
-            "The type of the provider is off: it does not work at all."
-        MISSING_ENDPOINT ->
-            "The endpoint is missing."
-        MISSING_MODEL ->
-            "The model is missing."
-        INSECURE_ENDPOINT ->
-            "The endpoint is refused: it must be an absolute url with a host and with " +
-                "https://; a plain http:// is only allowed for a local server " +
-                "(localhost, 127.0.0.1, ::1)."
-        INVALID_CONTEXT_LIMIT ->
-            "The limit of the context must be at least 1 word."
-        INVALID_TIMEOUT ->
-            "The timeout must be at least 1 millisecond."
+    fun resource(): Int = when (this) {
+        OFFLINE_MODE -> R.string.provider_warning_offline_mode
+        PROVIDER_DISABLED -> R.string.provider_warning_provider_disabled
+        TYPE_IS_OFF -> R.string.provider_warning_type_is_off
+        MISSING_ENDPOINT -> R.string.provider_warning_missing_endpoint
+        MISSING_MODEL -> R.string.provider_warning_missing_model
+        INSECURE_ENDPOINT -> R.string.provider_warning_insecure_endpoint
+        INVALID_CONTEXT_LIMIT -> R.string.provider_warning_invalid_context_limit
+        INVALID_TIMEOUT -> R.string.provider_warning_invalid_timeout
     }
 }
 
