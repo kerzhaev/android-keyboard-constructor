@@ -22,9 +22,9 @@ Live status of the constructor project. Updated at every wave boundary by the or
 ## Compile status
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
-APK (51 898 458 bytes after the wave 21) and compiles the native code for arm64-v8a, armeabi-v7a,
+APK (51 898 394 bytes after the wave 21) and compiles the native code for arm64-v8a, armeabi-v7a,
 x86 and x86_64: all four ABIs are inside the APK. The unit tests of the whole repository run green:
-**843 tests, 0 failures, 0 errors, 0 skipped** in 68 suites. The last full run on the merged tree
+**857 tests, 0 failures, 0 errors, 0 skipped** in 69 suites. The last full run on the merged tree
 (after the merges of T75 and T81) took 1m 39s (`BUILD SUCCESSFUL`, 47 tasks executed); the APK was
 rebuilt on the same tree (`BUILD SUCCESSFUL in 57s`).
 
@@ -2138,6 +2138,40 @@ The proof: the test `theBuildNamesTheCommitThatItBuilt` is new, and the mutation
 commits of `master` put back) falls: «the version code of the build is not the number of the commits of
 the branch that is built expected:<210> but was:<1>». The repair is the commit `ede101c`.
 
+
+### The live check on the device of the owner
+
+The APK of the wave 21 was checked on a REAL device (the phone of the owner, Android 14, arm64),
+and not only on an emulator. The build that was checked is the one of the merged tree: the version
+of the build that the screen of the settings shows is `vconstructor-main-9c15ff7-unstable`, and the
+file of the APK is 51 898 394 bytes.
+
+Three things were proven on the device; the dumps and the screenshots of them are in
+`tmp-dl/live-out/`:
+
+- the screen of the choice of the model of the speech opens: "Voice input model | Where the speech
+  is recognized | On the device | On your server | The model on the device | The built in model |
+  No model package is installed: the built in model is used. | The server | Endpoint (URL) |
+  API key | Model" (`w26-asr.xml`);
+- the server of the user answers and the screen tells the truth about it: the radio of "On your
+  server" is set, the fields hold the address, the masked key and the model, and the screen shows
+  "The audio of the speech leaves the device: the speech is recognized on your own server." The
+  server of the check counted two requests `GET /v1/models` with the key of the user in the header
+  and answered 200 (the screenshot `proof-w26-asr.png`);
+- the row of the group "Constructor" is on the home screen of the settings, with the icon of the
+  fork and not the icon of the upstream (`w26-home-1.xml`, the screenshot
+  `proof-w26-constructor.png`).
+
+The address of the server of the check is a loopback address of the device: the device reaches the
+server of the check through the reverse of adb, therefore the plain http towards 127.0.0.1 is the
+one that the rule of the endpoint allows.
+
+The honest limits of the check: the speech was NOT recognized on the device (the check is about the
+screen of the choice and the truth of its notice, and not about the sound); the phone of the owner
+was left with ITS OWN keyboard as the active one (the reverse of adb is taken back); and the
+emulator of the wave crashed again and again (QEMU dies with an access violation after three to
+seven minutes), therefore the check was made on the phone and not on the emulator.
+
 ### The findings that the agents reported and that the orchestrator did not fix
 
 - `xlm/LanguageModelFacilitator.kt` still DECLARES the legacy key `AutocorrectThresholdSetting`
@@ -2149,3 +2183,5 @@ the branch that is built expected:<210> but was:<1>». The repair is the commit 
 - The text of the empty catalog says "no verified model yet for this language", while the built-in
   index is empty as a whole and is not filtered by language. The text is the one of the frozen
   contract, therefore it stays; the mismatch is written down here.
+
+**The real numbers of the tests of the fully merged tree: 857 tests in 69 suites, 0 failures, 0 errors, 0 skipped** (`--rerun-tasks`, the counters of the XML reports of `9c15ff7`).
