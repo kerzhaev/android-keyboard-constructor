@@ -121,7 +121,7 @@ fun ProviderSettingsScreen(navController: NavHostController = rememberNavControl
         )
 
         state.warnings.forEach { warning ->
-            WarningTip(warning.message())
+            WarningTip(stringResource(warning.resource()))
         }
 
         ScreenTitle(stringResource(R.string.provider_settings_leaves_device_title))

@@ -16,6 +16,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import org.futo.inputmethod.latin.R
 import org.futo.inputmethod.latin.engine.ProviderSettings
 import org.futo.inputmethod.latin.engine.ProviderType
 import org.futo.inputmethod.latin.network.NetworkSwitch
@@ -89,9 +90,11 @@ class ProviderViewModelTest {
         val state = viewModel.state.value
         assertTrue(state.warnings.contains(ProviderWarning.OFFLINE_MODE))
         assertFalse(state.usable)
-        assertTrue(
-            ProviderWarning.OFFLINE_MODE.message()
-                .contains("does not work in the offline mode")
+        // The warning is a resource of the application: the class of the screen
+        // holds the ID of the resource and never the text itself.
+        assertEquals(
+            R.string.provider_warning_offline_mode,
+            ProviderWarning.OFFLINE_MODE.resource(),
         )
     }
 

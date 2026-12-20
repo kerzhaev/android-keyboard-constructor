@@ -31,6 +31,22 @@ import org.futo.inputmethod.latin.engine.purpose
 import org.futo.inputmethod.latin.xlm.InstalledModelResolver
 
 /**
+ * The diagnostic of a manager of the models that has no fetcher of a manifest.
+ *
+ * It is a TOKEN and not a sentence: the user reads the resource of the
+ * application, and the token names the failure for the trace.
+ */
+private const val DIAGNOSTIC_NO_MANIFEST_FETCHER = "catalog_no_manifest_fetcher"
+
+/**
+ * The diagnostic of a resource of the application whose name is not known.
+ *
+ * It is a TOKEN and not a sentence: the user reads the resource of the
+ * application, and the token names the failure for the trace.
+ */
+private const val DIAGNOSTIC_UNKNOWN_RESOURCE = "catalog_unknown_resource"
+
+/**
  * The outcome of the installation of a package.
  *
  * @property installed true when the package is installed in the private storage.
@@ -133,7 +149,7 @@ object EmptyModelCatalogProvider : ModelCatalogProvider {
 /** A fetcher that cannot fetch: a real fetcher must be given to read a manifest. */
 object EmptyModelManifestFetcher : ModelManifestFetcher {
     override suspend fun fetch(url: String): ModelPackageManifest =
-        throw UnsupportedOperationException("no manifest fetcher was given")
+        throw UnsupportedOperationException(DIAGNOSTIC_NO_MANIFEST_FETCHER)
 }
 
 /**
@@ -741,7 +757,7 @@ private fun resourceNameOf(resource: Int): String {
             return field.name.replace('_', ' ')
         }
     }
-    return "catalog resource " + resource
+    return DIAGNOSTIC_UNKNOWN_RESOURCE + "_" + resource
 }
 
 /**

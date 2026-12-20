@@ -42,6 +42,23 @@ import org.futo.inputmethod.latin.uix.getSetting
 import org.futo.inputmethod.latin.uix.setSetting
 
 /**
+ * The reason of a check of the engine that the screen shows.
+ *
+ * The text of the reason is a RESOURCE of the application: the class of the
+ * screen holds no sentence, and the screen shows the resource with
+ * stringResource().
+ *
+ * The detail of the state is a text, and the state holds the TOKEN of the
+ * reason: the screen reads the token and shows the resource of it.
+ */
+enum class TtsCheckReason(val token: String) {
+
+    /** The engine answered, but the audio of the answer could not be played. */
+    NOT_PLAYED("tts_check_not_played"),
+    ;
+}
+
+/**
  * The keys of the settings of the synthesis.
  *
  * The keys are NOT declared here: they live in the frozen object
@@ -469,7 +486,7 @@ class TtsViewModel(
                     // engine works. When the playback could not start, the check
                     // is not a success: the user heard nothing.
                     message = if (played) TtsMessage.OK else TtsMessage.ERROR,
-                    detail = if (played) engine.id else REASON_NOT_PLAYED,
+                    detail = if (played) engine.id else TtsCheckReason.NOT_PLAYED.token,
                     effectiveEngineId = engine.id,
                 )
             }
@@ -545,15 +562,6 @@ class TtsViewModel(
          * reading of a long text.
          */
         const val TEST_TEXT: String = "The keyboard of the speech works."
-
-        /**
-         * The detail of a check whose audio could not be played.
-         *
-         * The engine answered, but the user heard nothing: the check is not a
-         * success and the screen says so.
-         */
-        private const val REASON_NOT_PLAYED: String =
-            "the audio of the answer could not be played"
 
         /**
          * The configuration of the synthesis, as the layer of the speech wants it.
