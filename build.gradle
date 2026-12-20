@@ -7,6 +7,28 @@ plugins {
     id 'com.android.library' version '8.10.1' apply false
 }
 
+// The commit that is BUILT: one SHA, resolved once for the whole build. The code of the
+// version, the name of the version and the field BUILD_COMMIT_SHA must all speak about the
+// same commit: the HEAD of the tree can move while the build runs (a commit lands in the middle
+// of the build), and the version of the build must not change under the feet of the tests that
+// read it.
+def gitAnswer = { List<String> args ->
+    try {
+        def stdout = new ByteArrayOutputStream()
+        exec {
+            commandLine(['git'] + args)
+            standardOutput = stdout
+        }
+        def text = stdout.toString().trim()
+        return text.isEmpty() ? null : text
+    } catch (Exception ignored) {
+        return null
+    }
+}
+
+def buildCommitSha = gitAnswer(['rev-parse', 'HEAD'])
+def buildCommitShortSha = buildCommitSha != null ? gitAnswer(['rev-parse', '--short', buildCommitSha]) : null
+
 def getVersionCode = { ->
     def envCode = System.getenv('VERSION_CODE')
     if (envCode?.trim()) {
@@ -22,11 +44,14 @@ def getVersionCode = { ->
     // The code of the version counts the commits of the branch that is BUILT: the branch that
     // is checked out (HEAD). A branch whose name is written in the script counts the commits of
     // a branch that is never built, and then the code of the version never grows.
+    // The count is taken from the commit that is built (the SHA that was resolved once, above),
+    // so that the code of the version and the name of the version always describe the same
+    // commit, even when the HEAD moves while the build runs.
     def counted = null
     try {
         def stdout = new ByteArrayOutputStream()
         exec {
-            commandLine 'git', 'rev-list', '--first-parent', '--count', 'HEAD'
+            commandLine 'git', 'rev-list', '--first-parent', '--count', (buildCommitSha != null ? buildCommitSha : 'HEAD')
             standardOutput = stdout
         }
         counted = stdout.toString().trim()
@@ -59,29 +84,18 @@ def getVersionName = { ->
         project.logger.warn("VERSION_NAME env variable not set – falling back to the commit that is built.")
     }
 
-    // The answer of git: the text that it prints, or null when it cannot answer.
-    def git = { List<String> args ->
-        try {
-            def stdout = new ByteArrayOutputStream()
-            exec {
-                commandLine(['git'] + args)
-                standardOutput = stdout
-            }
-            def text = stdout.toString().trim()
-            return text.isEmpty() ? null : text
-        } catch (Exception ignored) {
-            return null
-        }
-    }
+    // The answer of git: the text that it prints, or null when it cannot answer. The helper
+    // `gitAnswer` (above) answers; it is shared with the code of the version, so that the code
+    // of the version and the name of the version speak about the same commit.
 
     // The name of the version names the commit that is built: the short SHA of the HEAD of the
     // branch that is built and the name of that branch, so that a build of a device can be
     // traced to a commit.
-    def sha = git(['rev-parse', '--short', 'HEAD'])
+    def sha = buildCommitShortSha
     if (sha != null) {
-        def branch = git(['branch', '--show-current'])
+        def branch = gitAnswer(['branch', '--show-current'])
         if (branch == null || branch == 'HEAD') {
-            branch = git(['rev-parse', '--abbrev-ref', 'HEAD'])
+            branch = gitAnswer(['rev-parse', '--abbrev-ref', 'HEAD'])
         }
         if (branch == null || branch.isEmpty() || branch == 'HEAD') {
             branch = 'detached'
@@ -255,6 +269,11 @@ android {
         targetSdk 35
         versionName getVersionName()
         versionCode getVersionCode()
+
+        // The commit that is BUILT: the SHA of the commit that the build read. The code of the
+        // version, the name of the version and this field speak about that one commit, so that a
+        // build of a device can be traced to a commit even when the HEAD moves afterwards.
+        buildConfigField "String", "BUILD_COMMIT_SHA", "\"${buildCommitSha ?: ''}\""
 
         applicationId 'org.futo.inputmethod.latin'
         testApplicationId 'org.futo.inputmethod.latin.tests'

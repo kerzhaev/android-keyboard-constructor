@@ -24,9 +24,12 @@ import java.util.concurrent.TimeUnit
  * BUILT, and the name of the version NAMES the commit that is built, so that a build of a device
  * can be traced to a commit. The environment variables of the CI keep their priority.
  *
- * The test measures the version that the build produced (BuildConfig) against the history of the
- * repository that the build read. It never reads the text of the build script: the rule is a
- * property of the version of the build, not the shape of the code that computes it.
+ * The build names ONE commit: the SHA of the commit that the build read is in the field
+ * BUILD_COMMIT_SHA, and the code and the name of the version speak about that commit. The tests
+ * measure the version of the build against the history of THAT commit, and not against the HEAD
+ * of the moment of the test: the HEAD can move while the build and the tests run (a commit lands
+ * in the middle of the run), and a test that reads a moving HEAD fails for a reason that has
+ * nothing to do with the product.
  */
 class BuildVersionTest {
 
@@ -52,7 +55,9 @@ class BuildVersionTest {
         if (theEnvironmentSetsTheCode()) {
             return
         }
-        val commits = commitsOf("HEAD")
+        val sha = theCommitThatIsBuilt() ?: return
+        val commits = commitsOf(sha)
+            ?: throw AssertionError("git rev-list --count " + sha + " answered nothing")
 
         assertEquals(
             "the version code of the build is not the number of the commits of the branch that is built",
@@ -71,7 +76,7 @@ class BuildVersionTest {
         if (theEnvironmentSetsTheCode()) {
             return
         }
-        val commitsOfMaster = commitsOf("master")
+        val commitsOfMaster = commitsOf("master") ?: return
 
         assertNotEquals(
             "the version code of the build is the number of the commits of the branch 'master': "
@@ -119,12 +124,13 @@ class BuildVersionTest {
         if (theEnvironmentSetsTheName()) {
             return
         }
-        val sha = git("rev-parse", "--short", "HEAD")
+        val sha = theCommitThatIsBuilt() ?: return
+        val short = shortShaOf(sha)
 
         assertTrue(
             "the name of the version of the build does not name the commit that is built: "
                 + BuildConfig.VERSION_NAME,
-            BuildConfig.VERSION_NAME.contains(sha),
+            BuildConfig.VERSION_NAME.contains(short),
         )
     }
 
@@ -144,16 +150,72 @@ class BuildVersionTest {
             BuildConfig.VERSION_NAME.contains("/"),
         )
     }
+
+    /**
+     * The build names the commit that it built: the field holds the whole SHA of a commit of the
+     * history of the tree that is checked out. A build can therefore be traced to a commit even
+     * when the HEAD moves after the build.
+     */
+    @Test
+    fun theBuildNamesTheCommitThatItBuilt() {
+        val sha = theCommitThatIsBuilt() ?: return
+
+        assertTrue(
+            "the SHA of the commit that is built is not a whole SHA: " + sha,
+            sha.matches(Regex("[0-9a-f]{40}")),
+        )
+        assertTrue(
+            "the commit that is built is not in the history of the tree that is checked out: " + sha,
+            isAncestorOfHead(sha),
+        )
+    }
     // ------------------------------------------------------ the helpers of the test
+
+    /**
+     * The SHA of the commit that the build read: the field that the build wrote into its own
+     * BuildConfig. It is empty when the build had no git (a source archive), and then there is
+     * nothing to measure.
+     */
+    private fun theCommitThatIsBuilt(): String? =
+        BuildConfig.BUILD_COMMIT_SHA.trim().ifEmpty { null }
+
+    /**
+     * The short form of the SHA, the way the name of the version writes it.
+     */
+    private fun shortShaOf(sha: String): String = git("rev-parse", "--short", sha)
+
+    /**
+     * Whether the commit is in the history of the HEAD of the tree that is checked out.
+     */
+    private fun isAncestorOfHead(sha: String): Boolean {
+        val process = ProcessBuilder(listOf("git", "merge-base", "--is-ancestor", sha, "HEAD"))
+            .directory(repoRoot())
+            .redirectErrorStream(true)
+            .start()
+        process.inputStream.readBytes()
+        if (!process.waitFor(60, TimeUnit.SECONDS)) {
+            process.destroyForcibly()
+            throw AssertionError("git merge-base --is-ancestor did not answer in time")
+        }
+        // 0: the commit is an ancestor of the HEAD. 1: it is not. Anything else is a failure.
+        return when (process.exitValue()) {
+            0 -> true
+            1 -> false
+            else -> throw AssertionError(
+                "git merge-base --is-ancestor failed with the code " + process.exitValue()
+            )
+        }
+    }
 
     /**
      * The number of the commits of the branch that is named: the chain of its first parent.
      */
-    private fun commitsOf(branch: String): Int {
-        val answer = git("rev-list", "--first-parent", "--count", branch)
+    private fun commitsOf(branch: String): Int? {
+        val answer = gitOrNull("rev-list", "--first-parent", "--count", branch)
 
-        return answer.toIntOrNull()
-            ?: throw AssertionError("git rev-list --count " + branch + " answered: " + answer)
+        return answer?.toIntOrNull()
+            ?: if (answer == null) null
+            else throw AssertionError("git rev-list --count " + branch + " answered: " + answer)
     }
 
     /** Whether the environment of the build sets the code of the version. */
@@ -170,7 +232,15 @@ class BuildVersionTest {
     /**
      * The answer of git: the text that it prints. The failure of git is the failure of the test.
      */
-    private fun git(vararg args: String): String {
+    private fun git(vararg args: String): String =
+        gitOrNull(*args)
+            ?: throw AssertionError("git " + args.joinToString(" ") + " failed")
+
+    /**
+     * The answer of git, or nothing when git cannot answer: a branch that is not in the tree has
+     * no number of commits, and the test that asks for it has nothing to measure.
+     */
+    private fun gitOrNull(vararg args: String): String? {
         val process = ProcessBuilder(listOf("git") + args)
             .directory(repoRoot())
             .redirectErrorStream(true)
@@ -181,7 +251,7 @@ class BuildVersionTest {
             throw AssertionError("git " + args.joinToString(" ") + " did not answer in time")
         }
         if (process.exitValue() != 0) {
-            throw AssertionError("git " + args.joinToString(" ") + " failed: " + answer)
+            return null
         }
         return answer
     }
