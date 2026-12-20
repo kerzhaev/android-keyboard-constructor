@@ -189,9 +189,10 @@ be defined and not contradictory. A broken element is not dropped silently: the 
 is refused and the screen says that the catalog could not be read.
 
 **The built-in index holds no package at the moment.** The file is `{"packages": []}`: the models
-are not chosen and verified yet. The screen therefore says that there is no verified model yet for
-this language and that the models of the device and the own source are available. The mechanism of
-the catalog is ready; the filling of the catalog is not done.
+are not chosen and verified yet. The screen therefore shows the message of the product: "The catalog
+holds no verified model yet. The models of the device and your own source are available." The message
+speaks about the catalog itself and names no language, because the built-in index holds no element at
+all. The mechanism of the catalog is ready; the filling of the catalog is not done.
 
 The manager of the models asks nothing of the network when it opens: the reading of the built-in
 index, the listing of the catalog, the listing of the library and the change of the source make no
@@ -524,9 +525,9 @@ is not there.
 
 1. **The built-in catalog of the packages is empty.** The file `java/assets/model-catalog.json`
    holds no element (`{"packages": []}`): the models are not chosen and verified yet. The source
-   "Built in catalog" therefore shows the message "There is no verified model yet for this
-   language. The models of the device and your own source are available.", and only the source
-   "Your own url" brings a package.
+   "Built in catalog" therefore shows the message "The catalog holds no verified model yet. The
+   models of the device and your own source are available.", and only the source "Your own url"
+   brings a package. The message speaks about the catalog itself and names no language.
 2. **The models are never updated by themselves.** There is no automatic check of the updates of the
    models and no automatic download: the user asks for the download of a package every time.
 3. **The own source is only the url of a manifest.** The import of a custom catalog from a JSON
