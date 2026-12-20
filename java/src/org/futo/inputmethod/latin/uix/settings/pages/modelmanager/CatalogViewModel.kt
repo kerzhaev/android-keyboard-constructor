@@ -635,10 +635,11 @@ class CatalogViewModel(
      * The message that the screen shows when the catalog of the current source holds
      * no package.
      *
-     * The built in index holds no element until the models are chosen and verified:
-     * the message says that there is no verified model yet for this language, and
-     * that the models of the device and the own source are available. It does not say
-     * that the catalog is broken.
+     * The message of the built in index is the resource `catalog_empty_verified`: it
+     * speaks about the catalog itself and names no language, because the built in
+     * index holds no element until the models are chosen and verified, and no language
+     * was ever looked at. It says that the models of the device and the own source are
+     * available. It does not say that the catalog is broken.
      */
     private fun emptyMessageOf(
         source: CatalogSource,
