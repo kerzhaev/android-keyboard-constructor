@@ -22,10 +22,10 @@ Live status of the constructor project. Updated at every wave boundary by the or
 ## Compile status
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
-APK (51 898 818 bytes after the wave 23) and compiles the native code for arm64-v8a, armeabi-v7a,
+APK (51 904 302 bytes after the wave 24) and compiles the native code for arm64-v8a, armeabi-v7a,
 x86 and x86_64: all four ABIs are inside the APK. The unit tests of the whole repository run green:
-**867 tests, 0 failures, 0 errors, 0 skipped** in 71 suites. The last full run on the merged tree
-(after the merge of T80) took 3m 7s (`BUILD SUCCESSFUL`); the APK was built on the
+**876 tests, 0 failures, 0 errors, 0 skipped** in 71 suites. The last full run on the merged tree
+(after the merge of T85 and T86) took 2m 45s (`BUILD SUCCESSFUL`); the APK was built on the
 same tree in the same run.
 
 The tracked sources are now **pristine**: the temporary stubs of `EmojiAction.kt` and
@@ -2237,3 +2237,34 @@ seven minutes), therefore the check was made on the phone and not on the emulato
 - The details of the check are in tmp-dl/report-T80-device.md.
 - The review RV14 keeps its verdict (REJECT, 3 MAJOR and 3 MINOR findings); the state of every
   finding is in tmp-dl/report-RV14.md (the addendum of the wave 22).
+
+
+## Wave 24 (the visible texts of the screens of the fork are resources, and the proof of it is a rule)
+
+The independent review RV14 returned REJECT with three MAJOR and three MINOR findings. This wave
+closes the texts of the screens and the blind proof of the wave 19.
+
+- T85 (merged `02b87b9` -> `51ccb06`): the texts that the user can read in the screens of the fork are
+  resources of the application now - the eight warnings of the provider (`provider_warning_*`), the
+  reason of an answer of the synthesis that could not be played (`tts_check_not_played`) and the reason
+  of an unreadable built-in index. The two literals of the manager of the models became diagnostic
+  TOKENS (`catalog_builtin_index_unreadable`, `catalog_no_manifest_fetcher`,
+  `catalog_unknown_resource`), not sentences. The proof of the wave 19 is a RULE now, not a list: it
+  finds the files of the fork by the SPDX header (a declaration), looks at their COMPILED classes and
+  fails on any constant that looks like a sentence, except the declared diagnostics and the sentences
+  that the transport layer owns - those are found by the scan itself, so the list of the exceptions
+  needs no manual update with every wave. `CatalogViewsTest` does not read the source any more either.
+  THE MUTATION M-6 OF THE REVIEW (a new English phrase in a compiled class of a screen of the fork)
+  NOW FAILS THE PROOF: before the repair it left 136 tests of 11 suites green.
+- T86 (merged `b32cc1b` -> `6ca9ca2`): `missingReason()` of the resolver of the packages gives every
+  situation its own text - the last branch repeated the first one verbatim - and the packages that
+  serve a language are filtered by `installed`, so that the purpose and the version of a package are
+  never taken from a package whose payload is not there. Nine new tests, both mutations fail them.
+- The findings that are STILL OPEN and wait for the owner: M-3 (three proofs of the waves 18, 20 and 21
+  read the SOURCE of the files of the implementation, and the exception is not declared in the frozen
+  contract: either the contract declares it, or the proofs become behavioural) and m-1 (the reports of
+  the tasks T67, T68, T69, T70 and T71 do not exist on the disk; they cannot be restored honestly, so
+  the debt is accepted and documented).
+- **The real numbers of the tests of the merged tree: 876 tests in 71 suites, 0 failures,
+  0 errors, 0 skipped** (the counters of the XML reports of the merged tree). The APK of that tree is
+  **51 904 302 bytes**.
