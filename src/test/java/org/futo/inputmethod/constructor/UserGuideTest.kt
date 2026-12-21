@@ -39,11 +39,12 @@ import java.io.File
  *    package of the built-in index in BOTH directions: every package of the index is
  *    named in the guide with its fields, and every package that the guide names in
  *    its table is held by the index;
- *  - every enumeration of the hosts of the rule of the endpoint that the guide holds
- *    names EXACTLY the hosts of that rule - no host missing and no extra host - in the
- *    place where the enumeration stands, and EVERY place of the guide that holds a name
- *    that can only be the name of a host is examined - whatever hosts it names, and
- *    whether it speaks of the rule of the endpoint or not.
+ *  - every place of the guide that names a host of the rule of the endpoint as a NAME
+ *    names EXACTLY the hosts of that rule - no host missing and no host that the rule
+ *    does not allow - and every place of the guide that mentions the plain http names
+ *    no host that the rule of the endpoint does not allow. A name that a line break
+ *    splits is ONE name: the guide may write a name in two halves, one under the
+ *    other.
  *
  * The built-in index `java/assets/model-catalog.json` is a DECLARATION of the product:
  * the application reads it and the checker of the product reads it. Reading it in a
@@ -127,6 +128,23 @@ class UserGuideTest {
 
         /** The separator of the scheme and the name of the host in an url. */
         const val SCHEME_SEPARATOR = "://"
+
+        /** The name of the scheme of the plain http. */
+        const val PLAIN_HTTP = "http"
+
+        /** The name of the scheme of the secure http. */
+        const val SECURE_HTTP = "https"
+
+        /**
+         * The roots of the tree whose files the guide may name.
+         *
+         * The names of the files of the tree are what tells the name of a host from
+         * the name of a file: the guide writes the identifiers of the tree in the same
+         * mark as the names of the hosts (`model-catalog.json` and `api.openai.com`),
+         * and only the FORM of the name may tell them apart. The guard LISTS these
+         * roots: it reads no text of the files of the implementation.
+         */
+        val ROOTS_OF_FILES = listOf("java", "native")
 
         /**
          * The separators of a list in the guide: a comma, a semicolon, "and" or "or".
@@ -468,67 +486,97 @@ class UserGuideTest {
     }
 
     // ===================================================================================
-    // The endpoint of the guide: every enumeration of the hosts of the rule names exactly
-    // the hosts of the rule, no host missing and no extra host.
+    // The endpoint of the guide: every place that names a host of the rule names exactly
+    // the hosts of the rule, and every place that mentions the plain http names no host
+    // that the rule does not allow.
     // ===================================================================================
 
     /**
-     * Every enumeration of the hosts of the rule of the endpoint names exactly the hosts of
-     * the rule.
+     * Every place of the guide that names a host of the rule of the endpoint as a name
+     * names exactly the hosts of that rule, and every place of the guide that mentions the
+     * plain http names no host that the rule does not allow.
      *
      * The rule of the endpoint allows a plain http towards the local servers only, and
      * the hosts of that rule are the ones the product holds
      * ([ProviderEndpoint.loopbackHosts]). The guide names those hosts: a place of the
-     * guide that names ONE of them must name exactly them - no host missing and no host
-     * that the rule does not allow - otherwise the guide describes a rule that is not
-     * the rule of the product.
+     * guide that names ONE of them as a name must name exactly them - no host missing and
+     * no host that the rule does not allow - otherwise the guide describes a rule that is
+     * not the rule of the product.
      *
      * The check is made PLACE BY PLACE: an enumeration that is short of a host, or that
      * names an extra host, is not rescued by another place of the guide.
      *
-     * The PLACES that are examined are the ones that hold a name that can only be the
-     * name of a host: a literal of an ip address, a host of the rule, or the host of an
-     * url. The criterion does not depend on the words of the guide: a place that
-     * speaks of the rule in other words is examined, and a place that names the
-     * hosts of somebody else, and no host of the rule, is examined too.
+     * The PLACES that are examined are of TWO kinds, and the criterion of the two is the
+     * FORM of the place, never the wording of the prose of the guide:
+     *
+     *  - a place that NAMES a host of the rule as a NAME (a name that carries no scheme)
+     *    must name ALL the hosts of the rule, and it must name no host that the rule does
+     *    not allow;
+     *  - a place that MENTIONS the plain http (the name of the scheme, alone or in the url
+     *    of a host) must name no host that the rule does not allow.
+     *
+     * A place that is of neither kind is NOT examined at all: the url of another service,
+     * a curl, a cell of a table - the guard asks of a place only what the place says.
+     * A place that speaks of another service over https names no host that the rule
+     * forbids, and a local url with a port and a path names a host that the rule allows:
+     * neither of them falls.
      */
     @Test
     fun everyEnumerationOfTheHostsOfTheRuleInTheGuideNamesEveryHostOfTheRule() {
         val hosts = ProviderEndpoint.loopbackHosts
-        val places = unitsOfTheGuide().filter { unit -> holdsANameThatCanOnlyBeAHost(unit, hosts) }
-        val named = mutableListOf<Pair<String, Set<String>>>()
-
-        for (place in places) {
-            val hostsNamed = hostsNamedIn(place, hosts)
-            if (hostsNamed.isEmpty()) {
-                // The place names no host at all.
-                continue
-            }
-            named.add(Pair(place, hostsNamed))
-        }
+        val files = namesOfTheFilesOfTheTree()
+        val places = placesOfTheGuide(hosts, files)
 
         assertTrue(
             "the guide names no host of the rule of the endpoint, the hosts are: " +
                 hosts.joinToString(", "),
-            named.any { entry -> entry.second.any { host -> hosts.contains(host) } },
+            places.any { place -> place.names.any { host -> hosts.contains(host) } },
         )
 
-        for ((place, hostsNamed) in named) {
-            val unexpected = hostsNamed.filter { host -> !hosts.contains(host) }
-            val missing = hosts.filter { host -> !hostsNamed.contains(host) }
+        for (place in places) {
+            if (place.namesARuleHostAsAName) {
+                val unexpected = place.names.filter { host -> !hosts.contains(host) }
+                val missing = hosts.filter { host -> !place.names.contains(host) }
 
-            assertTrue(
-                "the guide enumerates the hosts of the rule of the endpoint and names an " +
-                    "unexpected host " + unexpected.joinToString(", ") + ": " + place,
-                unexpected.isEmpty(),
-            )
-            assertTrue(
-                "the guide enumerates the hosts of the rule of the endpoint and does not name " +
-                    missing.joinToString(", ") + ": " + place,
-                missing.isEmpty(),
-            )
+                assertTrue(
+                    "the guide names a host of the rule of the endpoint and also the host " +
+                        unexpected.joinToString(", ") + " that the rule does not allow: " +
+                        place.text,
+                    unexpected.isEmpty(),
+                )
+                assertTrue(
+                    "the guide names a host of the rule of the endpoint and does not name " +
+                        missing.joinToString(", ") + ": " + place.text,
+                    missing.isEmpty(),
+                )
+            }
+
+            if (place.mentionsThePlainHttp) {
+                val refused = place.names.filter { host -> !hosts.contains(host) }
+
+                assertTrue(
+                    "the guide mentions the plain http and names the host " +
+                        refused.joinToString(", ") +
+                        " that the rule of the endpoint does not allow: " + place.text,
+                    refused.isEmpty(),
+                )
+            }
         }
     }
+
+    /**
+     * A place of the guide that the guard examines.
+     *
+     * The place carries its text, the hosts that it names, and the two forms that make
+     * it a place to examine: it names a host of the rule as a name, or it mentions the
+     * plain http.
+     */
+    private class GuidePlace(
+        val text: String,
+        val names: Set<String>,
+        val namesARuleHostAsAName: Boolean,
+        val mentionsThePlainHttp: Boolean,
+    )
 
     // ===================================================================================
     // The helpers of the test.
@@ -566,6 +614,9 @@ class UserGuideTest {
      * A unit is a list item of the guide, or a sentence of a paragraph that holds no
      * list item. The sentences of a unit are units of their own: two enumerations of
      * the same paragraph are two places of the guide.
+     *
+     * The lines of a unit are joined into one text: a line break inside a NAME is not a
+     * break of the name (see [joinLines]).
      */
     private fun unitsOfTheGuide(): List<String> {
         val items = mutableListOf<String>()
@@ -573,23 +624,154 @@ class UserGuideTest {
 
         for (line in guide().split(Regex("\\r?\\n"))) {
             if (line.isBlank()) {
-                items.add(current.joinToString(" "))
+                items.add(joinLines(current))
                 current = mutableListOf()
                 continue
             }
             if (LIST_ITEM.containsMatchIn(line) && current.isNotEmpty()) {
-                items.add(current.joinToString(" "))
+                items.add(joinLines(current))
                 current = mutableListOf()
             }
             current.add(line.trim())
         }
-        items.add(current.joinToString(" "))
+        items.add(joinLines(current))
 
         return items.filter { it.isNotEmpty() }.flatMap { sentencesOf(it) }
     }
 
     /**
-     * The hosts that a unit of the guide names.
+     * The text of the lines of a place of the guide, joined into one text.
+     *
+     * A line break inside a NAME is not a break of the name: the guide may write a name
+     * in two halves, one under the other, and the two halves are ONE name. The halves are
+     * joined WITHOUT a space in the two forms of the split:
+     *
+     *  - the break falls BETWEEN two code marks: the first line ends with a name in the
+     *    code mark whose last part is a dot or a hyphen (a name continues after them) and
+     *    the next line begins with a name in the code mark that begins with a letter or
+     *    a digit; the two marks are then closed and opened again, and the name is one;
+     *  - the break falls INSIDE one code mark: the first line stands inside the mark, and
+     *    the name continues in the next line.
+     *
+     * Every other break is a break of the prose and keeps its space.
+     */
+    private fun joinLines(lines: List<String>): String {
+        val text = StringBuilder()
+        var previous = ""
+
+        for (line in lines) {
+            if (text.isEmpty()) {
+                text.append(line)
+            } else {
+                when (breakOfName(previous, line)) {
+                    BreakOfName.INSIDE_A_MARK ->
+                        // The name continues inside its mark: the break adds nothing.
+                        text.append(line)
+                    BreakOfName.BETWEEN_MARKS -> {
+                        // The two halves are ONE name: the mark of the code is closed and opened again.
+                        text.deleteCharAt(text.length - 1)
+                        text.append(line.drop(1))
+                    }
+                    BreakOfName.NONE -> {
+                        text.append(' ')
+                        text.append(line)
+                    }
+                }
+            }
+            previous = line
+        }
+
+        return text.toString()
+    }
+
+    /**
+     * The kind of the break between two lines of a place of the guide.
+     */
+    private enum class BreakOfName {
+        /** The break is a break of the prose. */
+        NONE,
+
+        /** The break falls between two code marks: the two names are one name. */
+        BETWEEN_MARKS,
+
+        /** The break falls inside one code mark: the name continues in it. */
+        INSIDE_A_MARK,
+    }
+
+    /**
+     * The kind of the break between two lines of a place of the guide.
+     *
+     * The break falls BETWEEN two code marks when the first line ends with a name in the
+     * code mark whose last part is a dot or a hyphen, and the next line begins with a name
+     * in the code mark that begins with a letter or a digit. The break falls INSIDE one code
+     * mark when the first line stands inside its mark (the marks are not paired) and the name
+     * continues in the next line.
+     */
+    private fun breakOfName(previous: String, line: String): BreakOfName {
+        val first = lastCodeGroup(previous)
+        if (first != null && (first.endsWith(".") || first.endsWith("-"))) {
+            val second = firstCodeGroup(line)
+            if (second != null && second.isNotEmpty() && second[0].isLetterOrDigit()) {
+                return BreakOfName.BETWEEN_MARKS
+            }
+        }
+
+        if (isInsideACodeMark(previous)) {
+            val open = previous.substringAfterLast('`')
+            if (open.endsWith(".") || open.endsWith("-")) {
+                val rest = line.substringBefore('`')
+                if (rest.isNotEmpty() && rest[0].isLetterOrDigit()) {
+                    return BreakOfName.INSIDE_A_MARK
+                }
+            }
+        }
+
+        return BreakOfName.NONE
+    }
+
+    /**
+     * Whether the text stands inside a code mark: the marks of the text are not paired.
+     */
+    private fun isInsideACodeMark(text: String): Boolean {
+        var count = 0
+        for (mark in text) {
+            if (mark == '`') {
+                count++
+            }
+        }
+        return count % 2 == 1
+    }
+
+    /**
+     * The content of the last name in the code mark of a text, if the text ends with one.
+     */
+    private fun lastCodeGroup(text: String): String? {
+        if (!text.endsWith("`")) {
+            return null
+        }
+        val opening = text.lastIndexOf('`', text.length - 2)
+        if (opening < 0) {
+            return null
+        }
+        return text.substring(opening + 1, text.length - 1)
+    }
+
+    /**
+     * The content of the first name in the code mark of a text, if the text begins with one.
+     */
+    private fun firstCodeGroup(text: String): String? {
+        if (!text.startsWith("`")) {
+            return null
+        }
+        val closing = text.indexOf('`', 1)
+        if (closing < 0) {
+            return null
+        }
+        return text.substring(1, closing)
+    }
+
+    /**
+     * The hosts that a place of the guide names.
      *
      * A name is a host of a url when it has the shape of one: an IPv4 literal, an IPv6
      * literal (with the colons of the short or of the long form), a name with a dot, or
@@ -598,20 +780,26 @@ class UserGuideTest {
      * punctuation, the scheme and the path of an url, the port of an url and the dot
      * that ends a name are not a part of the name, and the name is read in lower case.
      *
+     * A name with a dot has the shape of a host AND the shape of a file: the guide writes
+     * the identifiers of the tree in the same mark as the names of the hosts. The NAMES
+     * of the files of the tree [files] tell the two apart: the last part of the name is
+     * the name of a file of the tree, or an extension that the files of the tree carry,
+     * and the name is then the name of a file and not the name of a host.
+     *
      * A name without a shape - a single label, like `evilhost` - is a host when it
-     * stands alone in a list of names: the unit names a host by its shape, or the guide
+     * stands alone in a list of names: the place names a host by its shape, or the guide
      * writes the name as a name (in the code mark). The words of the prose are neither,
      * and the words of the scheme (`http`, `https`) are not names of a host.
      */
-    private fun hostsNamedIn(unit: String, hosts: Set<String>): Set<String> {
-        val items = itemsOfTheList(unit)
+    private fun hostsNamedIn(place: String, hosts: Set<String>, files: Set<String>): Set<String> {
+        val items = itemsOfTheList(place)
         val named = mutableSetOf<String>()
         var byShape = false
 
         for (item in items) {
             for (token in item) {
                 val name = hostNameIn(token)
-                if (name.isNotEmpty() && isTheHostOfAUrl(name, hosts)) {
+                if (name.isNotEmpty() && isTheNameOfAHost(name, hosts, files)) {
                     named.add(name)
                     byShape = true
                 }
@@ -624,7 +812,11 @@ class UserGuideTest {
                 continue
             }
             val name = hostNameIn(item[0])
-            if (name.isEmpty() || isTheHostOfAUrl(name, hosts)) {
+            if (name.isEmpty() || isTheNameOfAHost(name, hosts, files)) {
+                continue
+            }
+            if (isTheNameOfAScheme(name)) {
+                // The name of a scheme is not the name of a host.
                 continue
             }
             if (byShape || item[0].contains('`')) {
@@ -647,12 +839,15 @@ class UserGuideTest {
             .filter { item -> item.isNotEmpty() }
 
     /**
-     * The name that a token of a unit of the guide carries.
+     * The name that a token of a place of the guide carries.
      *
      * The name is read the way the product reads the host of an endpoint: the scheme,
      * the path and the credentials of an url are not a part of it, the port of an url is
      * not a part of it, the brackets of an IPv6 literal are not a part of it, and the
      * name is read in lower case.
+     *
+     * The PATH is cut before the PORT: a name that carries a port and a path
+     * (`127.0.0.1:8080/v1`) is the name of the host and not a word with a tail.
      */
     private fun hostNameIn(token: String): String {
         var name = token.trim()
@@ -666,20 +861,24 @@ class UserGuideTest {
             name = name.trim(*MARKS)
         }
 
-        if (name.contains("://")) {
-            name = name.substringAfterLast("://")
-            for (cut in listOf("/", "?", "#")) {
-                if (name.contains(cut)) {
-                    name = name.substringBefore(cut)
-                }
+        if (name.contains(SCHEME_SEPARATOR)) {
+            name = name.substringAfterLast(SCHEME_SEPARATOR)
+        }
+
+        // The credentials of an url are not a part of the name of its host.
+        name = name.substringAfterLast('@')
+
+        // The path of an url is not a part of the name of its host.
+        for (cut in listOf("/", "?", "#")) {
+            if (name.contains(cut)) {
+                name = name.substringBefore(cut)
             }
-            val hostAndPort = name.substringAfterLast('@')
-            name = if (hostAndPort.startsWith("[")) {
-                val closing = hostAndPort.indexOf(']')
-                if (closing < 0) "" else hostAndPort.substring(1, closing)
-            } else {
-                hostAndPort.substringBefore(':')
-            }
+        }
+
+        // The brackets of an IPv6 literal are not a part of its name.
+        if (name.startsWith("[")) {
+            val closing = name.indexOf(']')
+            name = if (closing < 0) "" else name.substring(1, closing)
         }
 
         if (!IPV6_HOST.matches(name) && name.count { it == ':' } == 1) {
@@ -694,37 +893,44 @@ class UserGuideTest {
     }
 
     /**
-     * Whether a unit of the guide holds a name that can only be the name of a host.
+     * The places of the guide that the guard examines.
      *
-     * The guide writes the identifiers of the tree in the same mark as the names of the
-     * hosts: a file (`model-catalog.json`), a class (`ProviderEndpoint.kt`) and a host
-     * (`api.openai.com`) are all written between the marks of the code. A name with a
-     * dot has therefore the shape of a host AND the shape of a file, and only the words
-     * of the prose could tell them apart - the words of the prose are not a criterion.
-     *
-     * Three shapes have no such double:
-     *  - the literal of an ip address: four groups of digits, or the colons of an ipv6
-     *    literal, are the shape of no identifier of the guide;
-     *  - the host of the rule ([hosts]): it comes from the product;
-     *  - the host of an url: the scheme that stands before the name says that the name
-     *    is the name of a host.
-     *
-     * A unit that holds one of those names is a place that speaks of the hosts, and it
-     * is examined whatever hosts it names: the hosts of the rule, or the hosts of
-     * somebody else.
+     * Every place of the guide is a place: a list item, or a sentence of a paragraph that
+     * holds no list item. The guard examines the two kinds of places that the two rules
+     * of the endpoint speak of, and it leaves the other places alone.
      */
-    private fun holdsANameThatCanOnlyBeAHost(unit: String, hosts: Set<String>): Boolean {
-        for (item in itemsOfTheList(unit)) {
+    private fun placesOfTheGuide(hosts: Set<String>, files: Set<String>): List<GuidePlace> {
+        val places = mutableListOf<GuidePlace>()
+
+        for (place in unitsOfTheGuide()) {
+            places.add(
+                GuidePlace(
+                    place,
+                    hostsNamedIn(place, hosts, files),
+                    namesARuleHostAsAName(place, hosts),
+                    mentionsThePlainHttp(place),
+                )
+            )
+        }
+
+        return places
+    }
+
+    /**
+     * Whether the place names a host of the rule as a NAME.
+     *
+     * A name that carries the scheme of an url is the name of the host of that url: it
+     * is not a NAME, and the rule of the enumeration does not speak of it. The rule of
+     * the plain http speaks of it instead.
+     */
+    private fun namesARuleHostAsAName(place: String, hosts: Set<String>): Boolean {
+        for (item in itemsOfTheList(place)) {
             for (token in item) {
-                val name = hostNameIn(token)
-                if (name.isEmpty()) {
+                if (carriesTheSchemeOfAnUrl(token)) {
                     continue
                 }
-                if (hosts.contains(name) || IPV4_HOST.matches(name) || IPV6_HOST.matches(name)) {
-                    return true
-                }
-                if (token.trim(*MARKS).contains(SCHEME_SEPARATOR)) {
-                    // The scheme stands before the name: the token is the url of a host.
+                val name = hostNameIn(token)
+                if (name.isNotEmpty() && hosts.contains(name)) {
                     return true
                 }
             }
@@ -734,16 +940,104 @@ class UserGuideTest {
     }
 
     /**
-     * Whether the name has the shape of a host of a url.
+     * Whether the place mentions the plain http.
+     *
+     * The form of the mention: the name of the scheme of the plain http, alone or in the
+     * url of a host. The name of a scheme is a form; the words of the prose are not the
+     * criterion.
+     */
+    private fun mentionsThePlainHttp(place: String): Boolean {
+        for (item in itemsOfTheList(place)) {
+            for (token in item) {
+                val value = token.trim(*MARKS)
+                if (value.contains(SCHEME_SEPARATOR)) {
+                    val scheme = value.substringBefore(SCHEME_SEPARATOR)
+                    if (scheme.equals(PLAIN_HTTP, ignoreCase = true)) {
+                        return true
+                    }
+                    continue
+                }
+                if (value.equals(PLAIN_HTTP, ignoreCase = true)) {
+                    return true
+                }
+            }
+        }
+
+        return false
+    }
+
+    /**
+     * Whether the token carries the scheme of an url.
+     */
+    private fun carriesTheSchemeOfAnUrl(token: String): Boolean =
+        token.trim(*MARKS).contains(SCHEME_SEPARATOR)
+
+    /**
+     * Whether the name is the name of a host.
      *
      * A host of the rule [hosts] keeps the shape of a host even when it has no dot
-     * (`localhost`); the other words without a dot are words of the prose.
+     * (`localhost`); the other words without a dot are words of the prose. A name with
+     * a dot has the shape of a host AND the shape of a file: the names of the files of
+     * the tree [files] tell the two apart.
      */
-    private fun isTheHostOfAUrl(name: String, hosts: Set<String>): Boolean =
-        hosts.contains(name) ||
-            IPV4_HOST.matches(name) ||
-            IPV6_HOST.matches(name) ||
-            DOTTED_HOST.matches(name)
+    private fun isTheNameOfAHost(name: String, hosts: Set<String>, files: Set<String>): Boolean {
+        if (hosts.contains(name) || IPV4_HOST.matches(name) || IPV6_HOST.matches(name)) {
+            return true
+        }
+        if (!DOTTED_HOST.matches(name)) {
+            return false
+        }
+        return !isTheNameOfAFile(name, files)
+    }
+
+    /**
+     * Whether the name is the name of a file of the tree.
+     *
+     * The last part of the name is the name of a file of the tree, or an extension that
+     * the files of the tree carry: the guide writes the identifiers of the tree in the
+     * same mark as the names of the hosts, and the last part of the name is what tells
+     * them apart.
+     */
+    private fun isTheNameOfAFile(name: String, files: Set<String>): Boolean =
+        files.contains(name.substringAfterLast('.'))
+
+    /**
+     * Whether the name is the name of a scheme of an url.
+     *
+     * The name of a scheme is not the name of a host: the words of the scheme are not a
+     * part of an enumeration of the hosts.
+     */
+    private fun isTheNameOfAScheme(name: String): Boolean =
+        name == PLAIN_HTTP || name == SECURE_HTTP
+
+    /**
+     * The names of the files of the tree, and the extensions that they carry.
+     *
+     * The guard LISTS the tree: it reads no text of the files of the implementation. The
+     * names are what tells the name of a host from the name of a file.
+     */
+    private fun namesOfTheFilesOfTheTree(): Set<String> {
+        val names = mutableSetOf<String>()
+
+        for (root in ROOTS_OF_FILES) {
+            val directory = File(repoRoot(), root)
+            if (!directory.isDirectory) {
+                continue
+            }
+            directory.walkTopDown().forEach { file ->
+                if (!file.isFile) {
+                    return@forEach
+                }
+                names.add(file.name)
+                val extension = file.extension
+                if (extension.isNotEmpty()) {
+                    names.add(extension)
+                }
+            }
+        }
+
+        return names
+    }
 
     /**
      * The text of the resource of the message of the empty built in catalog.
