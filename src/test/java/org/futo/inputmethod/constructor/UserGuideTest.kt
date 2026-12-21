@@ -41,8 +41,9 @@ import java.io.File
  *    its table is held by the index;
  *  - every enumeration of the hosts of the rule of the endpoint that the guide holds
  *    names EXACTLY the hosts of that rule - no host missing and no extra host - in the
- *    place where the enumeration stands, and EVERY place of the guide that speaks
- *    about the rule of the endpoint is examined, even when it names no host of it.
+ *    place where the enumeration stands, and EVERY place of the guide that holds a name
+ *    that can only be the name of a host is examined - whatever hosts it names, and
+ *    whether it speaks of the rule of the endpoint or not.
  *
  * The built-in index `java/assets/model-catalog.json` is a DECLARATION of the product:
  * the application reads it and the checker of the product reads it. Reading it in a
@@ -124,19 +125,8 @@ class UserGuideTest {
         /** A name of a host with a dot, in lower case: `api.openai.com` and the like. */
         val DOTTED_HOST = Regex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\\.[a-z]{2,}$")
 
-        /**
-         * The words that say that a unit of the guide speaks about the rule of the endpoint.
-         *
-         * The rule of the endpoint is the rule of the plain http towards a local server.
-         * A unit that speaks about it may enumerate the hosts of that rule; a unit that
-         * speaks about something else - the names of the classes of the product, the url
-         * of a provider that has no scheme - does not.
-         */
-        val RULE_OF_THE_ENDPOINT =
-            Regex(
-                "local server|loopback|plain http|hosts? of the rule|hosts? allowed by the rule|hosts? of the endpoint",
-                RegexOption.IGNORE_CASE,
-            )
+        /** The separator of the scheme and the name of the host in an url. */
+        const val SCHEME_SEPARATOR = "://"
 
         /**
          * The separators of a list in the guide: a comma, a semicolon, "and" or "or".
@@ -495,20 +485,26 @@ class UserGuideTest {
      *
      * The check is made PLACE BY PLACE: an enumeration that is short of a host, or that
      * names an extra host, is not rescued by another place of the guide.
+     *
+     * The PLACES that are examined are the ones that hold a name that can only be the
+     * name of a host: a literal of an ip address, a host of the rule, or the host of an
+     * url. The criterion does not depend on the words of the guide: a place that
+     * speaks of the rule in other words is examined, and a place that names the
+     * hosts of somebody else, and no host of the rule, is examined too.
      */
     @Test
     fun everyEnumerationOfTheHostsOfTheRuleInTheGuideNamesEveryHostOfTheRule() {
         val hosts = ProviderEndpoint.loopbackHosts
-        val enumerations = unitsOfTheGuide().filter { unit -> speaksOfTheRuleOfTheEndpoint(unit) }
+        val places = unitsOfTheGuide().filter { unit -> holdsANameThatCanOnlyBeAHost(unit, hosts) }
         val named = mutableListOf<Pair<String, Set<String>>>()
 
-        for (enumeration in enumerations) {
-            val hostsNamed = hostsNamedIn(enumeration, hosts)
+        for (place in places) {
+            val hostsNamed = hostsNamedIn(place, hosts)
             if (hostsNamed.isEmpty()) {
-                // The place speaks about the rule but it enumerates no host.
+                // The place names no host at all.
                 continue
             }
-            named.add(Pair(enumeration, hostsNamed))
+            named.add(Pair(place, hostsNamed))
         }
 
         assertTrue(
@@ -517,18 +513,18 @@ class UserGuideTest {
             named.any { entry -> entry.second.any { host -> hosts.contains(host) } },
         )
 
-        for ((enumeration, hostsNamed) in named) {
+        for ((place, hostsNamed) in named) {
             val unexpected = hostsNamed.filter { host -> !hosts.contains(host) }
             val missing = hosts.filter { host -> !hostsNamed.contains(host) }
 
             assertTrue(
                 "the guide enumerates the hosts of the rule of the endpoint and names an " +
-                    "unexpected host " + unexpected.joinToString(", ") + ": " + enumeration,
+                    "unexpected host " + unexpected.joinToString(", ") + ": " + place,
                 unexpected.isEmpty(),
             )
             assertTrue(
                 "the guide enumerates the hosts of the rule of the endpoint and does not name " +
-                    missing.joinToString(", ") + ": " + enumeration,
+                    missing.joinToString(", ") + ": " + place,
                 missing.isEmpty(),
             )
         }
@@ -698,15 +694,44 @@ class UserGuideTest {
     }
 
     /**
-     * Whether a unit of the guide speaks about the rule of the endpoint.
+     * Whether a unit of the guide holds a name that can only be the name of a host.
      *
-     * The rule of the endpoint is the rule of the plain http towards a local server. A
-     * unit that speaks about it may enumerate the hosts of that rule; a unit that
-     * speaks about something else - the names of the classes of the product, the url of
-     * a provider that has no scheme - does not.
+     * The guide writes the identifiers of the tree in the same mark as the names of the
+     * hosts: a file (`model-catalog.json`), a class (`ProviderEndpoint.kt`) and a host
+     * (`api.openai.com`) are all written between the marks of the code. A name with a
+     * dot has therefore the shape of a host AND the shape of a file, and only the words
+     * of the prose could tell them apart - the words of the prose are not a criterion.
+     *
+     * Three shapes have no such double:
+     *  - the literal of an ip address: four groups of digits, or the colons of an ipv6
+     *    literal, are the shape of no identifier of the guide;
+     *  - the host of the rule ([hosts]): it comes from the product;
+     *  - the host of an url: the scheme that stands before the name says that the name
+     *    is the name of a host.
+     *
+     * A unit that holds one of those names is a place that speaks of the hosts, and it
+     * is examined whatever hosts it names: the hosts of the rule, or the hosts of
+     * somebody else.
      */
-    private fun speaksOfTheRuleOfTheEndpoint(unit: String): Boolean =
-        RULE_OF_THE_ENDPOINT.containsMatchIn(unit)
+    private fun holdsANameThatCanOnlyBeAHost(unit: String, hosts: Set<String>): Boolean {
+        for (item in itemsOfTheList(unit)) {
+            for (token in item) {
+                val name = hostNameIn(token)
+                if (name.isEmpty()) {
+                    continue
+                }
+                if (hosts.contains(name) || IPV4_HOST.matches(name) || IPV6_HOST.matches(name)) {
+                    return true
+                }
+                if (token.trim(*MARKS).contains(SCHEME_SEPARATOR)) {
+                    // The scheme stands before the name: the token is the url of a host.
+                    return true
+                }
+            }
+        }
+
+        return false
+    }
 
     /**
      * Whether the name has the shape of a host of a url.
