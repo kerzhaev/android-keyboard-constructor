@@ -2336,10 +2336,10 @@ about the tree, in which the debt M-3 is still open, and that one is the decisio
   Four mutations, and each of them fails EXACTLY ONE test: the license, the size, the author, the
   languages. The three tests of T87 keep working, and the guide was restored byte for byte after every
   mutation.
-- The finding that stays OPEN and waits for the owner: F-2 = the debt M-3. Eleven proofs of the tree read
+- The finding that stays OPEN and waits for the owner: F-2 = the debt M-3. Eighteen proofs of the tree read
   the SOURCE of the files of the implementation, and the exception is NOT declared in the frozen contract.
-  It is not closed by a repair: either the contract declares the exception in one clause with the five
-  files of the proofs, or the eleven proofs are rewritten as behavioural - and for the clause of the wave
+  It is not closed by a repair: either the contract declares the exception in one clause with the six
+  files of the proofs, or the eighteen proofs are rewritten as behavioural - and for the clause of the wave
   20 ("the migration is not applied to a direct load") a behavioural proof does not exist at all today.
   The review says plainly: one line in the contract - and the verdict becomes ACCEPT WITH NOTES.
 - What the review confirmed by its own measurement: the yardstick was NOT moved in favour of the code; the
@@ -2387,8 +2387,8 @@ needed for; the two MAJOR findings and the ShareAlike finding remain OPEN and wa
   field test; MU-4 (empty index together with a guide that names no package) leaves all guide tests
   green. Every control after restoration is green, and the guide and index hashes are restored byte
   for byte after each mutation.
-- The findings that still wait for the owner: F-1 = the debt M-3 (eleven proofs read implementation
-  source; the exception is not declared), F-2 = checks 7, 9 and 10 of the model rest in the tree only
+- The findings that still wait for the owner: F-1 = the debt M-3 (eighteen proofs in six files read
+  implementation source; the exception is not declared), F-2 = checks 7, 9 and 10 of the model rest in the tree only
   on the hardcoded `deviceCheckDone` flag and an older APK witness, and F-4 = the conditions of the
   ShareAlike licence are not checked in the tree.
 - The numbers of the merged tree: 884 tests in 71 suites with 0 failures, 0 errors and 0
@@ -2401,7 +2401,7 @@ The independent review RV18 (the range of wave 27, `b90a80f..6d969c8`) returned 
 a whole: 0 BLOCKER, 2 MAJOR, 2 MINOR. Its report is `tmp-dl/report-RV18.md`. The review accepted the
 work of wave 27: T89's correction was audited, F-3 and F-5 of RV17 are closed, the numbers are honest,
 and there are no regressions. The two MAJOR findings are the inherited owner decisions F-1 (the debt
-M-3: eleven proofs read implementation source) and F-2 (checks 7/9/10 rest on `deviceCheckDone` and an
+M-3: eighteen proofs in six files read implementation source) and F-2 (checks 7/9/10 rest on `deviceCheckDone` and an
 older APK witness). The inherited MINOR is F-4 (the ShareAlike conditions are not checked in the
 tree). The one NEW finding was MINOR-1.
 
@@ -2423,7 +2423,7 @@ tree). The one NEW finding was MINOR-1.
   message names the unexpected host. MU-2 (the long IPv6 host removed from the same enumeration)
   still fails exactly that test. Extra hosts at old lines 77 and 526 and `example.com` also fail the
   same test alone. Every control is green and the guide is restored byte for byte.
-- The findings that still wait for the owner: F-1 = the debt M-3 (eleven proofs in five files read
+- The findings that still wait for the owner: F-1 = the debt M-3 (eighteen proofs in six files read
   implementation source; the exception is not declared), F-2 = checks 7, 9 and 10 of the model rest
   on the hardcoded `deviceCheckDone` flag and an older APK witness, and F-4 = the conditions of the
   ShareAlike licence are not checked in the tree.
@@ -2458,7 +2458,7 @@ test with the unexpected host named, `http://10.0.0.1` fails the same test, and 
 - The wording of the closure of MINOR-1 is corrected in this wave: the closure was proven for the
 form "an extra IPv4 host" (the review of wave 28), and the completeness of it was bounded by the
 recogniser - the findings F-5 and F-6 of RV19, which this wave closes.
-- The findings that still wait for the owner: F-1 = the debt M-3 (eleven proofs in five files read
+- The findings that still wait for the owner: F-1 = the debt M-3 (eighteen proofs in six files read
 the source of the implementation; the exception is not declared), F-2 = the checks 7, 9 and 10 of
 the model rest on the hardcoded flag `deviceCheckDone` and an older APK witness, and F-4 = the conditions
 of the ShareAlike licence are not checked in the tree.
@@ -2496,3 +2496,35 @@ This wave is not a repair of a finding - RV19 does not apply to it.
   skipped; the inventory holds 156 files (the seven dictionaries are binary files without a
   header and are not counted in it, the new test file is); the APK of that tree is 60 815 619 bytes
   (the tree of wave 28 held 51 904 346 bytes).
+
+## The count of the debt M-3 (corrected by the review RV20)
+
+The count of the debt was WRONG from the wave 15 to the wave 29: the documents and the finding F-1 named
+"eleven proofs in five files". The review RV20 recounted it, and the orchestrator measured it again by
+its own: **eighteen proofs in six files**. The file that was never counted is
+`src/test/java/org/futo/inputmethod/latin/engine/policy/PolicyOptionsContractTest.kt` - it holds seven
+proofs, and it has been in the tree since the commit `63b2da0` (T17).
+
+The criterion of the count (the decision of the owner must FIX it, because the volume of the decision
+depends on it): a proof of the debt is a `@Test` of the tree of the tests that reads the TEXT of a file of
+the implementation of the product (`java/src/**`, `native/**`), directly or through a helper of its own
+file. Reading a document, a resource, a configuration of the product, a compiled class or a fixture of a
+test is NOT the debt: the file that is read is a declaration and not a source of the implementation.
+
+| Test file | Proofs | What it reads |
+|---|---|---|
+| `src/test/java/org/futo/inputmethod/constructor/LegacyAutocorrectThresholdKeyTest.kt` | 4 | `xlm/LanguageModelFacilitator.kt`, `engine/ProviderSettings.kt`, `engine/AutocorrectThresholdMigration.kt` |
+| `src/test/java/org/futo/inputmethod/constructor/AutocorrectThresholdMigrationTest.kt` | 3 | `engine/AutocorrectThresholdMigration.kt`, `uix/Settings.kt`, `uix/SettingsExporter.kt` |
+| `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/AdvancedParametersThresholdKeyTest.kt` | 2 | `uix/settings/pages/AdvancedParameters.kt` |
+| `src/test/java/org/futo/inputmethod/constructor/ProviderLogPrefixTest.kt` | 1 | `engine/ProviderSettings.kt`, `engine/provider/ProviderModels.kt`, `engine/provider/RemoteProviderEngine.kt`, `engine/provider/ProviderRequestLog.kt`, `uix/settings/pages/provider/ProviderLogViewModel.kt` |
+| `src/test/java/org/futo/inputmethod/latin/engine/policy/PolicyParamsTest.kt` | 1 | `engine/ProviderSettings.kt` |
+| `src/test/java/org/futo/inputmethod/latin/engine/policy/PolicyOptionsContractTest.kt` | 7 | `native/jni/src/suggest/core/suggest_options.h` (6 proofs), `engine/BinaryDictionary.java` (1 proof) |
+| **In all** | **18** | **in six files** |
+
+Two of the files that are read are DECLARATIONS and may fall under an exception of the contract:
+`engine/ProviderSettings.kt` is the frozen declaration of the keys, and
+`native/jni/src/suggest/core/suggest_options.h` is the declaration of the native contract. The contract
+declares no exception today; the decision of the owner may cover them or not.
+
+The waves 29 and 30 did NOT grow the debt: the new test of the wave 29 reads the guide, the index and
+the resources, and the test of the wave 30 reads the shipped dictionaries as a resource of the product.
