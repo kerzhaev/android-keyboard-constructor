@@ -879,3 +879,19 @@ It does not touch the other sections of this file.
 - The list "What the user cannot do yet" holds only the points that are really not possible in the
   build, and it is renumbered.
 - The guide does not promise a model that the catalog does not hold.
+
+## The life of a worktree and a branch (the decision of the owner of 22.12.2026)
+
+- A branch and its worktree are removed when ALL of the five conditions hold:
+  1. the branch is without errors: the wave is accepted and no finding of the review is open on it;
+  2. the branch is checked: the tests are green, the APK is built, the acceptance is passed;
+  3. the branch is committed: the one commit of the task (`feat|fix|test|docs(<ID>): ...`) is in the history;
+  4. the branch is merged into main: the commit of the task is an ancestor of `constructor/main`;
+  5. the branch is released to github: the release of the fork in the remote repository happened.
+- Before all five conditions hold, the branch and its worktree are NOT touched.
+- The worktree of the agent that is working right now is NEVER removed, whatever the state of its branch.
+- The clean-up is done by the script `tmp-dl/prune-worktrees.ps1`: a worktree is removed only when its branch
+  is merged into `constructor/main` and the worktree is clean; a dirty worktree is reported and kept.
+- The fork has no remote of its own yet (the only remote is the upstream, and a push into it is forbidden), so
+  today the release of the fork is the merge into `constructor/main`; when the fork gets its own remote, the
+  fifth condition is applied literally.
