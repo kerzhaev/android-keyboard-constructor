@@ -880,6 +880,26 @@ It does not touch the other sections of this file.
   build, and it is renumbered.
 - The guide does not promise a model that the catalog does not hold.
 
+### The witness of the checks on the device lives in the tree
+
+- The checks 7, 9 and 10 of a model are confirmed ON THE DEVICE, not on the build machine. The witness of
+  that confirmation is a file of the tree: `docs/device-checks.md` holds, for every confirmed model, the date,
+  the build (the version name and the sha256 of the APK), the model (the name, the version and the license), the
+  device, and what was observed for each of the checks 7, 9 and 10.
+- A test of the tree reads that witness and checks that every confirmed model names a build, a model, a device
+  and the three observations. A witness without that test is a note in a chat, not a witness.
+- The order of the manual checks of the device is FIXED and does not depend on the order of the waves:
+  1. the package of the model is downloaded and installed on the device, from the built-in index or from the own
+     URL of the user;
+  2. the integrity of the package is confirmed: the sha256 of the manifest and of the payload;
+  3. the model performs its function on the device: the suggestions of the strip come from that model, or the
+     speech of the microphone is recognized by that model;
+  4. the package is removed by the user, and the keyboard keeps working.
+- The witness is written only AFTER the observation itself. A check that was NOT performed on the device has no
+  witness and no entry in the built-in index, however good the reasons are.
+- The witness names the build it was performed on. A witness of a build that is no longer the current one stays in
+  the tree, and it is not a witness of the current build.
+
 ## The life of a worktree and a branch (the decision of the owner of 22.12.2026)
 
 - A branch and its worktree are removed when ALL of the five conditions hold:
