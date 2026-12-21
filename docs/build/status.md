@@ -22,7 +22,7 @@ Live status of the constructor project. Updated at every wave boundary by the or
 ## Compile status
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
-APK (60 815 619 bytes after the wave 30) and compiles the native code for arm64-v8a, armeabi-v7a,
+APK (60 815 619 bytes after the wave 31) and compiles the native code for arm64-v8a, armeabi-v7a,
 x86 and x86_64: all four ABIs are inside the APK. The unit tests of the whole repository run green:
 **888 tests, 0 failures, 0 errors, 0 skipped** in 72 suites. The last full run on the merged tree
 (after the merge of T92) took 1m 29s (`BUILD SUCCESSFUL`); the APK was built on the
@@ -2507,6 +2507,44 @@ This wave is not a repair of a finding - RV19 does not apply to it.
   dictionary work ON THE DEVICE. The locale of the phone is en-GB, so the proof is for `main_en.dict`;
   the other six are the same files with the same loader. The screenshot of the proof:
   `tmp-dl/live-proof-dictionary-predictions.png`. The keyboard of the owner was set back afterwards.
+
+## Wave 31 (the guard of the hosts of the rule does not depend on the wording of the guide)
+
+The wave 31 is the repair of the finding RV20-N2 of the review RV20 (`tmp-dl/report-RV20.md`). The
+review found that the scope of the guard
+`everyEnumerationOfTheHostsOfTheRuleInTheGuideNamesEveryHostOfTheRule` was decided by a VOCABULARY of the
+words of the guide (`local server`, `loopback`, `plain http`, `hosts? of the rule`), so a place that spoke of the
+rule in other words was not examined at all, and a place that named a foreign host and no host of the
+rule was not examined either - a weakening against the wave 28 (T90), which selected the places by the
+PRESENCE of a host of the product. The KDoc of the guard promised more than the code did.
+
+- The state that was fixed: ONE file,
+  `src/test/java/org/futo/inputmethod/constructor/UserGuideTest.kt` (+55 / -30). The constant
+  `RULE_OF_THE_ENDPOINT` and the helper `speaksOfTheRuleOfTheEndpoint` are DELETED. The scope is decided by
+  the FORM of a name: a literal of an ip address (four groups of digits or the colons of an ipv6
+  literal), a host of the rule (taken from the product), or the host of an url (a token that carries the
+  scheme `://`). A name with a dot alone does NOT open a place: the guide writes the files, the classes
+  and the hosts between the same marks of the code, and only the words of the prose could tell them
+  apart - the words of the prose are not a criterion. The KDoc of the class, of the guard and of the
+  helper now describes what the code does.
+- The guide is NOT changed: SHA-256
+  `3DD5824C2A24CF678AABE11F429B5E30917E89F5098F75AE75BC7D023E4F56E6`, 30 989 bytes, before and after every
+  mutation.
+- The proof of the wave (the journal of the task: `tmp-dl/report-T93.md`, the logs in
+  `tmp-dl/t93-logs/`): the control is green (72 suites, 888 tests, 0 failures, 0 errors, 0 skipped), and
+  each of the SIX mutations fails EXACTLY ONE test - the guard - with a message that names the offender:
+  `evilhost` (a single-label name), `http://10.0.0.1` (a host inside an url), a new unit that names only
+  `10.0.0.2`, PROBE-1 of the review RV20 (a new unit that says the endpoint may be `http://10.0.0.2`) and
+  PROBE-2 of the review RV20 (a unit that says the address of the provider is `127.0.0.1`). The two
+  probes that survived the review RV20 now fail. The guide is restored byte for byte after every
+  mutation.
+- The limits that the report of the task states: a single label, or a name with a dot OUTSIDE an
+  enumeration, does not open a place. That is a narrowing against the former scope, and it is the price
+  of a criterion that does not read the words of the guide.
+- The numbers of the merged tree: 888 tests in 72 suites with 0 failures, 0 errors and 0 skipped; the
+  inventory holds 156 files (the repair added no file to the tree); the APK of that tree is
+  60 815 651 bytes (SHA-256
+  `EA25D04BE3FD30A8637AC6016FACD8848EB9E4182B50CB3F9E7CC9D978F187C4`, 1975 entries).
 
 ## The count of the debt M-3 (corrected by the review RV20)
 
