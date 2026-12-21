@@ -381,6 +381,29 @@ the other sections of this file.
 - The tip of the screen is a PURE function of the state (`AsrUiState.tipRes()`): the screen
   draws what the state says and keeps no second copy of the condition. The proof is a real
   test on the compiled code: a test that reads a source file is NOT a proof.
+
+### The exception of the proofs of the STRUCTURE
+
+- The rule of the wave 12 stands: the proof of a behaviour is a real test on the compiled code.
+- EXCEPTION, DECLARED HERE: a test that reads the TEXT of a file of the implementation
+  (`java/src/**`, `native/**`) is NOT a proof of a behaviour. Such a test proves the STRUCTURE
+  only: that a key is declared in ONE place, that the engine does NOT read the settings, that the
+  indices of the options agree with the ones of the native code.
+- The criterion of the exception: a `@Test` of the tree of the tests that reads the TEXT of a file
+  of the implementation (`java/src/**`, `native/**`), directly or through a helper of its own file.
+  A test that reads a DOCUMENT, a RESOURCE, a CONFIGURATION of the product, a COMPILED CLASS or a
+  FIXTURE of the test is NOT an exception: it proves what it reads.
+- The exception covers EXACTLY these SIX files of the tests, and no other:
+  `src/test/java/org/futo/inputmethod/constructor/LegacyAutocorrectThresholdKeyTest.kt`,
+  `src/test/java/org/futo/inputmethod/constructor/AutocorrectThresholdMigrationTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/AdvancedParametersThresholdKeyTest.kt`,
+  `src/test/java/org/futo/inputmethod/constructor/ProviderLogPrefixTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/policy/PolicyParamsTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/policy/PolicyOptionsContractTest.kt`.
+- THE LIST IS CLOSED: a NEW test that reads the source of the implementation is FORBIDDEN. The test
+  `M3SourceReadingProofsTest` watches the tree of the tests: it fails when such a test appears
+  outside of the six files, and when one of the six files stops reading the source.
+
 ## The wave 13: the plain http of the local server of the user
 
 This section is frozen. The tasks of the wave 13 implement it; they do not redesign it.
@@ -800,6 +823,24 @@ It does not touch the other sections of this file.
   source are available. The message names no language: the built-in index is checked as a whole.
 - That message means that the mechanism of the catalog is ready and that the filling of the catalog
   is not done. The screen does NOT say that the catalog is empty because the product has no models.
+
+### The distribution of the fork and the license of a model
+
+- The fork is distributed FREE OF CHARGE and for NON-COMMERCIAL purposes only: the license of the
+  code of the upstream allows a non-commercial use only, and the fork does not change that term.
+- The check 2 of a model is therefore NOT "the license forbids the commercial use" - by itself that
+  excludes nothing. The check is: the CONDITIONS of the license of the artifact are known, and they
+  are COMPATIBLE with THIS distribution of the fork (free of charge, non-commercial, the artifact
+  is neither modified nor redistributed by the fork).
+- A model whose license forbids the non-commercial use, or forbids the redistribution as such, does
+  NOT go into the index. A model whose license is NOT known does NOT go into the index either: no
+  license is invented and no condition is guessed.
+- The fork does NOT distribute the artifacts of the models: the built-in index holds the ADDRESS of
+  the publisher, and the device of the user downloads the file. The author and the name of the
+  license are in the index and in the guide of the user.
+- The decision of the owner of 22.12.2026 replaced the former rule, which excluded every model whose
+  license forbade the commercial use, because the product was believed to be sold. The product is
+  NOT sold.
 
 ### A model goes into the built-in index only after every check
 
