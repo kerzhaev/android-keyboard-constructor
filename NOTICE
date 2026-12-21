@@ -15,6 +15,13 @@ License split
   with the "This is a modified version" section in README.md, satisfies that requirement.
 * The original AOSP LatinIME code, up to commit d847619a2b48945465f840b8d81644fa455cc115, is licensed
   under the Apache License, Version 2.0. The full Apache-2.0 text follows below.
+* The dictionaries `java/res/raw/main_de.dict`, `main_en.dict`, `main_es.dict`, `main_fr.dict`,
+  `main_it.dict`, `main_pt_br.dict` and `main_ru.dict` come from the project
+  `platform/packages/inputmethods/LatinIME` of AOSP at the commit
+  `127336e9f29d69607eab55982324b210279ae8c5` and are licensed under the Apache License,
+  Version 2.0 (the text of the license follows below). These files are NOT inherited from
+  FUTO Keyboard, so the FUTO Source First License 1.1 (which allows only non-commercial use)
+  does NOT apply to them: the fork may be sold with them.
 * The modules added by this fork are licensed under the Apache License, Version 2.0 and carry the
   SPDX-License-Identifier: Apache-2.0 header:
 
