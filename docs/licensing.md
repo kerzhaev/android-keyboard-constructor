@@ -96,7 +96,7 @@ The full text of the Apache-2.0 license is in `NOTICE`, after the notice of the 
 
 ### The files that carry the header
 
-The constructor project added 155 files to the tree and EVERY one of them carries the SPDX header:
+The constructor project added 156 files to the tree and EVERY one of them carries the SPDX header:
 
 * the engine layer, 35 files:
   `java/src/org/futo/inputmethod/latin/engine/AutocorrectThresholdMigration.kt`,
@@ -191,6 +191,7 @@ The constructor project added 155 files to the tree and EVERY one of them carrie
   `src/test/java/org/futo/inputmethod/constructor/BuiltInCatalogIndexTest.kt`,
 
   `src/test/java/org/futo/inputmethod/constructor/CatalogViewsTest.kt`,
+  `src/test/java/org/futo/inputmethod/constructor/DictionariesDeliveryTest.kt`,
 
   `src/test/java/org/futo/inputmethod/constructor/InternetPermissionTest.kt`,
   `src/test/java/org/futo/inputmethod/constructor/LegacyAutocorrectThresholdKeyTest.kt`,
@@ -281,11 +282,14 @@ The constructor project added 155 files to the tree and EVERY one of them carrie
 
 ### The files where the header is missing
 
-There is exactly one: `java/assets/model-catalog.json`. It is a data file of the product
-(the built-in index of the model packages) and the JSON format has no comments, so the SPDX
-header cannot be written in it. The file is a work of the fork and it is released under
-Apache-2.0 like the other files of the fork: it is named here because the inventory of the
-files with the header cannot name it.
+There are eight: `java/assets/model-catalog.json` and the seven dictionaries of the delivery
+(`java/res/raw/main_de.dict`, `main_en.dict`, `main_es.dict`, `main_fr.dict`,
+`main_it.dict`, `main_pt_br.dict` and `main_ru.dict`). The first one is a data file of the product (the
+built-in index of the model packages) and the JSON format has no comments, so the SPDX header
+cannot be written in it. The seven dictionaries are BINARY data of AOSP, in a format of their own.
+The file of the fork is released under Apache-2.0 like the other files of the fork: it is named here
+because the inventory of the files with the header cannot name it. The dictionaries are NOT a work
+of the fork: they come from AOSP under Apache-2.0, and the section about them is below.
 
 Every other file that this fork added carries the header, the documents included: the markdown
 files of `docs/` carry it in the HTML comment form, and the three files of `tools/agent/`
@@ -318,7 +322,7 @@ fork one by one, and the files of the upstream that live in the same directories
 by it. In particular `java/src/org/futo/inputmethod/latin/network/HttpUrlConnectionBuilder.java`
 belongs to the upstream project and keeps the license of the upstream: the NOTICE names it in
 none of its paths. A file of the fork that carries the header and is outside of the paths of the NOTICE would be a defect: the
-inventory above names all 155 of them. The one file of the fork that cannot carry the header is a data
+inventory above names all 156 of them. The one file of the fork that cannot carry the header is a data
 file of the product, `java/assets/model-catalog.json`: it is named in the section above.
 
 The last line of `NOTICE` is a separate attribution: "Includes Dictionaries © Lexiteria LLC.
@@ -355,6 +359,27 @@ metadata of the models. That tree ships no separate LICENSE file.
 
 The swipe library is the upstream one: it is the decoder of the swipe input of the keyboard.
 
+### The dictionaries of the delivery
+
+The fork ships the dictionaries of seven languages as the raw resources
+`java/res/raw/main_de.dict`, `main_en.dict`, `main_es.dict`, `main_fr.dict`,
+`main_it.dict`, `main_pt_br.dict` and `main_ru.dict`. They come from the project
+`platform/packages/inputmethods/LatinIME` of the Android Open Source Project at the commit
+127336e9f29d69607eab55982324b210279ae8c5 and are under the Apache License, Version 2.0 (the text of
+the license is in `NOTICE`). They are NOT inherited from FUTO Keyboard, so the FUTO Source First
+License 1.1 - which allows a non-commercial use only - does NOT apply to them: the fork may be
+sold with them.
+
+The attribution that the NOTICE of AOSP carries for these dictionaries is the last line of the
+`NOTICE` of the fork: "Includes Dictionaries © Lexiteria LLC.  Used by permission."
+
+The sizes of the files: `main_de.dict` 1 606 096 B, `main_en.dict` 1 070 485 B, `main_es.dict` 1 377 071 B,
+`main_fr.dict` 1 328 933 B, `main_it.dict` 1 143 338 B, `main_pt_br.dict` 1 092 054 B, `main_ru.dict` 1 292 026 B -
+8 910 003 B in all. The build keeps them uncompressed (`build.gradle` declares `noCompress 'dict'`), because the
+product opens them with `openRawResourceFd`.
+
+These files are data, not source: they carry no SPDX header and therefore are not counted in the
+inventory of the files of the fork.
 ### The models of the languages
 
 A model is not part of this repository. The license of a model travels with it:

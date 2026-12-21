@@ -22,10 +22,10 @@ Live status of the constructor project. Updated at every wave boundary by the or
 ## Compile status
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
-APK (60 815 619 bytes after the wave 29) and compiles the native code for arm64-v8a, armeabi-v7a,
+APK (60 815 619 bytes after the wave 30) and compiles the native code for arm64-v8a, armeabi-v7a,
 x86 and x86_64: all four ABIs are inside the APK. The unit tests of the whole repository run green:
 **888 tests, 0 failures, 0 errors, 0 skipped** in 72 suites. The last full run on the merged tree
-(after the merge of T91) took 1m 29s (`BUILD SUCCESSFUL`); the APK was built on the
+(after the merge of T92) took 1m 29s (`BUILD SUCCESSFUL`); the APK was built on the
 same tree in a separate run of 30s.
 
 The tracked sources are now **pristine**: the temporary stubs of `EmojiAction.kt` and
@@ -2462,3 +2462,37 @@ recogniser - the findings F-5 and F-6 of RV19, which this wave closes.
 the source of the implementation; the exception is not declared), F-2 = the checks 7, 9 and 10 of
 the model rest on the hardcoded flag `deviceCheckDone` and an older APK witness, and F-4 = the conditions
 of the ShareAlike licence are not checked in the tree.
+
+## Wave 30 (the fork ships the dictionaries of seven languages)
+
+The decision of the owner of 21.12.2026: the dictionaries of AOSP go INTO the delivery of the fork.
+This wave is not a repair of a finding - RV19 does not apply to it.
+
+- The state that was fixed (measured): the fork shipped NO dictionary. `java/res/raw/main.dict` (34
+  bytes) and `java/res/raw/empty.dict` (4 bytes) are BYTE-IDENTICAL to the files of the same name in AOSP -
+  they are AOSP's own tiny files, not placeholders of the fork. The real dictionaries were simply
+  absent, so `DictionaryFacilitatorImpl.getPrimaryLocale()` returned `Locale.ROOT` and the local model never ran
+  (this was measured in the wave 23).
+- T92 (commit `a756eae`, merged `d102841`): seven dictionaries of AOSP are added as the raw
+  resources `java/res/raw/main_de.dict`, `main_en.dict`, `main_es.dict`, `main_fr.dict`, `main_it.dict`,
+  `main_pt_br.dict` and `main_ru.dict`. They come from the project
+  `platform/packages/inputmethods/LatinIME` at the commit 127336e9f29d69607eab55982324b210279ae8c5
+  (2025-02-26) and are under the Apache License, Version 2.0. The sizes: 1 606 096, 1 070 485,
+  1 377 071, 1 328 933, 1 143 338, 1 092 054 and 1 292 026 bytes - 8 910 003 bytes in all.
+- The code was NOT changed and did not have to be changed: `Dictionaries.getDictionaryIfExists` resolves the RAW
+  RESOURCE `main_<locale>` by its name, `build.gradle` declares `noCompress 'dict'`, and `shrinkResources` is
+  false. The APK of the tree now holds all seven dictionaries with `compressed == length`, so `openRawResourceFd` opens them.
+- Proof (T92): the new test `src/test/java/org/futo/inputmethod/constructor/DictionariesDeliveryTest.kt` checks
+  every shipped dictionary - the size is at least 100 bytes (the product refuses anything shorter),
+  the magic is `FormatSpec.MAGIC_NUMBER` and the version is one that the native loader recognises (202, 402 or
+  403), and the resource resolves in the built package. The test was proved by mutation: one changed
+  byte of the magic and a truncation to 50 bytes each fail it, and the files are restored byte for
+  byte.
+- The licence: the dictionaries are NOT inherited from FUTO Keyboard, so the FUTO Source First
+  License 1.1 (a non-commercial use only) does NOT apply to them - the fork may be sold with them.
+  The attribution of AOSP ("Includes Dictionaries © Lexiteria LLC.  Used by permission.") is the last
+  line of `NOTICE`, and `NOTICE` now names the source and the commit of the dictionaries.
+- The numbers of the merged tree: 888 tests in 72 suites with 0 failures, 0 errors and 0
+  skipped; the inventory holds 156 files (the seven dictionaries are binary files without a
+  header and are not counted in it, the new test file is); the APK of that tree is 60 815 619 bytes
+  (the tree of wave 28 held 51 904 346 bytes).
