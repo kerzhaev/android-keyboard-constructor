@@ -393,16 +393,24 @@ the other sections of this file.
   of the implementation (`java/src/**`, `native/**`), directly or through a helper of its own file.
   A test that reads a DOCUMENT, a RESOURCE, a CONFIGURATION of the product, a COMPILED CLASS or a
   FIXTURE of the test is NOT an exception: it proves what it reads.
-- The exception covers EXACTLY these SIX files of the tests, and no other:
+- The exception covers EXACTLY these EIGHT files of the tests, and no other:
   `src/test/java/org/futo/inputmethod/constructor/LegacyAutocorrectThresholdKeyTest.kt`,
   `src/test/java/org/futo/inputmethod/constructor/AutocorrectThresholdMigrationTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/AdvancedParametersThresholdKeyTest.kt`,
   `src/test/java/org/futo/inputmethod/constructor/ProviderLogPrefixTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/policy/PolicyParamsTest.kt`,
-  `src/test/java/org/futo/inputmethod/latin/engine/policy/PolicyOptionsContractTest.kt`.
+  `src/test/java/org/futo/inputmethod/latin/engine/policy/PolicyOptionsContractTest.kt`,
+  `src/test/java/org/futo/inputmethod/constructor/ScreenTextsTest.kt`,
+  `src/test/java/org/futo/inputmethod/constructor/AcceptanceSuiteTest.kt`.
+- The number of the proofs is TWENTY-ONE in the eight files: 4 + 3 + 2 + 1 + 1 + 7 in the first six
+  and 2 + 1 in the last two. The count of 18 in 6 was the measurement of the orchestrator of
+  22.12.2026; the review RV21 found that two files that were ALREADY in the tree also read the text
+  of the implementation (`ScreenTextsTest.kt` reads the header of the files of the fork,
+  `AcceptanceSuiteTest.kt` reads the header of the sources of the constructor), therefore the list is
+  CORRECTED to eight files. The criterion did not change and the list stays CLOSED.
 - THE LIST IS CLOSED: a NEW test that reads the source of the implementation is FORBIDDEN. The test
   `M3SourceReadingProofsTest` watches the tree of the tests: it fails when such a test appears
-  outside of the six files, and when one of the six files stops reading the source.
+  outside of the eight files, and when one of the eight files stops reading the source.
 
 ## The wave 13: the plain http of the local server of the user
 

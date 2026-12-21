@@ -2081,7 +2081,7 @@ the product stays EMPTY (`{"packages": []}`), because NO candidate passed the ch
 | `ggml-tiny.en` | the speech recognition | MIT | admitted by the license, NOT verified on a device |
 | `ggml-tiny` | the speech recognition | MIT | admitted by the license, NOT verified on a device |
 | `daen-xbu-q6_k` | the model of the suggestions | CC-BY-SA-4.0 | admitted by the license, NOT verified on a device |
-| `nl-Q6_K` | the model of the suggestions | CC-BY-NC-4.0 | FORBIDDEN: the license forbids the commercial use |
+| `nl-Q6_K` | the model of the suggestions | CC-BY-NC-4.0 | NOT added now (the decision of the owner of 22.12.2026): the license itself allows this distribution |
 
 The reason of the empty index is NOT the license of the three candidates: it is the absence of the
 device. The check on a device (the model performs its function, and its removal does not break the
@@ -2092,7 +2092,8 @@ The proof: 10 new tests in `src/test/java/org/futo/inputmethod/constructor/Model
 the index of the product passes the strict check of the checker; the index holds no element because no
 candidate passed the check on a device; the number of the elements of the file is the number of the
 accepted elements (nothing is dropped silently); the index declares no model that was not verified on
-a device and no model whose license forbids the commercial use. The two mutations fall: the loss of ONE
+a device and no model whose license is not known or forbids this distribution of the fork (free of
+charge, non-commercial). The two mutations fall: the loss of ONE
 element of a COPY of the index is reported; a manifest whose sha256 is NOT the sha256 of the file it
 names is refused at the installation (`CHECKSUM_MISMATCH`).
 
@@ -2229,8 +2230,9 @@ seven minutes), therefore the check was made on the phone and not on the emulato
   the flag and the data of the element are guarded: the flag put back kills two tests, and a broken
   checksum kills the third.
 - The models of the speech (ggml-tiny.en, ggml-tiny) were NOT checked on the device: their flag
-  stays false and they are not in the index. The model nl-Q6_K may NEVER go into the index: the
-  license of its artifact forbids the commercial use.
+  stays false and they are not in the index. The model nl-Q6_K is not in the index either: it is
+  not added now (the decision of the owner of 22.12.2026). Its license does not exclude it by
+  itself: the fork is distributed free of charge and for non-commercial purposes.
 - **The real numbers of the tests of the merged tree: 867 tests in 71 suites, 0 failures, 0 errors,
   0 skipped** (the counters of the XML reports of a5284cc). The APK of that tree is
   **51 898 818 bytes**.
@@ -2302,8 +2304,8 @@ the MAJOR that the drift of the guide opens, and it records the state of every f
   the files of the implementation and the exception is not declared in the frozen contract - the debt
   of M-3 GREW instead of closing, the decision belongs to the owner), F-4 (the checks 9 and 10 of the
   model are asserted in the tree by a hardcoded flag, the evidence of the device is outside the tree),
-  F-6 (the conditions of the licence of ShareAlike for a product that is sold are not checked in the
-  tree - the decision of the owner).
+  F-6 (the conditions of the licence of ShareAlike for a product that is distributed free of charge
+  and for non-commercial purposes are not checked in the tree - the decision of the owner).
 - What the review confirmed by its own measurement: the mutation M-6 of the review RV14 (a new English
   sentence in a compiled class of a screen of the fork) NOW FAILS the proof of the wave 19 - before
   the repair of T85 it left 136 tests of 11 suites green. Both mutations of T86 fail their tests.
@@ -2489,7 +2491,8 @@ This wave is not a repair of a finding - RV19 does not apply to it.
   byte of the magic and a truncation to 50 bytes each fail it, and the files are restored byte for
   byte.
 - The licence: the dictionaries are NOT inherited from FUTO Keyboard, so the FUTO Source First
-  License 1.1 (a non-commercial use only) does NOT apply to them - the fork may be sold with them.
+  License 1.1 (a non-commercial use only) does NOT apply to them - the fork is distributed free of
+  charge and for non-commercial purposes only.
   The attribution of AOSP ("Includes Dictionaries © Lexiteria LLC.  Used by permission.") is the last
   line of `NOTICE`, and `NOTICE` now names the source and the commit of the dictionaries.
 - The numbers of the merged tree: 888 tests in 72 suites with 0 failures, 0 errors and 0
@@ -2546,13 +2549,21 @@ PRESENCE of a host of the product. The KDoc of the guard promised more than the 
   60 815 651 bytes (SHA-256
   `EA25D04BE3FD30A8637AC6016FACD8848EB9E4182B50CB3F9E7CC9D978F187C4`, 1975 entries).
 
-## The count of the debt M-3 (corrected by the review RV20)
+## The count of the debt M-3 (corrected by the review RV20, corrected again by the review RV21)
 
 The count of the debt was WRONG from the wave 15 to the wave 29: the documents and the finding F-1 named
 "eleven proofs in five files". The review RV20 recounted it, and the orchestrator measured it again by
 its own: **eighteen proofs in six files**. The file that was never counted is
 `src/test/java/org/futo/inputmethod/latin/engine/policy/PolicyOptionsContractTest.kt` - it holds seven
 proofs, and it has been in the tree since the commit `63b2da0` (T17).
+
+The review RV21 counted it AGAIN and found TWO MORE files that were already in the tree and that read the
+text of the implementation: `ScreenTextsTest.kt` (two proofs - it reads the first lines of the files of
+`java/src` to find the SPDX header) and `AcceptanceSuiteTest.kt` (one proof - the test
+`item10_everySourceOfTheConstructorCarriesTheSpdxHeader` reads the first lines of the sources of the
+constructor). The orchestrator checked both in the code and confirmed the count: **TWENTY-ONE proofs in
+EIGHT files**. The criterion did not change; the LIST of the exception in the contract was corrected
+accordingly (the section "The exception of the proofs of the STRUCTURE" names the eight files).
 
 The criterion of the count (the decision of the owner must FIX it, because the volume of the decision
 depends on it): a proof of the debt is a `@Test` of the tree of the tests that reads the TEXT of a file of
@@ -2568,7 +2579,9 @@ test is NOT the debt: the file that is read is a declaration and not a source of
 | `src/test/java/org/futo/inputmethod/constructor/ProviderLogPrefixTest.kt` | 1 | `engine/ProviderSettings.kt`, `engine/provider/ProviderModels.kt`, `engine/provider/RemoteProviderEngine.kt`, `engine/provider/ProviderRequestLog.kt`, `uix/settings/pages/provider/ProviderLogViewModel.kt` |
 | `src/test/java/org/futo/inputmethod/latin/engine/policy/PolicyParamsTest.kt` | 1 | `engine/ProviderSettings.kt` |
 | `src/test/java/org/futo/inputmethod/latin/engine/policy/PolicyOptionsContractTest.kt` | 7 | `native/jni/src/suggest/core/suggest_options.h` (6 proofs), `engine/BinaryDictionary.java` (1 proof) |
-| **In all** | **18** | **in six files** |
+| `src/test/java/org/futo/inputmethod/constructor/ScreenTextsTest.kt` | 2 | the first lines of the files of `java/src` (the SPDX header) |
+| `src/test/java/org/futo/inputmethod/constructor/AcceptanceSuiteTest.kt` | 1 | the first lines of the sources of the constructor (the SPDX header) |
+| **In all** | **21** | **in eight files** |
 
 Two of the files that are read are DECLARATIONS and may fall under an exception of the contract:
 `engine/ProviderSettings.kt` is the frozen declaration of the keys, and

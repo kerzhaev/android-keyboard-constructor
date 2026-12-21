@@ -367,8 +367,8 @@ The fork ships the dictionaries of seven languages as the raw resources
 `platform/packages/inputmethods/LatinIME` of the Android Open Source Project at the commit
 127336e9f29d69607eab55982324b210279ae8c5 and are under the Apache License, Version 2.0 (the text of
 the license is in `NOTICE`). They are NOT inherited from FUTO Keyboard, so the FUTO Source First
-License 1.1 - which allows a non-commercial use only - does NOT apply to them: the fork may be
-sold with them.
+License 1.1 - which allows a non-commercial use only - does NOT apply to them: the fork is
+distributed free of charge and for non-commercial purposes only.
 
 The attribution that the NOTICE of AOSP carries for these dictionaries is the last line of the
 `NOTICE` of the fork: "Includes Dictionaries © Lexiteria LLC.  Used by permission."
