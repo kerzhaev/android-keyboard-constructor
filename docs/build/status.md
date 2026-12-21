@@ -22,11 +22,11 @@ Live status of the constructor project. Updated at every wave boundary by the or
 ## Compile status
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
-APK (51 904 346 bytes after the wave 28) and compiles the native code for arm64-v8a, armeabi-v7a,
+APK (60 815 619 bytes after the wave 29) and compiles the native code for arm64-v8a, armeabi-v7a,
 x86 and x86_64: all four ABIs are inside the APK. The unit tests of the whole repository run green:
-**884 tests, 0 failures, 0 errors, 0 skipped** in 71 suites. The last full run on the merged tree
-(after the merge of T90) took 1m 54s (`BUILD SUCCESSFUL`); the APK was built on the
-same tree in a separate run of 23s.
+**888 tests, 0 failures, 0 errors, 0 skipped** in 72 suites. The last full run on the merged tree
+(after the merge of T91) took 1m 29s (`BUILD SUCCESSFUL`); the APK was built on the
+same tree in a separate run of 30s.
 
 The tracked sources are now **pristine**: the temporary stubs of `EmojiAction.kt` and
 `xlm/ModelPaths.kt` were replaced by local placeholder resources (`java/res/raw/emoji_i18n.bin` and
@@ -578,7 +578,7 @@ T20F wires it into the configuration of the provider and into the engine.
 | T20 (the journal of the requests) | ACCEPT |
 | the wave | ACCEPT WITH MINOR FIXES |
 
-The tree is green: **249 tests, 0 failures, 0 errors, 0 skipped** in 15 suites
+The tree is green: **888 tests, 0 failures, 0 errors, 0 skipped** in 72 suites
 (`BUILD SUCCESSFUL in 3m 6s`).
 
 **[major] a change of the user can be LOST when the screen leaves the composition.** Every write of a
@@ -2413,7 +2413,10 @@ tree). The one NEW finding was MINOR-1.
   with the product accessor in both directions. A missing host and an unexpected host each fail with
   the offending host named. The place-by-place units, the non-vacuous requirement that the guide names
   at least one enumeration, the six older guide tests and the four bidirectional field tests are
-  unchanged. The guide and the product were already correct; neither is edited.
+  unchanged. The guide and the product were already correct; neither is edited. The review RV19 later
+  bounded the COMPLETENESS of this closure: the recogniser of T90 did not see a single-label name
+  or a host inside a URL (its F-5), and a unit that names only foreign hosts was not examined at all
+  (its F-6). Both are closed by the repair T91 of the wave 29.
 - Proof of T90 (counters from the XML reports of the T90 branch): 884 tests in 71 suites, 0 failures,
   0 errors and 0 skipped. ADV-extra-host adds `10.0.0.1` to the enumeration at old line 487 and fails
   exactly one test, `everyEnumerationOfTheHostsOfTheRuleInTheGuideNamesEveryHostOfTheRule`, whose
@@ -2427,3 +2430,35 @@ tree). The one NEW finding was MINOR-1.
 - The numbers of the merged tree: 884 tests in 71 suites with 0 failures, 0 errors and 0 skipped;
   the inventory holds 155 files (T90 added no file to the tree); the APK of that tree is
   51 904 346 bytes.
+
+## Wave 29 (the guard of the hosts of the rule sees every host and every enumeration)
+
+The independent review RV19 (the range of wave 28, `fe1c5d4..8a3c381`) returned REJECT on the tree as
+a whole: 0 BLOCKER, 2 MAJOR, 3 MINOR. Its report is `tmp-dl/report-RV19.md`. The review ACCEPTED the work of
+wave 28 with notes (T90 is sound, its mandatory mutations are proven, the numbers are honest and
+nothing else regressed), but it proved that the COMPLETENESS of the repair of MINOR-1 of RV18 was
+limited by the syntactic recogniser of the guard. Both MAJOR findings are the inherited owner
+decisions F-1 (the debt M-3) and F-2 (the checks 7/9/10 of the model); the inherited MINOR is F-4
+(the ShareAlike conditions). The two NEW findings are F-5 and F-6, both MINOR.
+
+- T91 (commit `3d9ad7a`, merged `2c74040`): F-5 and F-6 were one defect of the same class. The guard
+compared the hosts that a unit of the guide names with the product only for the names that its
+recogniser had recognised, and it examined only the units that already named a host of the rule. A
+single-label name (`evilhost`), a host inside a URL (`http://10.0.0.1`) and a unit that names only
+foreign hosts all escaped the comparison. T91 changes ONE file (`UserGuideTest.kt`, +163 / -34): the
+recogniser now takes a host out of a URL by the rule of the product, and the scope of the
+comparison is decided by the CONTEXT of the unit (a unit that talks about the rule of the endpoint),
+not by a list of foreign hosts - such a list rots and the next wave inherits it. The expected set
+still comes from the product (`ProviderEndpoint.loopbackHosts`), never from a list written in the test.
+- Proof of T91 (the counters from the XML reports of the T91 branch): 884 tests in 71 suites, 0
+failures, 0 errors and 0 skipped. The mutations of the review are the proof: `evilhost` fails exactly one
+test with the unexpected host named, `http://10.0.0.1` fails the same test, and a new unit that names only
+`10.0.0.2` fails it as well. Every control is green, and the guide is restored byte for byte
+(SHA-256 `3DD5824C2A24CF678AABE11F429B5E30917E89F5098F75AE75BC7D023E4F56E6`, 30 989 bytes).
+- The wording of the closure of MINOR-1 is corrected in this wave: the closure was proven for the
+form "an extra IPv4 host" (the review of wave 28), and the completeness of it was bounded by the
+recogniser - the findings F-5 and F-6 of RV19, which this wave closes.
+- The findings that still wait for the owner: F-1 = the debt M-3 (eleven proofs in five files read
+the source of the implementation; the exception is not declared), F-2 = the checks 7, 9 and 10 of
+the model rest on the hardcoded flag `deviceCheckDone` and an older APK witness, and F-4 = the conditions
+of the ShareAlike licence are not checked in the tree.
