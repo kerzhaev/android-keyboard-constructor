@@ -892,6 +892,7 @@ It does not touch the other sections of this file.
 - The worktree of the agent that is working right now is NEVER removed, whatever the state of its branch.
 - The clean-up is done by the script `tmp-dl/prune-worktrees.ps1`: a worktree is removed only when its branch
   is merged into `constructor/main` and the worktree is clean; a dirty worktree is reported and kept.
-- The fork has no remote of its own yet (the only remote is the upstream, and a push into it is forbidden), so
-  today the release of the fork is the merge into `constructor/main`; when the fork gets its own remote, the
-  fifth condition is applied literally.
+- The remote of the fork is `https://github.com/kerzhaev/android-keyboard-constructor` (the remote `fork` of the
+  working copy). The branch `main` of that repository IS the product; the branch `constructor/main` of the same
+  repository holds the same commit. The upstream (`origin`) is NEVER pushed to, and no change and no pull request
+  is sent to it.
