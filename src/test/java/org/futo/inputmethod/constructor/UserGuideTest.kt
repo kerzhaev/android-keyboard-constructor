@@ -41,7 +41,8 @@ import java.io.File
  *    its table is held by the index;
  *  - every enumeration of the hosts of the rule of the endpoint that the guide holds
  *    names EXACTLY the hosts of that rule - no host missing and no extra host - in the
- *    place where the enumeration stands.
+ *    place where the enumeration stands, and EVERY place of the guide that speaks
+ *    about the rule of the endpoint is examined, even when it names no host of it.
  *
  * The built-in index `java/assets/model-catalog.json` is a DECLARATION of the product:
  * the application reads it and the checker of the product reads it. Reading it in a
@@ -122,6 +123,36 @@ class UserGuideTest {
 
         /** A name of a host with a dot, in lower case: `api.openai.com` and the like. */
         val DOTTED_HOST = Regex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\\.[a-z]{2,}$")
+
+        /**
+         * The words that say that a unit of the guide speaks about the rule of the endpoint.
+         *
+         * The rule of the endpoint is the rule of the plain http towards a local server.
+         * A unit that speaks about it may enumerate the hosts of that rule; a unit that
+         * speaks about something else - the names of the classes of the product, the url
+         * of a provider that has no scheme - does not.
+         */
+        val RULE_OF_THE_ENDPOINT =
+            Regex(
+                "local server|loopback|plain http|hosts? of the rule|hosts? allowed by the rule|hosts? of the endpoint",
+                RegexOption.IGNORE_CASE,
+            )
+
+        /**
+         * The separators of a list in the guide: a comma, a semicolon, "and" or "or".
+         *
+         * The hosts of the rule are a list of names; the words of the prose are not a
+         * part of it.
+         */
+        val LIST_SEPARATOR = Regex("[,;]|\\b(?:and|or)\\b", RegexOption.IGNORE_CASE)
+
+        /**
+         * The marks of the document and the punctuation that stand around a name.
+         *
+         * The colons are not a part of the marks: the colons of an IPv6 literal are a
+         * part of the name of the host.
+         */
+        val MARKS = charArrayOf('`', '"', '\'', '.', ',', ';', '!', '?', '(', ')', '[', ']', '{', '}', '<', '>', '*')
 
         /** The word of the header of the table of the guide that names the column of the author. */
         const val COLUMN_AUTHOR = "author"
@@ -468,28 +499,37 @@ class UserGuideTest {
     @Test
     fun everyEnumerationOfTheHostsOfTheRuleInTheGuideNamesEveryHostOfTheRule() {
         val hosts = ProviderEndpoint.loopbackHosts
-        val enumerations = unitsOfTheGuide().filter { unit -> hosts.any { host -> unit.contains(host) } }
+        val enumerations = unitsOfTheGuide().filter { unit -> speaksOfTheRuleOfTheEndpoint(unit) }
+        val named = mutableListOf<Pair<String, Set<String>>>()
+
+        for (enumeration in enumerations) {
+            val hostsNamed = hostsNamedIn(enumeration, hosts)
+            if (hostsNamed.isEmpty()) {
+                // The place speaks about the rule but it enumerates no host.
+                continue
+            }
+            named.add(Pair(enumeration, hostsNamed))
+        }
 
         assertTrue(
             "the guide names no host of the rule of the endpoint, the hosts are: " +
                 hosts.joinToString(", "),
-            enumerations.isNotEmpty(),
+            named.any { entry -> entry.second.any { host -> hosts.contains(host) } },
         )
 
-        for (enumeration in enumerations) {
-            val named = hostsNamedIn(enumeration, hosts)
-            val missing = hosts.filter { host -> !named.contains(host) }
-            val unexpected = named.filter { host -> !hosts.contains(host) }
+        for ((enumeration, hostsNamed) in named) {
+            val unexpected = hostsNamed.filter { host -> !hosts.contains(host) }
+            val missing = hosts.filter { host -> !hostsNamed.contains(host) }
 
-            assertTrue(
-                "the guide enumerates the hosts of the rule of the endpoint and does not name " +
-                    missing.joinToString(", ") + ": " + enumeration,
-                missing.isEmpty(),
-            )
             assertTrue(
                 "the guide enumerates the hosts of the rule of the endpoint and names an " +
                     "unexpected host " + unexpected.joinToString(", ") + ": " + enumeration,
                 unexpected.isEmpty(),
+            )
+            assertTrue(
+                "the guide enumerates the hosts of the rule of the endpoint and does not name " +
+                    missing.joinToString(", ") + ": " + enumeration,
+                missing.isEmpty(),
             )
         }
     }
@@ -555,23 +595,44 @@ class UserGuideTest {
     /**
      * The hosts that a unit of the guide names.
      *
-     * A host is a token of the unit that has the shape of a host of a url: an IPv4
-     * literal, an IPv6 literal (with the colons of the short or of the long form), a
-     * name with a dot, or one of the hosts of the rule [hosts] (the only host of the
-     * rule without a dot is `localhost`). The marks of the document and the punctuation
-     * of the sentence around a host are not a part of the host, while the colons of an
-     * IPv6 literal are. The words of the scheme (`http`, `https`) and the urls
-     * (`http://`, `https://`) are not hosts.
+     * A name is a host of a url when it has the shape of one: an IPv4 literal, an IPv6
+     * literal (with the colons of the short or of the long form), a name with a dot, or
+     * one of the hosts of the rule [hosts] (the only host of the rule without a dot is
+     * `localhost`). The shape does not hide a name: the marks of the document, the
+     * punctuation, the scheme and the path of an url, the port of an url and the dot
+     * that ends a name are not a part of the name, and the name is read in lower case.
+     *
+     * A name without a shape - a single label, like `evilhost` - is a host when it
+     * stands alone in a list of names: the unit names a host by its shape, or the guide
+     * writes the name as a name (in the code mark). The words of the prose are neither,
+     * and the words of the scheme (`http`, `https`) are not names of a host.
      */
     private fun hostsNamedIn(unit: String, hosts: Set<String>): Set<String> {
+        val items = itemsOfTheList(unit)
         val named = mutableSetOf<String>()
+        var byShape = false
 
-        for (token in unit.split(Regex("\\s+"))) {
-            val value = token
-                .trim('`', '"', '\'', '.', ',', ';', '!', '?', '(', ')', '[', ']', '{', '}', '<', '>', '*')
-                .lowercase()
-            if (isTheHostOfAUrl(value, hosts)) {
-                named.add(value)
+        for (item in items) {
+            for (token in item) {
+                val name = hostNameIn(token)
+                if (name.isNotEmpty() && isTheHostOfAUrl(name, hosts)) {
+                    named.add(name)
+                    byShape = true
+                }
+            }
+        }
+
+        for (item in items) {
+            if (item.size != 1) {
+                // A name that stands in a list stands alone in it.
+                continue
+            }
+            val name = hostNameIn(item[0])
+            if (name.isEmpty() || isTheHostOfAUrl(name, hosts)) {
+                continue
+            }
+            if (byShape || item[0].contains('`')) {
+                named.add(name)
             }
         }
 
@@ -579,17 +640,85 @@ class UserGuideTest {
     }
 
     /**
-     * Whether the token has the shape of a host of a url.
+     * The items of the list that a unit of the guide holds.
+     *
+     * The hosts of the rule are a list of names; the words of the prose are not a part
+     * of it. A name that stands alone in an item stands alone in the list.
+     */
+    private fun itemsOfTheList(unit: String): List<List<String>> =
+        LIST_SEPARATOR.split(unit)
+            .map { item -> item.split(Regex("\\s+")).filter { token -> token.isNotEmpty() } }
+            .filter { item -> item.isNotEmpty() }
+
+    /**
+     * The name that a token of a unit of the guide carries.
+     *
+     * The name is read the way the product reads the host of an endpoint: the scheme,
+     * the path and the credentials of an url are not a part of it, the port of an url is
+     * not a part of it, the brackets of an IPv6 literal are not a part of it, and the
+     * name is read in lower case.
+     */
+    private fun hostNameIn(token: String): String {
+        var name = token.trim()
+
+        if (name.startsWith("[")) {
+            val closing = name.indexOf(']')
+            if (closing > 0) {
+                name = name.substring(1, closing)
+            }
+        } else {
+            name = name.trim(*MARKS)
+        }
+
+        if (name.contains("://")) {
+            name = name.substringAfterLast("://")
+            for (cut in listOf("/", "?", "#")) {
+                if (name.contains(cut)) {
+                    name = name.substringBefore(cut)
+                }
+            }
+            val hostAndPort = name.substringAfterLast('@')
+            name = if (hostAndPort.startsWith("[")) {
+                val closing = hostAndPort.indexOf(']')
+                if (closing < 0) "" else hostAndPort.substring(1, closing)
+            } else {
+                hostAndPort.substringBefore(':')
+            }
+        }
+
+        if (!IPV6_HOST.matches(name) && name.count { it == ':' } == 1) {
+            // A port: the name of the host ends before it.
+            val port = name.substringAfterLast(':')
+            if (port.all { it.isDigit() }) {
+                name = name.substringBefore(':')
+            }
+        }
+
+        return name.removeSuffix(":").trimEnd('.').lowercase()
+    }
+
+    /**
+     * Whether a unit of the guide speaks about the rule of the endpoint.
+     *
+     * The rule of the endpoint is the rule of the plain http towards a local server. A
+     * unit that speaks about it may enumerate the hosts of that rule; a unit that
+     * speaks about something else - the names of the classes of the product, the url of
+     * a provider that has no scheme - does not.
+     */
+    private fun speaksOfTheRuleOfTheEndpoint(unit: String): Boolean =
+        RULE_OF_THE_ENDPOINT.containsMatchIn(unit)
+
+    /**
+     * Whether the name has the shape of a host of a url.
      *
      * A host of the rule [hosts] keeps the shape of a host even when it has no dot
-     * (`localhost`); the other words without a dot are words of the prose, and the words
-     * of the scheme (`http`, `https`) and the urls (`http://`, `https://`) are not hosts.
+     * (`localhost`); the other words without a dot are words of the prose.
      */
-    private fun isTheHostOfAUrl(token: String, hosts: Set<String>): Boolean =
-        hosts.contains(token) ||
-            IPV4_HOST.matches(token) ||
-            IPV6_HOST.matches(token) ||
-            DOTTED_HOST.matches(token)
+    private fun isTheHostOfAUrl(name: String, hosts: Set<String>): Boolean =
+        hosts.contains(name) ||
+            IPV4_HOST.matches(name) ||
+            IPV6_HOST.matches(name) ||
+            DOTTED_HOST.matches(name)
 
     /**
      * The text of the resource of the message of the empty built in catalog.
