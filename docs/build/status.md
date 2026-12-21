@@ -2497,6 +2497,17 @@ This wave is not a repair of a finding - RV19 does not apply to it.
   header and are not counted in it, the new test file is); the APK of that tree is 60 815 619 bytes
   (the tree of wave 28 held 51 904 346 bytes).
 
+- The check ON THE DEVICE (the phone of the owner, `192.168.1.109:5555`, Xiaomi 21081111RG, Android 14,
+  21.12.2026): the APK of the merged tree was installed, the installed package was pulled back from the
+  device and its raw resources were read - all seven dictionaries are there with `compressed == length`
+  (1 606 096, 1 070 485, 1 377 071, 1 328 933, 1 143 338, 1 092 054 and 1 292 026 bytes), so
+  `openRawResourceFd` opens them. The fork was set as the input method, the screen "Network provider" was
+  opened and the letters were typed with the keys of the keyboard of the product: the field shows `hen`
+  and the strip of the suggestions offers `when`, `hen` and `then`. The predictions of the shipped
+  dictionary work ON THE DEVICE. The locale of the phone is en-GB, so the proof is for `main_en.dict`;
+  the other six are the same files with the same loader. The screenshot of the proof:
+  `tmp-dl/live-proof-dictionary-predictions.png`. The keyboard of the owner was set back afterwards.
+
 ## The count of the debt M-3 (corrected by the review RV20)
 
 The count of the debt was WRONG from the wave 15 to the wave 29: the documents and the finding F-1 named
