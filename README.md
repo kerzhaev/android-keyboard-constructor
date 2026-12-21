@@ -20,11 +20,15 @@ What this fork changes:
   (OpenAI-compatible), **disabled by default**;
 - an "offline only" switch that blocks every outbound network request the app would otherwise make.
 
-What this fork does not change: the name of the project, the application id
-(`org.futo.inputmethod.latin`) and the name of the repository (`android-keyboard`) stay the ones of the
-upstream project. The fork is developed on the branch `constructor/main` of that repository, and no
-public repository was created for it, so the issue tracker, the clone instructions and the build
-commands below are the ones of the upstream project.
+What this fork does not change: the name of the project and the application id
+(`org.futo.inputmethod.latin`) stay the ones of the upstream project.
+
+This repository is the public repository of the fork:
+[https://github.com/kerzhaev/android-keyboard-constructor](https://github.com/kerzhaev/android-keyboard-constructor).
+The branch `main` of this repository is the product, and the branch `constructor/main` holds the same
+commit. The upstream project (`futo-org/android-keyboard`) is left untouched: nothing is pushed into it,
+and no issue and no pull request is sent to it. The clone instructions and the build commands below are
+the ones of this repository.
 
 Licensing of this fork:
 
@@ -51,13 +55,16 @@ The "Check for updates manually" button in the nightly build will check against 
 
 ## Issue tracking and contributing
 
-Please check the GitHub repository to report issues: [https://github.com/futo-org/android-keyboard/](https://github.com/futo-org/android-keyboard/)
+The issues of this fork belong to its own repository:
+[https://github.com/kerzhaev/android-keyboard-constructor/issues](https://github.com/kerzhaev/android-keyboard-constructor/issues)
 
-The source code is hosted on our [internal GitLab](https://gitlab.futo.org/keyboard/latinime) and mirrored to [GitHub](https://github.com/futo-org/android-keyboard/). As registration is closed on our internal GitLab, we use GitHub instead for issues and pull requests.
+The source code of the upstream project is hosted on the internal GitLab of FUTO and mirrored to
+[GitHub](https://github.com/futo-org/android-keyboard/); the issue tracker and the pull requests of the
+upstream project stay theirs.
 
 If you want to help translate the app, please do so via our Pontoon instance: https://i18n-keyboard.futo.org/
 
-Due to custom license, pull requests to this repository require signing a [CLA](https://cla.futo.org/) which you can do after opening a PR. Contributions to the [layouts repo](https://github.com/futo-org/futo-keyboard-layouts) don't require CLA as they're Apache-2.0
+Due to custom license, pull requests to the upstream repository require signing a [CLA](https://cla.futo.org/) which you can do after opening a PR. No pull request is sent to the upstream project from this fork. Contributions to the [layouts repo](https://github.com/futo-org/futo-keyboard-layouts) don't require CLA as they're Apache-2.0
 
 Please do not submit AI-generated pull requests, as these tend to make the codebase more difficult to understand. Pull requests made with clear heavy use of AI may be closed without comment. Please also avoid using AI to write issues, and try to explain it in your own words instead.
 
@@ -69,7 +76,7 @@ If you want to contribute layouts, check out the [layouts repo](https://github.c
 
 When cloning the repository, you must perform a recursive clone to fetch all dependencies:
 ```
-git clone --recursive https://gitlab.futo.org/keyboard/latinime.git
+git clone --recursive https://github.com/kerzhaev/android-keyboard-constructor.git
 ```
 
 If you forgot to specify recursive clone, use this to fetch submodules:
