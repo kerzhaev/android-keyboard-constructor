@@ -182,7 +182,7 @@ The constructor project added 159 files to the tree and EVERY one of them carrie
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/RemoteTranscriber.kt`,
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/TranscriptionPolicy.kt`,
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/VoiceDeliveryPolicy.kt`,
-* the unit tests, 74 files under `src/test/java/org/futo/inputmethod/`:
+* the unit tests, 75 files under `src/test/java/org/futo/inputmethod/`:
   `src/test/java/org/futo/inputmethod/constructor/AcceptanceSuiteTest.kt`,
   `src/test/java/org/futo/inputmethod/constructor/AutocorrectThresholdMigrationTest.kt`,
 

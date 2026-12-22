@@ -25,8 +25,8 @@ The build is green on the integration branch `constructor/main`: `assembleUnstab
 APK (60 815 663 bytes after the wave 35) and compiles the native code for arm64-v8a, armeabi-v7a,
 x86 and x86_64: all four ABIs are inside the APK. The unit tests of the whole repository run green:
 **903 tests, 0 failures, 0 errors, 0 skipped** in 74 suites. The last full run on the merged tree
-(after the merge of T97) took 6m 50s (`BUILD SUCCESSFUL`); the APK was built on the same tree in a
-separate run of 26s.
+(after the merge of T97) took 6m 50s (`BUILD SUCCESSFUL`, the log `tmp-dl/logs-t97/tests.log`); the APK
+was built on the same tree in a separate run of 25s (`tmp-dl/logs-t97/apk.log`).
 
 The tracked sources are now **pristine**: the temporary stubs of `EmojiAction.kt` and
 `xlm/ModelPaths.kt` were replaced by local placeholder resources (`java/res/raw/emoji_i18n.bin` and
@@ -2654,10 +2654,12 @@ verdict on the tree was REJECT.
   extension of the tree would be taken for a file (the tree carries no `com`, `org`, `net`, `io`, `ai`,
   `app`, `co`); a name of a file that is not in the tree cannot be told from a host; the rule of the four
   hosts is strict - any place with one host of the rule must name all four.
-- The numbers of the merged tree: 897 tests in 73 suites, 0 failures, 0 errors, 0 skipped (the counters are
-  read from the XML reports of the run of 22.12.2026, 21m 44s, 7m 48s); the inventory holds 157 files (the
-  repair added no file to the tree); the APK of that tree is 60 815 659 bytes (SHA-256
-  `D5AEA9D9C6B9815E2464A7B2C78D1F7B4EA608E5D53DD37DCECF7CC2CFD55BED`, 1975 entries).
+- The runs of that wave are on the disk: the tests of the merged tree took 7m 48s
+  (`tmp-dl/logs-t96/tests.log`, `BUILD SUCCESSFUL`), the APK was built in 28s
+  (`tmp-dl/logs-t96/apk.log`). The counters of that tree and the APK of that tree are NOT kept on the disk,
+  so they are NOT named here: a number that no file of the disk holds does not belong to this document. The
+  review RV22 found exactly such a number in this section, and the owner corrected the same class of defect
+  in the sections of the waves 32 and 33 on 22.12.2026.
 
 ## Wave 35 (T97: the witness of the checks on the device lives in the tree)
 
@@ -2693,15 +2695,20 @@ content of the witness; and the order of the manual device checks is fixed by a 
 - The proof (the journal of the task: `tmp-dl/report-T97.md`, the runs in `tmp-dl/t97-logs/`): seven runs.
   M97-1 (the row with the sha256 of the build is removed), M97-2 (the observation of the check 9 of one model
   is removed), M97-3 (the sha256 of the build is replaced by `abc123`), M97-4 (the name of the device is
-  removed) and M97-5 (the whole block of one model is removed) are RED, and each of them fails EXACTLY the
-  test of its own tag, with a message that names the offender; M97-6 (the control, the untouched copy) is
+  removed) and M97-5 (the whole block of one model is removed) are RED, and each of them fails the test
+  of its own tag with a message that names the offender; M97-2 fails TWO tests of the witness - the tagged one
+  and the meta-test `aModelWithoutACheckIsAFailureAndNotAWarning` (the log `tmp-dl/t97-logs/M97-2.log`:
+  23 tests completed, 4 failed - two of them are these two tests and two of them are the inventory, see
+  below); M97-6 (the control, the untouched copy) is
   GREEN for the witness test; M97-7 (the guard of the wave 32 on the untouched copy) is GREEN. The two failures
   of `NoticeComponentsTest` that every run of the copies carries are the inventory of `docs/licensing.md` - a
   file of the orchestrator, which names the two new files AFTER the merge (the commit `b74efdd`).
 - The numbers of the merged tree: 903 tests in 74 suites, 0 failures, 0 errors, 0 skipped (the counters are read
-  from the XML reports of the run of 22.12.2026, 22m 06s, 6m 50s); the inventory holds 159 files (74 of them
-  are the files of the tests, 7 of them are the documents); the APK of that tree is 60 815 663 bytes (SHA-256
-  `99E6A83BC25A81BDBCB3B5BE7BEF3F936EB670CF8273D35BAF1DA5DB0138B4F8`, 1975 entries).
+  from the XML reports of the run of 22.12.2026, 6m 50s - the log `tmp-dl/logs-t97/tests.log`); the inventory
+  holds 159 files (75 of them are the files of the tests, 7 of them are the documents); the APK of that tree is
+  60 815 663 bytes (SHA-256
+  `99E6A83BC25A81BDBCB3B5BE7BEF3F936EB670CF8273D35BAF1DA5DB0138B4F8`, 1975 entries - the log
+  `tmp-dl/logs-t97/apk.log`).
 
 ## The count of the debt M-3 (corrected by the review RV20, corrected again by the review RV21)
 
