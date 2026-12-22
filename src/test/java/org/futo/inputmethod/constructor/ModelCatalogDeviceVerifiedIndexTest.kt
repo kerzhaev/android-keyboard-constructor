@@ -53,7 +53,9 @@ import java.security.MessageDigest
  *  - the element of a verified model carries the data of the publisher: the address, the
  *    checksum and the size of the real file, the license and the author of the artifact;
  *  - the index declares no model that was not verified on a device, and no model whose
- *    license is incompatible with the distribution of the fork.
+ *    license is incompatible with the distribution of the fork;
+ *  - every refusal of the rule of the license is REACHABLE from the data of the test and
+ *    LOCKED by a test of its own case.
  *
  * The rule of the license of the tree is the clause of the contract of the 22.12.2026: the
  * CONDITIONS of the license of the artifact must be KNOWN, and they must be COMPATIBLE with
@@ -66,6 +68,14 @@ import java.security.MessageDigest
  * The former rule of the tree (the license forbids the commercial use) is void: the product is
  * not sold, it is distributed free of charge and for non-commercial purposes. Therefore the
  * NC term of CC-BY-NC-4.0 does NOT refuse a model by itself.
+ *
+ * The data of the rule of the license is honest. The table of the licenses that the project
+ * knows holds the licenses that the REAL candidates of the wave 21 carry, and nothing else.
+ * The SYNTHETIC table of the cases of the rule holds the conditions of the two refusals that
+ * no real candidate of the wave 21 can reach: no publisher of a candidate of the wave 21
+ * declares a license whose conditions forbid the non-commercial use, and none declares a
+ * license whose conditions forbid the redistribution as such. The license that is NAMED and
+ * whose conditions are NOT KNOWN is a REAL license whose text the project has not read.
  *
  * The same file closes the inherited finding F-4: the conditions of the license of the
  * model that IS in the built-in index are checked, and not only its name. The model of the
@@ -129,6 +139,17 @@ class ModelCatalogDeviceVerifiedIndexTest {
         const val URL =
             "https://huggingface.co/ggerganov/whisper.cpp/resolve/" +
                 "5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny.en.bin"
+
+        /**
+         * A REAL license whose conditions the project has NOT read and NOT recorded.
+         *
+         * A publisher may declare any license for the artifact of a model. The project has
+         * read and recorded the conditions of the three licenses of the table of the licenses
+         * that it knows, and of no other: the conditions of this one are therefore NOT known
+         * to the project, and the model of such a publisher does NOT go into the index. No
+         * license is invented and no condition is guessed.
+         */
+        const val LICENSE_NAMED_AND_NOT_KNOWN = "GPL-3.0"
 
         /** The license of the model of the fixture. */
         const val LICENSE = "MIT"
@@ -207,6 +228,11 @@ class ModelCatalogDeviceVerifiedIndexTest {
      *
      * The license of a candidate that is NOT in this table is a license whose conditions the
      * project does not know: such a model does NOT go into the index.
+     *
+     * The conditions of every entry of this table are the conditions that the project has READ
+     * and RECORDED: the project has recorded nothing about any other license, and it guesses
+     * nothing. The cases of the rule that this table cannot reach are in the SYNTHETIC table
+     * of the cases that follows it.
      */
     private val LICENSES = listOf(
         LicenseConditions(
@@ -239,19 +265,62 @@ class ModelCatalogDeviceVerifiedIndexTest {
     )
 
     /**
+     * The SYNTHETIC cases of the rule: the conditions that stand for the refusals that the
+     * REAL data of the wave 21 cannot reach.
+     *
+     * These entries are NOT licenses: no publisher declares them, and their names name no
+     * license of the world. They are written down for the two refusals that no real
+     * candidate of the wave 21 can reach, because no real candidate carries a license whose
+     * conditions forbid the non-commercial use, and no real candidate carries a license whose
+     * conditions forbid the redistribution as such.
+     *
+     * The rule of the license reads this table together with the table of the licenses that
+     * the project knows: the conditions of an entry of this table are the conditions of the
+     * CASE, and the test of the case proves that the refusal of the rule is REACHABLE and
+     * LOCKED.
+     *
+     * No license is invented and no condition of a real license is guessed: the terms of these
+     * entries say what the case is, and nothing else.
+     */
+    private val CASES_OF_THE_RULE = listOf(
+        LicenseConditions(
+            name = "SYNTHETIC-CASE-THAT-FORBIDS-THE-NON-COMMERCIAL-USE",
+            terms = listOf("the non-commercial use is forbidden"),
+            attributionRequired = false,
+            shareAlikeBindsRedistributionOrModification = false,
+            forbidsCommercialUse = false,
+            forbidsNonCommercialUse = true,
+            forbidsRedistribution = false,
+        ),
+        LicenseConditions(
+            name = "SYNTHETIC-CASE-THAT-FORBIDS-THE-REDISTRIBUTION",
+            terms = listOf("the redistribution as such is forbidden"),
+            attributionRequired = false,
+            shareAlikeBindsRedistributionOrModification = false,
+            forbidsCommercialUse = false,
+            forbidsNonCommercialUse = false,
+            forbidsRedistribution = true,
+        ),
+    )
+
+    /**
      * The candidates of the wave 21 and the state of their checks.
      *
-     * ONE of them passed the device check: `daen-xbu-q6_k` was installed on the device of
-     * the owner, it performed its function there, and its removal did not break the
-     * keyboard. THREE of them may NEVER go into the index because the conditions of the
-     * license of their artifact are NOT known: the report of the wave 21 proves that the
-     * license is not declared anywhere for them.
+     * SEVEN of them are the REAL candidates of the wave 21. ONE of them passed the device
+     * check: `daen-xbu-q6_k` was installed on the device of the owner, it performed its
+     * function there, and its removal did not break the keyboard. THREE of them may NEVER go
+     * into the index because the conditions of the license of their artifact are NOT known:
+     * the report of the wave 21 proves that the license is not declared anywhere for them.
      *
      * `nl-Q6_K` carries the NC term: its license forbids the COMMERCIAL use, and the fork is
      * not commercial, therefore the license does NOT refuse the distribution of the fork. The
      * model does not go into the index because it did not pass the device check, and NOT
      * because of its license: the former rule was based on a false premise and was replaced by
      * the decision of the owner of 22.12.2026.
+     *
+     * The EIGHTH candidate is SYNTHETIC: it stands for the case of the rule that the real
+     * data cannot reach, a license that is NAMED and whose conditions are NOT KNOWN. It is
+     * the model of no publisher, and it did not pass the device check either.
      */
     private val CANDIDATES = listOf(
         Candidate("ggml-tiny.en", license = "MIT", deviceCheckDone = false),
@@ -261,6 +330,11 @@ class ModelCatalogDeviceVerifiedIndexTest {
         Candidate("pl_keyboard_q4km", license = null, deviceCheckDone = false),
         Candidate("voice-input-english-39.bin", license = null, deviceCheckDone = false),
         Candidate("voice-input-multilingual-39.bin", license = null, deviceCheckDone = false),
+        Candidate(
+            "synthetic-candidate-with-a-named-license-that-is-not-known",
+            license = LICENSE_NAMED_AND_NOT_KNOWN,
+            deviceCheckDone = false,
+        ),
     )
 
     /**
@@ -420,34 +494,167 @@ class ModelCatalogDeviceVerifiedIndexTest {
      *    commercial: the rule does NOT refuse `nl-Q6_K` because of its license;
      *  - the candidates whose license is not declared anywhere are refused: no license is
      *    invented and no condition is guessed.
+     *
+     * EVERY refusal of the rule has its OWN test, and every test of a refusal falls when that
+     * refusal is removed from the rule: the license that is not declared, the license that is
+     * named and not known, the license whose conditions forbid the non-commercial use, and the
+     * license whose conditions forbid the redistribution as such.
      */
     @Test
-    fun theLicenseRuleAcceptsTheCompatibleLicensesAndRefusesTheOnesThatAreNotKnown() {
-        val accepted = mutableListOf<String>()
-        val refused = mutableListOf<String>()
-
-        for (candidate in CANDIDATES) {
-            if (reasonWhyTheLicenseRefusesTheIndex(candidate.license) == null) {
-                accepted.add(candidate.name)
-            } else {
-                refused.add(candidate.name)
-            }
+    fun theLicenseRuleAcceptsTheCompatibleLicensesOfTheRealCandidates() {
+        val compatible = CANDIDATES.filter { candidate ->
+            candidate.license != null && LICENSES.any { it.name == candidate.license }
         }
 
         assertEquals(
-            "the rule of the license must accept every candidate whose license is compatible " +
-                "with the distribution of the fork",
+            "the rule of the license must accept every candidate whose license is declared " +
+                "and whose conditions the project knows, and the license is compatible with " +
+                "the distribution of the fork",
             listOf("daen-xbu-q6_k", "ggml-tiny", "ggml-tiny.en", "nl-Q6_K"),
-            accepted.sorted(),
+            compatible.map { it.name }.sorted(),
         )
+
+        for (candidate in compatible) {
+            assertTrue(
+                "the rule of the license must accept the candidate '" + candidate.name +
+                    "', whose license '" + candidate.license + "' is compatible with the " +
+                    "distribution of the fork",
+                reasonWhyTheLicenseRefusesTheIndex(candidate.license) == null,
+            )
+        }
+
+        // The NC term of CC-BY-NC-4.0 forbids the COMMERCIAL use alone: the fork is not
+        // commercial, therefore the license does NOT refuse the model.
+        val nc = LICENSES.first { it.name == "CC-BY-NC-4.0" }
+        assertTrue(
+            "the license 'CC-BY-NC-4.0' forbids the commercial use: the NC term is its term",
+            nc.forbidsCommercialUse,
+        )
+        assertFalse(
+            "the license 'CC-BY-NC-4.0' does NOT forbid the non-commercial use: the fork is " +
+                "distributed free of charge and for non-commercial purposes only",
+            nc.forbidsNonCommercialUse,
+        )
+    }
+
+    /**
+     * The rule refuses the candidate whose license is NOT DECLARED anywhere.
+     *
+     * The report of the wave 21 proves that the license of the artifact of these candidates
+     * is not declared anywhere: no tag of the license, no LICENSE file, no field in the file.
+     * The conditions of the license of such an artifact are therefore NOT known, and the model
+     * does NOT go into the index: no license is invented and no condition is guessed.
+     *
+     * This test falls when the refusal of the license that is not declared is removed from the
+     * rule, and it falls when the rule refuses such a candidate with another reason.
+     */
+    @Test
+    fun theLicenseRuleRefusesTheCandidatesWhoseLicenseIsNotDeclared() {
+        val notDeclared = CANDIDATES.filter { it.license == null }
+
         assertEquals(
-            "the rule of the license must refuse every candidate whose license is not known",
+            "the candidates whose license is not declared anywhere are the ones of the wave 21",
             listOf(
                 "pl_keyboard_q4km",
                 "voice-input-english-39.bin",
                 "voice-input-multilingual-39.bin",
             ),
-            refused.sorted(),
+            notDeclared.map { it.name }.sorted(),
+        )
+
+        for (candidate in notDeclared) {
+            assertEquals(
+                "the rule of the license must refuse the candidate '" + candidate.name +
+                    "', whose license is not declared anywhere",
+                "the conditions of the license of its artifact are not known: no license is " +
+                    "invented and no condition is guessed",
+                reasonWhyTheLicenseRefusesTheIndex(candidate.license),
+            )
+        }
+    }
+
+    /**
+     * The rule refuses the candidate whose license is NAMED and whose conditions are NOT KNOWN.
+     *
+     * The license of this candidate is a REAL license whose text the project has not read: the
+     * conditions of it are therefore NOT known to the project, and the model does NOT go into
+     * the index: no license is invented and no condition is guessed.
+     *
+     * This refusal was DEAD before the repair: no candidate of the wave 21 carried a license
+     * that was named and unknown, so the refusal could be removed and NOTHING fell. The
+     * candidate of this test carries such a license, and the test falls when the refusal is
+     * removed from the rule.
+     */
+    @Test
+    fun theLicenseRuleRefusesTheCandidateWhoseLicenseIsNamedAndNotKnown() {
+        val candidate = CANDIDATES.first { it.license == LICENSE_NAMED_AND_NOT_KNOWN }
+
+        val reason = reasonWhyTheLicenseRefusesTheIndex(candidate.license)
+
+        assertTrue(
+            "the rule of the license must refuse the candidate '" + candidate.name +
+                "', whose license '" + candidate.license + "' is named and not known",
+            reason != null,
+        )
+        assertTrue(
+            "the refusal must name the license whose conditions are not known: " + reason,
+            reason!!.contains("'" + LICENSE_NAMED_AND_NOT_KNOWN + "'"),
+        )
+    }
+
+    /**
+     * The rule refuses the license whose conditions FORBID THE NON-COMMERCIAL USE.
+     *
+     * The distribution of the fork is free of charge and NON-COMMERCIAL, therefore a license
+     * whose conditions forbid the non-commercial use does NOT go into the index.
+     *
+     * The license of this case is SYNTHETIC (see the table of the cases of the rule): no real
+     * candidate of the wave 21 carries a license with such a term, therefore the case is
+     * written down instead of being waited for. The test falls when the refusal of the
+     * non-commercial use is removed from the rule.
+     */
+    @Test
+    fun theLicenseRuleRefusesTheLicenseThatForbidsTheNonCommercialUse() {
+        val conditions = CASES_OF_THE_RULE.first { it.forbidsNonCommercialUse }
+
+        val reason = reasonWhyTheLicenseRefusesTheIndex(conditions.name)
+
+        assertTrue(
+            "the rule of the license must refuse the license '" + conditions.name +
+                "', whose conditions forbid the non-commercial use",
+            reason != null,
+        )
+        assertTrue(
+            "the refusal must name the term that forbids the non-commercial use: " + reason,
+            reason!!.contains("forbids the non-commercial use"),
+        )
+    }
+
+    /**
+     * The rule refuses the license whose conditions FORBID THE REDISTRIBUTION as such.
+     *
+     * The fork neither modifies nor redistributes the artifact of a model, but a license whose
+     * conditions forbid the redistribution as such does NOT go into the index.
+     *
+     * The license of this case is SYNTHETIC (see the table of the cases of the rule): no real
+     * candidate of the wave 21 carries a license with such a term, therefore the case is
+     * written down instead of being waited for. The test falls when the refusal of the
+     * redistribution is removed from the rule.
+     */
+    @Test
+    fun theLicenseRuleRefusesTheLicenseThatForbidsTheRedistribution() {
+        val conditions = CASES_OF_THE_RULE.first { it.forbidsRedistribution }
+
+        val reason = reasonWhyTheLicenseRefusesTheIndex(conditions.name)
+
+        assertTrue(
+            "the rule of the license must refuse the license '" + conditions.name +
+                "', whose conditions forbid the redistribution as such",
+            reason != null,
+        )
+        assertTrue(
+            "the refusal must name the term that forbids the redistribution as such: " + reason,
+            reason!!.contains("forbids the redistribution as such"),
         )
     }
 
@@ -1054,6 +1261,10 @@ class ModelCatalogDeviceVerifiedIndexTest {
      * COMPATIBLE with THIS distribution of the fork (free of charge, non-commercial, the
      * artifact is neither modified nor redistributed by the fork).
      *
+     * The conditions are read from the table of the licenses that the project knows and from
+     * the SYNTHETIC table of the cases of the rule: a license that is in neither table is a
+     * license whose conditions the project does not know.
+     *
      * @param license the name of the license of the artifact, or null when the license of the
      *   artifact is not declared anywhere.
      */
@@ -1062,7 +1273,7 @@ class ModelCatalogDeviceVerifiedIndexTest {
             return "the conditions of the license of its artifact are not known: no license is " +
                 "invented and no condition is guessed"
         }
-        val conditions = LICENSES.firstOrNull { it.name == license }
+        val conditions = conditionsOf(license)
         if (conditions == null) {
             return "the conditions of the license '" + license + "' are not known: no license is " +
                 "invented and no condition is guessed"
@@ -1075,6 +1286,22 @@ class ModelCatalogDeviceVerifiedIndexTest {
         }
         return null
     }
+
+    /**
+     * The conditions of the license of the given name, or nothing when the project does not
+     * know them.
+     *
+     * The conditions are read from the table of the licenses that the project knows (the
+     * licenses that the real candidates of the wave 21 carry) and from the SYNTHETIC table of
+     * the cases of the rule (the conditions of the two refusals that no real candidate can
+     * reach). A license that is in neither table is a license whose conditions the project
+     * does not know.
+     *
+     * @param license the name of the license.
+     */
+    private fun conditionsOf(license: String): LicenseConditions? =
+        LICENSES.firstOrNull { it.name == license }
+            ?: CASES_OF_THE_RULE.firstOrNull { it.name == license }
 
     /**
      * A COPY of the built-in index of the product, with the given elements added to it.
