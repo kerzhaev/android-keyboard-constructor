@@ -22,11 +22,11 @@ Live status of the constructor project. Updated at every wave boundary by the or
 ## Compile status
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
-APK (60 815 619 bytes after the wave 31) and compiles the native code for arm64-v8a, armeabi-v7a,
+APK (60 815 659 bytes after the wave 34) and compiles the native code for arm64-v8a, armeabi-v7a,
 x86 and x86_64: all four ABIs are inside the APK. The unit tests of the whole repository run green:
-**888 tests, 0 failures, 0 errors, 0 skipped** in 72 suites. The last full run on the merged tree
-(after the merge of T92) took 1m 29s (`BUILD SUCCESSFUL`); the APK was built on the
-same tree in a separate run of 30s.
+**897 tests, 0 failures, 0 errors, 0 skipped** in 73 suites. The last full run on the merged tree
+(after the merge of T96) took 7m 48s (`BUILD SUCCESSFUL`; the machine was shared with the mutation
+runs of the wave 35 at that moment); the APK was built on the same tree in a separate run of 28s.
 
 The tracked sources are now **pristine**: the temporary stubs of `EmojiAction.kt` and
 `xlm/ModelPaths.kt` were replaced by local placeholder resources (`java/res/raw/emoji_i18n.bin` and
@@ -2548,6 +2548,114 @@ PRESENCE of a host of the product. The KDoc of the guard promised more than the 
   inventory holds 156 files (the repair added no file to the tree); the APK of that tree is
   60 815 651 bytes (SHA-256
   `EA25D04BE3FD30A8637AC6016FACD8848EB9E4182B50CB3F9E7CC9D978F187C4`, 1975 entries).
+
+## Wave 32 (T94: the list of the proofs of the structure is closed)
+
+The decision of the owner of 22.12.2026 (option A): the debt M-3 is closed by a NARROW EXCEPTION in the
+frozen contract, not by rewriting the proofs. The exception is declared: the section "The exception of the
+proofs of the STRUCTURE" names the EIGHT files that read the source of the implementation, and the count is
+TWENTY-ONE proofs - the review RV21 found two files more than the documents named.
+
+- T94 (the commit `576fc5e`, merged `6565e21`): ONE new file,
+  `src/test/java/org/futo/inputmethod/constructor/M3SourceReadingProofsTest.kt` (1209 lines). The guard reads
+  the tree of the tests statically and decides for every file whether it reads the TEXT of a file of the
+  implementation (`java/src/**`, `native/**`) - directly or through a helper of its own file. The decision
+  is taken at the point of the READ, not by the presence of the string `java/src`; the scanner follows the
+  flow of the path (the constructor of `File`, the local bindings, the arguments of the helpers, the walks
+  of the directories), so dozens of files that NAME the path under `java/src` and do not read it are not
+  counted. The set of the reading files must EQUAL the eight files of the clause, and the number of the
+  proofs must be 21 (4+3+2+1+1+7+2+1). The equality of the sets closes the list from both sides.
+- The proof (the journal of the task: `tmp-dl/report-T94.md`, the runs in `tmp-dl/t94-logs/`): five runs.
+  M94-1 (a new test that reads the source) is RED (2 of 3) - the guard names the file that is not in the
+  list; M94-2 and M94-2b (a file that no longer reads the source) are RED (3 of 3) - the guard names the
+  file that has left the list; M94-3 (the control) is GREEN (3 of 3); M94-4 (a file that only NAMES the
+  path and does not read it) is GREEN (3 of 3) - no false positive. In all five runs the worktree of the
+  branch was left untouched (the SHA-256 of the tree matches).
+- The limits that the report states: only the roots `java/src/**` and `native/**` are guarded (not
+  `common/src`); only the files of the code (not `.xml`/`.json`); a read that addresses the root of the
+  repository is not a read of the implementation; the parsing is static and heuristic (it does not understand
+  computed paths, reflection or calls out of the file).
+- The numbers of the merged tree: the counters of the tests of THIS tree were NOT measured - the run was
+  killed by the daemon of Gradle, which another agent of the project stopped from its own worktree
+  (`--stop` stops the daemon of the version for EVERY worktree). The APK of that tree was built
+  (`BUILD SUCCESSFUL`, 1m 19s; 60 815 643 bytes, SHA-256
+  `5A49274CB6548C318C1773F2C25BFD9C74CFF31E903D35038257D6974852CD59`, 1975 entries), and the inventory holds
+  157 files (73 of them are the files of the tests).
+
+## Wave 33 (T95: the license of a model is checked against the distribution of the fork)
+
+The decision of the owner of 22.12.2026 (option A): the product is NOT sold - it is distributed free of
+charge and for non-commercial purposes only. The model `daen-xbu-q6_k` (CC-BY-SA-4.0) therefore stays in
+the built-in index, and the fork does not distribute the file of the model: the index holds the ADDRESS of
+the publisher and the device of the user downloads the file.
+
+- The premise of the documents was corrected by the orchestrator (the commit `02acfbc`): the phrase "the
+  product is sold" is gone, and the ban of the CC-BY-NC licences (which stood on that false premise) is
+  gone with it - a licence that forbids the non-commercial use does not exclude the model of the fork,
+  whose use IS non-commercial.
+- T95 (the commit `cbb6061`, merged `318e3b0`): ONE file,
+  `src/test/java/org/futo/inputmethod/constructor/ModelCatalogDeviceVerifiedIndexTest.kt` (+700 / -18). The
+  rule of the licence was rewritten under the new premise: the table of the conditions of MIT, CC-BY-SA-4.0
+  and CC-BY-NC-4.0 and the function `reasonWhyTheLicenseRefusesTheIndex(license)`; the feature
+  `commercialUseAllowed` is gone - a model whose licence forbids the non-commercial use does not go into
+  the index, and a model whose licence is NOT known does not go into the index either. The finding F-4 of
+  the reviews (the conditions of the ShareAlike licence are not checked in the tree) is closed by FIVE
+  tests.
+- The proof (the journal of the task: `tmp-dl/report-T95.md`, the runs in `tmp-dl/t95-logs/`): the control
+  of the tree of the task is green (894 tests, 0 failures, 0 errors, 0 skipped) and each of the three
+  mutations is RED: M95-1 (the author of the model is removed from the index) fails 21 tests, M95-2 (the
+  name of the licence is removed from the guide) fails 2, M95-3 (a model with an UNKNOWN licence is added
+  to the index) fails 22; M95-4 (the control) is green.
+- The numbers of the merged tree: the acceptance run of that wave is green (`BUILD SUCCESSFUL`, 1m 40s);
+  the counters of that tree are the counters of the tree of the wave 34 - 897 tests in 73 suites, 0 failures,
+  0 errors, 0 skipped - because T96 changed no count; the inventory holds 157 files (the repair rewrote a
+  file of the tree and added none); the APK of that tree is 60 815 623 bytes.
+
+## Wave 34 (T96: the repair of the findings RV21-N1..N4 of the review RV21)
+
+The wave 34 is the repair of the findings RV21-N1..N4 of the review RV21 (`tmp-dl/report-RV21.md`), whose
+verdict on the tree was REJECT.
+
+- T96 (the commit `b5cb546`, merged `4c41760`): ONE file,
+  `src/test/java/org/futo/inputmethod/constructor/UserGuideTest.kt` (+389 / -95). The criterion stays FORMAL
+  (no words of the prose of the guide), but the SCOPE of the guard and its ASSERTION now coincide, and the
+  messages and the KDoc tell the truth.
+  - N1: the scope was wider than the assertion - any place of the guide with any url or literal of an ip
+    address was examined and had to enumerate FOUR hosts of the rule. Now a place is examined by its FORM:
+    a place that NAMES a host of the rule BY NAME must name all four of them and no foreign host; a place
+    that MENTIONS the plain http must not name a foreign host. A place that is neither is not examined at
+    all.
+  - N2: the message "the guide enumerates the hosts of the rule" was dishonest for a place that enumerates
+    nothing. The message says what the place does.
+  - N3: the KDoc of the class promised more than the code did: a name broken by a line break and a name
+    with a port and a path (`127.0.0.1:8080/v1`) were not examined. Both are examined now, and the join of
+    a name broken INSIDE one mark of the code (the form the review RV21 used itself) is handled too.
+  - N4: the scope had been narrowed against the wave 29: the unit "* the plain http is allowed towards
+    `api.openai.com`;" did not fail any more. It fails now.
+  - The stager tells the name of a host from the name of a FILE by the FORM and by the LIST of the names of
+    the files of the tree (the guide writes the identifiers of the tree and the hosts with the same marks
+    of the code): a literal of an ip address is always a host; a name with a dot is a file if its last part
+    is the name of a file of the tree or an extension that the files of the tree carry (`llama.cpp`,
+    `model-catalog.json`), otherwise it is a host (`api.openai.com`). The hosts of the rule come from the
+    product (`ProviderEndpoint.loopbackHosts`), never from a list written in the test.
+- The proof (the journal of the task: `tmp-dl/report-T96.md`, the runs in `tmp-dl/t96-logs/`): ten runs.
+  M96-1 (`http://10.0.0.2`), M96-2 (`127.0.0.1`), M96-3 and M96-3B (a name broken by a line break, inside
+  and between the marks of the code), M96-4 (`127.0.0.1:8080/v1`), M96-5 (`127.0.0.1` and `10.0.0.2`) and
+  M96-6 (the plain http towards `api.openai.com`) are RED and each fails EXACTLY ONE test; M96-7
+  (`https://api.openai.com`), M96-8 (curl towards `http://127.0.0.1:8080/v1`) and M96-9 (the control) are
+  GREEN. The two probes of the reviewer (PROBE-B and PROBE-C2) are RED as well, and in PROBE-C2 the guard no
+  longer blames `llama.cpp`. The guard of the wave 32 stays GREEN: the debt M-3 did not grow. The guide
+  `docs/user-guide.md` is restored byte for byte after every mutation (SHA-256 `3DD5824C...F56E6`).
+- The limits that the report states: a name without the marks of the code and broken by a line break is not
+  recognised; a name without a dot (`evilhost`) is only a single one in a list; the plain http is recognised
+  by the NAME of the scheme and not by the words of the prose; a host whose domain would coincide with an
+  extension of the tree would be taken for a file (the tree carries no `com`, `org`, `net`, `io`, `ai`,
+  `app`, `co`); a name of a file that is not in the tree cannot be told from a host; the rule of the four
+  hosts is strict - any place with one host of the rule must name all four.
+- The numbers of the merged tree: 897 tests in 73 suites, 0 failures, 0 errors, 0 skipped (the counters are
+  read from the XML reports of the run of 22.12.2026, 21m 44s, 7m 48s); the inventory holds 157 files (the
+  repair added no file to the tree); the APK of that tree is 60 815 659 bytes (SHA-256
+  `D5AEA9D9C6B9815E2464A7B2C78D1F7B4EA608E5D53DD37DCECF7CC2CFD55BED`, 1975 entries).
 
 ## The count of the debt M-3 (corrected by the review RV20, corrected again by the review RV21)
 
