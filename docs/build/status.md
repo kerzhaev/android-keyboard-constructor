@@ -2605,11 +2605,13 @@ the publisher and the device of the user downloads the file.
   mutations is RED: M95-1 (the author of the model is removed from the index) fails 21 tests, M95-2 (the
   name of the licence is removed from the guide) fails 2, M95-3 (a model with an UNKNOWN licence is added
   to the index) fails 22; M95-4 (the control) is green.
-- The numbers of the merged tree: 894 tests in 72 suites, 0 failures, 0 errors, 0 skipped - the same set
-  of tests as the tree of the task T95, whose control measured 894 (the report of the task), and the
-  acceptance run of the wave is green (`BUILD SUCCESSFUL`, 1m 40s; the log: `tmp-dl/logs-t95/tests.log`).
-  The inventory holds 157 files (the repair rewrote a file of the tree and added none). The APK of that tree
-  was built (`BUILD SUCCESSFUL`, 34s; the log: `tmp-dl/logs-t95/apk.log`).
+- The numbers of the merged tree: 894 tests in 72 suites, 0 failures, 0 errors, 0 skipped. The merge of that
+  wave added only the documents, so the set of the tests of the merged tree IS the set of the tests of the task
+  T95, whose control measured 894 (the report of the task); the task changed one test file and added no new
+  suite, so the number of the suites is the number of the tree of the wave 31 (72). The acceptance run of the
+  wave is green (`BUILD SUCCESSFUL`, 1m 40s; the log: `tmp-dl/logs-t95/tests.log`). The inventory holds 157
+  files (the repair rewrote a file of the tree and added none). The APK of that tree was built
+  (`BUILD SUCCESSFUL`, 34s; the log: `tmp-dl/logs-t95/apk.log`).
 
 ## Wave 34 (T96: the repair of the findings RV21-N1..N4 of the review RV21)
 
