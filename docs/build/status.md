@@ -2578,9 +2578,8 @@ TWENTY-ONE proofs - the review RV21 found two files more than the documents name
 - The numbers of the merged tree: the counters of the tests of THIS tree were NOT measured - the run was
   killed by the daemon of Gradle, which another agent of the project stopped from its own worktree
   (`--stop` stops the daemon of the version for EVERY worktree). The APK of that tree was built
-  (`BUILD SUCCESSFUL`, 1m 19s; 60 815 643 bytes, SHA-256
-  `5A49274CB6548C318C1773F2C25BFD9C74CFF31E903D35038257D6974852CD59`, 1975 entries), and the inventory holds
-  157 files (73 of them are the files of the tests).
+  (`BUILD SUCCESSFUL`, 1m 19s; the log: `tmp-dl/logs-t94/apk.log`), and the inventory holds 157 files
+  (73 of them are the files of the tests; the commit `225f525` names them).
 
 ## Wave 33 (T95: the license of a model is checked against the distribution of the fork)
 
@@ -2606,10 +2605,11 @@ the publisher and the device of the user downloads the file.
   mutations is RED: M95-1 (the author of the model is removed from the index) fails 21 tests, M95-2 (the
   name of the licence is removed from the guide) fails 2, M95-3 (a model with an UNKNOWN licence is added
   to the index) fails 22; M95-4 (the control) is green.
-- The numbers of the merged tree: the acceptance run of that wave is green (`BUILD SUCCESSFUL`, 1m 40s);
-  the counters of that tree are the counters of the tree of the wave 34 - 897 tests in 73 suites, 0 failures,
-  0 errors, 0 skipped - because T96 changed no count; the inventory holds 157 files (the repair rewrote a
-  file of the tree and added none); the APK of that tree is 60 815 623 bytes.
+- The numbers of the merged tree: 894 tests in 72 suites, 0 failures, 0 errors, 0 skipped - the same set
+  of tests as the tree of the task T95, whose control measured 894 (the report of the task), and the
+  acceptance run of the wave is green (`BUILD SUCCESSFUL`, 1m 40s; the log: `tmp-dl/logs-t95/tests.log`).
+  The inventory holds 157 files (the repair rewrote a file of the tree and added none). The APK of that tree
+  was built (`BUILD SUCCESSFUL`, 34s; the log: `tmp-dl/logs-t95/apk.log`).
 
 ## Wave 34 (T96: the repair of the findings RV21-N1..N4 of the review RV21)
 
