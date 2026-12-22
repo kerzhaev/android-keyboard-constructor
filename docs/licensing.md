@@ -96,7 +96,7 @@ The full text of the Apache-2.0 license is in `NOTICE`, after the notice of the 
 
 ### The files that carry the header
 
-The constructor project added 157 files to the tree and EVERY one of them carries the SPDX header:
+The constructor project added 159 files to the tree and EVERY one of them carries the SPDX header:
 
 * the engine layer, 35 files:
   `java/src/org/futo/inputmethod/latin/engine/AutocorrectThresholdMigration.kt`,
@@ -182,7 +182,7 @@ The constructor project added 157 files to the tree and EVERY one of them carrie
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/RemoteTranscriber.kt`,
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/TranscriptionPolicy.kt`,
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/VoiceDeliveryPolicy.kt`,
-* the unit tests, 73 files under `src/test/java/org/futo/inputmethod/`:
+* the unit tests, 74 files under `src/test/java/org/futo/inputmethod/`:
   `src/test/java/org/futo/inputmethod/constructor/AcceptanceSuiteTest.kt`,
   `src/test/java/org/futo/inputmethod/constructor/AutocorrectThresholdMigrationTest.kt`,
 
@@ -191,6 +191,7 @@ The constructor project added 157 files to the tree and EVERY one of them carrie
   `src/test/java/org/futo/inputmethod/constructor/BuiltInCatalogIndexTest.kt`,
 
   `src/test/java/org/futo/inputmethod/constructor/CatalogViewsTest.kt`,
+  `src/test/java/org/futo/inputmethod/constructor/DeviceChecksWitnessTest.kt`,
   `src/test/java/org/futo/inputmethod/constructor/DictionariesDeliveryTest.kt`,
 
   `src/test/java/org/futo/inputmethod/constructor/InternetPermissionTest.kt`,
@@ -269,10 +270,11 @@ The constructor project added 157 files to the tree and EVERY one of them carrie
   `src/test/java/org/futo/inputmethod/latin/xlm/ModelPurposeResolverTest.kt`,
 
   `src/test/java/org/futo/inputmethod/licenses/NoticeComponentsTest.kt`,
-* the documents, 6 files under `docs/`:
+* the documents, 7 files under `docs/`:
   `docs/architecture.md`,
   `docs/build/baseline.md`,
   `docs/build/status.md`,
+  `docs/device-checks.md`,
   `docs/licensing.md`,
   `docs/parallel/contracts.md`,
   `docs/user-guide.md`,
@@ -323,7 +325,7 @@ fork one by one, and the files of the upstream that live in the same directories
 by it. In particular `java/src/org/futo/inputmethod/latin/network/HttpUrlConnectionBuilder.java`
 belongs to the upstream project and keeps the license of the upstream: the NOTICE names it in
 none of its paths. A file of the fork that carries the header and is outside of the paths of the NOTICE would be a defect: the
-inventory above names all 157 of them. The one file of the fork that cannot carry the header is a data
+inventory above names all 159 of them. The one file of the fork that cannot carry the header is a data
 file of the product, `java/assets/model-catalog.json`: it is named in the section above.
 
 The last line of `NOTICE` is a separate attribution: "Includes Dictionaries © Lexiteria LLC.
