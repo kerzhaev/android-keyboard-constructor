@@ -22,11 +22,11 @@ Live status of the constructor project. Updated at every wave boundary by the or
 ## Compile status
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
-APK (60 815 659 bytes after the wave 34) and compiles the native code for arm64-v8a, armeabi-v7a,
+APK (60 815 663 bytes after the wave 35) and compiles the native code for arm64-v8a, armeabi-v7a,
 x86 and x86_64: all four ABIs are inside the APK. The unit tests of the whole repository run green:
-**897 tests, 0 failures, 0 errors, 0 skipped** in 73 suites. The last full run on the merged tree
-(after the merge of T96) took 7m 48s (`BUILD SUCCESSFUL`; the machine was shared with the mutation
-runs of the wave 35 at that moment); the APK was built on the same tree in a separate run of 28s.
+**903 tests, 0 failures, 0 errors, 0 skipped** in 74 suites. The last full run on the merged tree
+(after the merge of T97) took 6m 50s (`BUILD SUCCESSFUL`); the APK was built on the same tree in a
+separate run of 26s.
 
 The tracked sources are now **pristine**: the temporary stubs of `EmojiAction.kt` and
 `xlm/ModelPaths.kt` were replaced by local placeholder resources (`java/res/raw/emoji_i18n.bin` and
@@ -2656,6 +2656,50 @@ verdict on the tree was REJECT.
   read from the XML reports of the run of 22.12.2026, 21m 44s, 7m 48s); the inventory holds 157 files (the
   repair added no file to the tree); the APK of that tree is 60 815 659 bytes (SHA-256
   `D5AEA9D9C6B9815E2464A7B2C78D1F7B4EA608E5D53DD37DCECF7CC2CFD55BED`, 1975 entries).
+
+## Wave 35 (T97: the witness of the checks on the device lives in the tree)
+
+The decision of the owner of 22.12.2026 (option C): the checks 7, 9 and 10 of a model are confirmed ON
+THE DEVICE, and the witness of that confirmation must live IN THE TREE; a test of the tree must check the
+content of the witness; and the order of the manual device checks is fixed by a clause of the contract.
+
+- The clause of the contract is in the tree (the commit `7347e3a`, the section "The witness of the checks on
+  the device lives in the tree" of `docs/parallel/contracts.md`).
+- T97 (the commit `aef8ac4`, merged `eea6a9e`): TWO files, and nothing else.
+  - `docs/device-checks.md` (207 lines) - the witness. It names the device (Xiaomi 21081111RG, Android 14,
+    1080x2400), the build on the device (the version name `constructor-main-93e6f34-unstable`, the wave 31,
+    the commit `93e6f34`, the version code 248, the size and the sha256 of the APK, the moment of the
+    installation) and one block per confirmed model: `daen-xbu-q6_k` (the suggestions, CC-BY-SA-4.0) and
+    `ggml-tiny.en` (the speech recognition, MIT). Every block names the name, the version, the license, the
+    author, the languages, the size, the build (the version name AND the sha256 of the APK), the device and
+    the three checks 7, 9 and 10 - each observation with the date of it and the journal of it. The witness
+    writes ONLY what was observed: where the card of the task named a journal that does not exist or is empty,
+    the witness names the journals that do exist and says plainly that the empty logcat holds no observation
+    (and that the map of the memory of the process belongs to another build).
+  - `src/test/java/org/futo/inputmethod/constructor/DeviceChecksWitnessTest.kt` (609 lines) - the test that
+    checks the witness. Six tests: the structure (at least one model and at least one device), the summary
+    (the declared number of the confirmed models, every model of the list has a block and every block has a
+    model of the list), the model (the name, the version, the license, the build and the device of every
+    model), the checks (the observations of the three checks, each with a date and a journal), the digest (the
+    sha256 of the build is sixty four hexadecimal characters, the size of the APK is a number), and the proof
+    that a model without a check is a FAILURE and not a warning - that last test runs on a copy of the witness
+    in the memory of the test, the file of the tree is not written.
+- The test reads ONLY the witness. A document is a declaration, not the source of the implementation,
+  therefore the new test is NOT one of the eight files of the exception of the contract and the debt M-3 did
+  not grow. The mutation M97-7 proves it: the guard of the wave 32 (`M3SourceReadingProofsTest`) is GREEN on
+  the copy of the tree that holds the new test.
+- The proof (the journal of the task: `tmp-dl/report-T97.md`, the runs in `tmp-dl/t97-logs/`): seven runs.
+  M97-1 (the row with the sha256 of the build is removed), M97-2 (the observation of the check 9 of one model
+  is removed), M97-3 (the sha256 of the build is replaced by `abc123`), M97-4 (the name of the device is
+  removed) and M97-5 (the whole block of one model is removed) are RED, and each of them fails EXACTLY the
+  test of its own tag, with a message that names the offender; M97-6 (the control, the untouched copy) is
+  GREEN for the witness test; M97-7 (the guard of the wave 32 on the untouched copy) is GREEN. The two failures
+  of `NoticeComponentsTest` that every run of the copies carries are the inventory of `docs/licensing.md` - a
+  file of the orchestrator, which names the two new files AFTER the merge (the commit `b74efdd`).
+- The numbers of the merged tree: 903 tests in 74 suites, 0 failures, 0 errors, 0 skipped (the counters are read
+  from the XML reports of the run of 22.12.2026, 22m 06s, 6m 50s); the inventory holds 159 files (74 of them
+  are the files of the tests, 7 of them are the documents); the APK of that tree is 60 815 663 bytes (SHA-256
+  `99E6A83BC25A81BDBCB3B5BE7BEF3F936EB670CF8273D35BAF1DA5DB0138B4F8`, 1975 entries).
 
 ## The count of the debt M-3 (corrected by the review RV20, corrected again by the review RV21)
 
