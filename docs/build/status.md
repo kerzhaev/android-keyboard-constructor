@@ -2710,6 +2710,76 @@ content of the witness; and the order of the manual device checks is fixed by a 
   `99E6A83BC25A81BDBCB3B5BE7BEF3F936EB670CF8273D35BAF1DA5DB0138B4F8`, 1975 entries - the log
   `tmp-dl/logs-t97/apk.log`).
 
+## Wave 37 (T99: every refusal of the licence rule is reachable and locked by a test)
+
+The repair of the finding RV22-N2 (MAJOR) of the review RV22 (the report `tmp-dl/report-RV22.md`): the
+rule of the licence of the model refused a licence that is not declared, but a licence that is NAMED and
+whose conditions are NOT KNOWN was UNREACHABLE from the data of the test, and so were the two refusals
+of the non-commercial use and of the redistribution: the refusal of the rule could be deleted and
+nothing would fall.
+
+- T99 (the commit `465ca98`, merged `2e4a5d1`): ONE file, and nothing else -
+  `src/test/java/org/futo/inputmethod/constructor/ModelCatalogDeviceVerifiedIndexTest.kt` (+249 / -22).
+  - The table `LICENSES` (the licences whose conditions the project has READ and RECORDED) is NOT
+    touched: the sentence "every entry of it is a licence that a REAL candidate of the wave 21 really
+    carries" stays true.
+  - A SYNTHETIC table of the cases of the rule is added, clearly marked: it holds the two refusals that
+    no real candidate of the wave 21 can reach, and its entries are NOT licences - no publisher declares
+    them, and no condition of a real licence is guessed.
+  - A REAL licence whose conditions the project has NOT read (`GPL-3.0`) stands for the case "named and
+    not known": the refusal says that the CONDITIONS of that licence are NOT KNOWN, never that the
+    licence is incompatible.
+  - EVERY refusal of the rule has its OWN test: the licence that is not declared, the licence that is
+    named and not known, the licence whose conditions forbid the non-commercial use and the licence
+    whose conditions forbid the redistribution.
+  - The decision of the owner of 22.12.2026 is locked by a test of its own: the NC term of
+    `CC-BY-NC-4.0` forbids the COMMERCIAL use alone, the fork is distributed free of charge and for
+    non-commercial purposes, therefore that licence is ACCEPTED for the distribution of the fork.
+- The mutations (the journal of the task: `tmp-dl/report-T99.md`, the runs: `tmp-dl/t99-logs/`): M99-0
+  is the control BEFORE the repair - the refusal "named and not known" is removed from the tree of the
+  HEAD and the test is GREEN (the defect of RV22 is reproduced); M99-1..M99-4 are RED and each of them
+  breaks EXACTLY the test of its own case; M99-5 and M99-6 are GREEN.
+- The numbers of the merged tree: 907 tests in 74 suites, 0 failures, 0 errors, 0 skipped (the counters
+  are read from the XML reports of the run of 23.12.2026, 8m 29s - the log `tmp-dl/logs-t99/tests.log`);
+  the inventory holds 159 files; the APK of that tree is 60 815 635 bytes (SHA-256
+  `6B598D438726D843B313A928387FA85B3F7451D121E7E415F3E9A546F38CD804`, 1975 entries - the log
+  `tmp-dl/logs-t99/apk.log`).
+
+## Wave 38 (T100: the witness names only the journals that hold the observation)
+
+The repair of the findings F-01 and F-04 of the review RV23 (the report `tmp-dl/report-RV23.md`): the
+witness of the device checks named a journal that holds NO observation of the application and a moment
+of the installation that NO file of the disk holds.
+
+- T100 (the commit `ba0b918`, merged `7899aa7`): ONE file, and nothing else - `docs/device-checks.md`
+  (+28 / -13). The test of the witness is NOT touched.
+  - The row "| The moment of the installation on the device | 2026-12-21 22:08 |" is REMOVED, and the
+    witness says plainly that no journal of the device holds that moment: the build is named by its
+    version name, its version code and the sha256 of the apk.
+  - The journals of the check 10 of the model `daen-xbu-q6_k` are now the four that HOLD the
+    observation: `w32-delete-2.xml` (the screen of the library BEFORE the removal, with the button
+    `Delete` on the card of the package), `w32-dialog.xml` (the screen AFTER the removal: only the
+    built in `ml4_q6_k` on the device, and the catalogue with the button `Install` for
+    `daen-xbu-q6_k`), `w32-deleted-type-catalog-1.xml` (the same dump of the catalogue, byte for byte)
+    and `w32-after-delete.logcat.txt` (the five updates of the strip of the suggestions and the honest
+    error of `ModelPaths`).
+  - The logcat of that moment, `w32-deleted.logcat.txt`, is declared as it is: 1912 lines of the SYSTEM
+    logcat of the device (12-21 22:26:06 - 22:26:47) and NOT ONE line of the application - it holds no
+    observation of the removal, therefore it is NOT named as a journal of it.
+- The LIMIT of the test, stated openly: the test of the witness CANNOT lock the journals - they lie
+  outside the repository. The run M100-4 puts back the untrue list of the journals and the test stays
+  GREEN: the honesty of the witness is held by the REVIEW, not by the test. The test was not changed.
+- The mutations (the journal: `tmp-dl/report-T100.md`, the runs: `tmp-dl/t100-logs/`): M100-1 (the row
+  with the sha256 of the build is removed) and M100-2 (the observation of the check 9 is removed) are
+  RED, M100-3 (the control) is GREEN, M100-4 (the untrue list of the journals is put back) is GREEN -
+  that is the limit of the test. The verification of the fifty claims of the witness, claim by claim:
+  `tmp-dl/t100-logs/verification.md`.
+- The numbers of the merged tree: 907 tests in 74 suites, 0 failures, 0 errors, 0 skipped (the counters
+  are read from the XML reports of the run of 23.12.2026, 6m 45s - the log `tmp-dl/logs-t100/tests.log`);
+  the inventory holds 159 files; the APK of that tree is 60 815 659 bytes (SHA-256
+  `C72801FB6EA09A2E1D86B7766412F75BC4BA1CEDB6EA27BF17B28783F4F9D7C7`, 1975 entries - the log
+  `tmp-dl/logs-t100/apk.log`).
+
 ## The count of the debt M-3 (corrected by the review RV20, corrected again by the review RV21)
 
 The count of the debt was WRONG from the wave 15 to the wave 29: the documents and the finding F-1 named
