@@ -135,6 +135,94 @@ private val EXPECTED_PROOFS_BY_FILE = mapOf(
 private const val EXPECTED_NUMBER_OF_PROOFS = 21
 
 // =====================================================================================
+// The readers of a file of the implementation
+// =====================================================================================
+
+/**
+ * The way a reader of a file of the implementation builds the path of the file it reads.
+ */
+private enum class ReaderKind {
+
+    /** The arguments are the parent of the file and the file itself. */
+    PARENT_AND_CHILD,
+
+    /** The arguments are the components of the path of the file. */
+    COMPONENTS,
+
+    /** The first argument is the file that the operation reads. */
+    STATIC,
+
+    /** The first argument is the file that the stream is over. */
+    STREAM,
+}
+
+/**
+ * The calls of the JDK that read a file of the implementation, with the way they build
+ * the path of the file.
+ *
+ * The names are the QUALIFIED names of the calls, and they are matched WHOLE: the name of
+ * a reader is never a PREFIX of the name of the call. A class whose name only STARTS with
+ * the name of a reader ("Files", "FileSystem", "FileInputStream" used as a name and not as
+ * a reader) is therefore never taken for a reader: a recognition by a prefix would be a
+ * defect.
+ */
+private val READERS: Map<String, ReaderKind> = mapOf(
+    // The constructor of the platform: the arguments are the parent and the file.
+    "File" to ReaderKind.PARENT_AND_CHILD,
+    "java.io.File" to ReaderKind.PARENT_AND_CHILD,
+    // The constructor of a path: the arguments are the components of the path.
+    "Path" to ReaderKind.COMPONENTS,
+    "kotlin.io.path.Path" to ReaderKind.COMPONENTS,
+    "Path.of" to ReaderKind.COMPONENTS,
+    "java.nio.file.Path.of" to ReaderKind.COMPONENTS,
+    "Paths.get" to ReaderKind.COMPONENTS,
+    "java.nio.file.Paths.get" to ReaderKind.COMPONENTS,
+    // The static operations that read the content of a file.
+    "Files.readAllBytes" to ReaderKind.STATIC,
+    "java.nio.file.Files.readAllBytes" to ReaderKind.STATIC,
+    "Files.readString" to ReaderKind.STATIC,
+    "java.nio.file.Files.readString" to ReaderKind.STATIC,
+    "Files.readAllLines" to ReaderKind.STATIC,
+    "java.nio.file.Files.readAllLines" to ReaderKind.STATIC,
+    // The streams that are over a file.
+    "Files.newInputStream" to ReaderKind.STREAM,
+    "java.nio.file.Files.newInputStream" to ReaderKind.STREAM,
+    "FileInputStream" to ReaderKind.STREAM,
+    "java.io.FileInputStream" to ReaderKind.STREAM,
+)
+
+/**
+ * A reader of a file of the implementation that stands at a place of the file.
+ *
+ * @param name the qualified name of the class of the reader.
+ * @param kind the way the arguments of the call build the path of the file.
+ * @param open the place of the bracket that opens the arguments of the call.
+ * @param close the place after the bracket that closes them.
+ */
+private class ReaderMatch(
+    val name: String,
+    val kind: ReaderKind,
+    val open: Int,
+    val close: Int,
+)
+
+/**
+ * A SYNTHETIC file of the tree of the tests.
+ *
+ * The source of the file is composed by the test itself: the tree of the implementation is
+ * never read by the probes of the forms of a reader.
+ */
+private class SyntheticProbe(val source: String)
+
+/** The path of a file of the implementation, used by the probes of the forms of a reader. */
+private const val PROBE_FILE =
+    "java/src/org/futo/inputmethod/latin/engine/ProviderSettings.kt"
+
+/** The path of the synthetic file of the probes of the forms of a reader. */
+private const val SYNTHETIC_PROBE_PATH =
+    "src/test/java/org/futo/inputmethod/constructor/SyntheticProbe.kt"
+
+// =====================================================================================
 // The places of the tree
 // =====================================================================================
 
@@ -222,7 +310,13 @@ private class Lambda(val parameter: String?, val body: Fragment)
 /** One step of a chain of calls. */
 private class Step(val name: String, val args: List<Fragment>, val lambda: Lambda?)
 
-/** A chain of calls: the base, the steps and the text of the chain. */
+/**
+ * A chain of calls: the base, the steps and the text of the chain.
+ *
+ * @param base the name that the chain stands on.
+ * @param reader the kind of the reader when the chain IS a reader of a file, null when it
+ *        is the ordinary form (a base and its steps).
+ */
 private class Chain(
     val base: String,
     val baseArgs: List<Fragment>,
@@ -231,6 +325,7 @@ private class Chain(
     val text: String,
     val start: Int,
     val end: Int,
+    val reader: ReaderKind? = null,
 )
 
 /** A function of the file. */
@@ -384,8 +479,13 @@ private fun literalsOf(text: String): List<Literal> {
     return literals
 }
 
-/** The functions of a file: their name, their parameters and their body. */
-private fun functionsOf(masked: String): List<Fun> {
+/**
+ * The functions of a file: their name, their parameters and their body.
+ *
+ * @param masked the masked form of the file.
+ * @param readers the readers of the file, with the place of their call.
+ */
+private fun functionsOf(masked: String, readers: Map<Int, ReaderMatch>): List<Fun> {
     val functions = mutableListOf<Fun>()
     val pattern = Regex("\\bfun\\s+(\\w+)\\s*\\(")
     for (match in pattern.findAll(masked)) {
@@ -422,7 +522,7 @@ private fun functionsOf(masked: String): List<Fun> {
                 bodyEnd,
                 before.endsWith("@Test"),
                 expressionBody,
-                localsOf(masked, bodyStart, bodyEnd),
+                localsOf(masked, bodyStart, bodyEnd, readers),
             )
         )
     }
@@ -441,8 +541,20 @@ private fun parametersOf(text: String): List<String> {
     return params
 }
 
-/** The local bindings of a body: the declarations and the loops. */
-private fun localsOf(masked: String, from: Int, to: Int): Map<String, List<Fragment>> {
+/**
+ * The local bindings of a body: the declarations and the loops.
+ *
+ * @param masked the masked form of the file.
+ * @param from the place of the beginning of the body.
+ * @param to the place of the end of the body.
+ * @param readers the readers of the file, with the place of their call.
+ */
+private fun localsOf(
+    masked: String,
+    from: Int,
+    to: Int,
+    readers: Map<Int, ReaderMatch>,
+): Map<String, List<Fragment>> {
     val locals = mutableMapOf<String, MutableList<Fragment>>()
     val declarations = Regex("\\b(?:val|var)\\s+(\\w+)\\s*(?::[^=\\n]*)?=")
     for (match in declarations.findAll(masked, from)) {
@@ -456,7 +568,7 @@ private fun localsOf(masked: String, from: Int, to: Int): Map<String, List<Fragm
                 .add(Fragment(masked.substring(position, end), position))
             continue
         }
-        val chain = parseChain(masked, position) ?: continue
+        val chain = parseChain(masked, position, readers) ?: continue
         locals.getOrPut(match.groupValues[1]) { mutableListOf() }
             .add(Fragment(masked.substring(chain.start, chain.end), chain.start))
     }
@@ -465,7 +577,7 @@ private fun localsOf(masked: String, from: Int, to: Int): Map<String, List<Fragm
         if (match.range.last >= to) continue
         var position = match.range.last + 1
         while (position < to && masked[position].isWhitespace()) position++
-        val chain = parseChain(masked, position) ?: continue
+        val chain = parseChain(masked, position, readers) ?: continue
         locals.getOrPut(match.groupValues[1]) { mutableListOf() }
             .add(Fragment(masked.substring(chain.start, chain.end), chain.start))
     }
@@ -475,7 +587,7 @@ private fun localsOf(masked: String, from: Int, to: Int): Map<String, List<Fragm
         if (match.range.last >= to) continue
         var position = match.range.last + 1
         while (position < to && masked[position].isWhitespace()) position++
-        val chain = parseChain(masked, position) ?: continue
+        val chain = parseChain(masked, position, readers) ?: continue
         locals.getOrPut(match.groupValues[1]) { mutableListOf() }
             .add(Fragment(masked.substring(chain.start, chain.end), chain.start))
     }
@@ -543,30 +655,61 @@ private fun splitArguments(masked: String, from: Int, to: Int): List<Fragment> {
     }
 }
 
-/** The chain of calls that stands at the given place of the file. */
-private fun parseChain(masked: String, start: Int): Chain? {
+/**
+ * The chain of calls that stands at the given place of the file.
+ *
+ * The chain is either a READER of a file (a known call of the JDK, under its QUALIFIED
+ * name) or the ordinary form: a base and its steps.
+ *
+ * @param masked the masked form of the file.
+ * @param start the place of the chain.
+ * @param readers the readers of the file, with the place of their call.
+ */
+private fun parseChain(
+    masked: String,
+    start: Int,
+    readers: Map<Int, ReaderMatch>,
+): Chain? {
     var position = start
     while (position < masked.length && masked[position].isWhitespace()) position++
     if (position >= masked.length || !isIdentStart(masked[position])) return null
 
-    val nameStart = position
-    while (position < masked.length && isIdentPart(masked[position])) position++
-    val base = masked.substring(nameStart, position)
-
-    var baseArgs = emptyList<Fragment>()
-    var hasBaseCall = false
-    var cursor = position
-    while (cursor < masked.length && masked[cursor].isWhitespace()) cursor++
-    if (cursor < masked.length && masked[cursor] == '(') {
-        val close = matchBalanced(masked, cursor)
-        baseArgs = splitArguments(masked, cursor + 1, (close - 1).coerceAtLeast(cursor + 1))
+    // A reader of a file: the name of the chain is one of the known readers. The reader is
+    // looked for BEFORE the base, because the base of "java.io.File(...)" is only "java".
+    val reader = readers[start]
+    var base: String
+    var baseArgs: List<Fragment>
+    var hasBaseCall: Boolean
+    if (reader != null) {
+        base = reader.name
+        baseArgs = splitArguments(
+            masked,
+            reader.open + 1,
+            (reader.close - 1).coerceAtLeast(reader.open + 1),
+        )
         hasBaseCall = true
-        position = close
+        position = reader.close
+    } else {
+        val nameStart = position
+        while (position < masked.length && isIdentPart(masked[position])) position++
+        base = masked.substring(nameStart, position)
+
+        baseArgs = emptyList()
+        hasBaseCall = false
+        var cursor = position
+        while (cursor < masked.length && masked[cursor].isWhitespace()) cursor++
+        if (cursor < masked.length && masked[cursor] == '(') {
+            val close = matchBalanced(masked, cursor)
+            baseArgs = splitArguments(masked, cursor + 1, (close - 1).coerceAtLeast(cursor + 1))
+            hasBaseCall = true
+            position = close
+        }
     }
 
+    // The steps of the chain: a name that follows a dot, with its arguments and its lambda.
     val steps = mutableListOf<Step>()
     while (true) {
-        cursor = position
+        var cursor = position
         while (cursor < masked.length && masked[cursor].isWhitespace()) cursor++
         if (cursor + 1 >= masked.length || masked[cursor] != '.' || !isIdentStart(masked[cursor + 1])) {
             break
@@ -603,7 +746,73 @@ private fun parseChain(masked: String, start: Int): Chain? {
         masked.substring(start, position),
         start,
         position,
+        reader?.kind,
     )
+}
+
+/**
+ * The readers of a file of the implementation that the file holds, with the place of the
+ * call of every one of them.
+ *
+ * The scan of the readers is made ONCE for the file: the chain of calls looks the reader
+ * up in the map, and it does not look for it again at every chain of the file.
+ *
+ * @param masked the masked form of the file.
+ */
+private fun readersOf(masked: String): Map<Int, ReaderMatch> {
+    val readers = mutableMapOf<Int, ReaderMatch>()
+    var position = 0
+    while (position < masked.length) {
+        val c = masked[position]
+        if (isIdentStart(c) && (position == 0 || !isIdentPart(masked[position - 1]))) {
+            val reader = readerAt(masked, position)
+            if (reader != null) {
+                readers[position] = reader
+                // The call is consumed: the scan goes on after it.
+                position = reader.close
+                continue
+            }
+        }
+        position++
+    }
+    return readers
+}
+
+/**
+ * The reader of a file of the implementation whose call stands at the given place.
+ *
+ * The name of the call is the WHOLE qualified name of the call: the name of a reader is
+ * never a PREFIX of the name of the call. A class whose name only starts with the name of
+ * a reader ("Files", "FileSystem", "FileInputStream" used as a name and not as a reader)
+ * is therefore never a reader.
+ *
+ * @param masked the masked form of the file.
+ * @param start the place of the call.
+ */
+private fun readerAt(masked: String, start: Int): ReaderMatch? {
+    // The qualified name of the call: the dotted run that stands at the place.
+    var position = start
+    val name = StringBuilder()
+    while (true) {
+        val nameStart = position
+        while (position < masked.length && isIdentPart(masked[position])) position++
+        if (position == nameStart) return null
+        if (name.isNotEmpty()) name.append('.')
+        name.append(masked, nameStart, position)
+        var look = position
+        while (look < masked.length && masked[look].isWhitespace()) look++
+        if (look >= masked.length || masked[look] != '.' || look + 1 >= masked.length ||
+            !isIdentStart(masked[look + 1])
+        ) break
+        position = look + 1
+    }
+    val qualified = name.toString()
+    val kind = READERS[qualified] ?: return null
+    // The reader is a CALL: the arguments of the call build the path of the file.
+    var look = position
+    while (look < masked.length && masked[look].isWhitespace()) look++
+    if (look >= masked.length || masked[look] != '(') return null
+    return ReaderMatch(qualified, kind, look, matchBalanced(masked, look))
 }
 
 /** The lambda of a call: its parameter and its body. */
@@ -659,6 +868,20 @@ private fun isIdentPart(c: Char): Boolean = c.isLetterOrDigit() || c == '_' || c
  *
  * This test is the guard of the clause. It watches the tree of the tests and it holds the list
  * of the eight.
+ *
+ * THE FORMS OF A READER. A reader of the source may be written in ANY form, and the guard
+ * recognises ALL of them: the constructor of the platform, qualified or not ("File(...)",
+ * "java.io.File(...)"), the constructor of a path ("Path(...)", "Path.of(...)",
+ * "kotlin.io.path.Path(...)"), the static operations of the JDK that read a file
+ * ("Files.readAllBytes(...)", "Files.readString(...)", "Files.readAllLines(...)") and the
+ * streams that are over a file ("FileInputStream(...)"). The name of the reader is matched
+ * WHOLE: a class whose name only STARTS with the name of a reader ("Files", "FileSystem",
+ * "FileInputStream" used as a name and not as a reader) is never taken for a reader.
+ *
+ * THE FORMS THAT ARE NOT A READ. A file that only NAMES a path of the implementation does not
+ * read it, and a file that reads a DOCUMENT, a RESOURCE or a CONFIGURATION of the product
+ * (the directories "docs", "java/assets" and "java/res") does not read the source either:
+ * those prove what they read.
  *
  * THE GUARD READS THE TREE OF THE TESTS, NOT THE IMPLEMENTATION. That is not an exception
  * under the clause: the clause excludes the reads of the IMPLEMENTATION only, and it says so.
@@ -745,6 +968,110 @@ class M3SourceReadingProofsTest {
     }
 
     // ===================================================================================
+    // The forms of the reading that the guard recognises
+    // ===================================================================================
+
+    /**
+     * The guard recognises a reader of the source in EVERY form.
+     *
+     * The forms are SYNTHETIC: the source of the file of the test is composed by the test
+     * itself, and the guard never reads the tree of the implementation to prove what it
+     * recognises.
+     */
+    @Test
+    fun theGuardRecognisesAReaderOfTheSourceInEveryForm() {
+        val forms = mapOf(
+            "the bare constructor of the platform" to
+                "val text = File(root, \"$PROBE_FILE\").readText()",
+            "the qualified constructor of the platform" to
+                "val text = java.io.File(root, \"$PROBE_FILE\").readText()",
+            "the static operation that reads the bytes" to
+                "val bytes = java.nio.file.Files.readAllBytes(" +
+                    "File(root, \"$PROBE_FILE\").toPath())",
+            "the static operation that reads the string" to
+                "val text = Files.readString(File(root, \"$PROBE_FILE\").toPath())",
+            "the qualified constructor of a path" to
+                "val text = kotlin.io.path.Path(root, \"$PROBE_FILE\").readText()",
+            "the static constructor of a path" to
+                "val bytes = Path.of(root, \"$PROBE_FILE\").readBytes()",
+            "the stream over a file" to
+                "val bytes = java.io.FileInputStream(" +
+                    "File(root, \"$PROBE_FILE\")).readBytes()",
+        )
+        for ((name, body) in forms) {
+            assertEquals(
+                "the guard does not recognise the reader of the source in the form of " + name,
+                1,
+                proofsOfASyntheticFile(body),
+            )
+        }
+    }
+
+    /**
+     * The guard does not count a mention, a document and a name that only starts with the
+     * name of a reader.
+     *
+     * The forms are SYNTHETIC, as the forms above.
+     */
+    @Test
+    fun theGuardDoesNotCountAMentionNorADocumentNorANameOfAReader() {
+        val forms = mapOf(
+            "a path of the implementation that is only named" to
+                "val file = File(root, \"$PROBE_FILE\")\nassertTrue(file.isFile)",
+            "a document of the product" to
+                "val text = File(root, \"docs/user-guide.md\").readText()",
+            "a resource of the product" to
+                "val text = File(root, \"java/assets/model-catalog.json\").readText()",
+            "a class whose name only starts with the name of a reader" to
+                "val system = java.nio.file.FileSystems.getDefault()\n" +
+                    "val directory = Files.createTempDirectory(\"probe\")\n" +
+                    "val stream: FileInputStream? = null",
+        )
+        for ((name, body) in forms) {
+            assertEquals(
+                "the guard counts as a read of the source the form of " + name,
+                0,
+                proofsOfASyntheticFile(body),
+            )
+        }
+    }
+
+    /**
+     * The number of the proofs that read the source in a SYNTHETIC file of the tree of the
+     * tests.
+     *
+     * The source is composed by the test itself: the guard never reads the tree of the
+     * implementation to prove what it recognises.
+     */
+    private fun proofsOfASyntheticFile(body: String): Int {
+        val source = "package org.futo.inputmethod.constructor\n" +
+            "import org.junit.Assert.assertTrue\n" +
+            "import org.junit.Test\n" +
+            "class SyntheticProbe {\n" +
+            "    @Test\n" +
+            "    fun theProbeReadsTheSourceOfTheImplementation() {\n" +
+            body + "\n" +
+            "    }\n" +
+            "}\n"
+        return SyntheticProbe(source).proofsThatReadTheSource()
+    }
+
+    /**
+     * The number of the proofs of the SYNTHETIC file that read the source of the
+     * implementation.
+     *
+     * The function has a RECEIVER on purpose. The scanner of the tree of the tests knows the
+     * functions of a file by their NAME, and a function that has a receiver is not one of
+     * them. The scan of a synthetic file must not be followed by the scan of the tree of the
+     * tests: the guard would follow its own counting into itself, and the scan of the tree
+     * would grow without end.
+     */
+    private fun SyntheticProbe.proofsThatReadTheSource(): Int {
+        val scan = FileScan.ofText(source, SYNTHETIC_PROBE_PATH)
+        return scan.numberOfProofsThatReadTheSource()
+    }
+
+    // ===================================================================================
     // The scan of the tree of the tests
     // ===================================================================================
 
@@ -813,6 +1140,7 @@ class M3SourceReadingProofsTest {
         private val functions: List<Fun>,
         private val fileLocals: Map<String, Fragment>,
         private val templateConstants: Map<String, String>,
+        private val readers: Map<Int, ReaderMatch>,
     ) {
 
         // ------------------------------------------------------ the result of the scan
@@ -846,8 +1174,18 @@ class M3SourceReadingProofsTest {
             var hits = emptySet<Place>()
 
             when {
-                chain.base == FILE_CONSTRUCTOR ->
-                    places = joinOfFile(chain.baseArgs, context, seen)
+                chain.reader != null -> {
+                    // The chain IS a reader of a file: the kind of the reader tells how
+                    // the arguments of the call build the path of the file.
+                    val result = evaluateReader(chain.reader, chain.baseArgs, context, seen)
+                    places = result.places
+                    hits = hits + result.hits
+                }
+                chain.base == FILE_CONSTRUCTOR -> {
+                    // The constructor of the platform, when it is not called as a reader.
+                    val arguments = chain.baseArgs.map { evaluateFragment(it, context, seen) }
+                    places = joinOfFile(chain.baseArgs, arguments)
+                }
                 chain.hasBaseCall -> {
                     val local = functionNamed(chain.base)
                     val arguments = chain.baseArgs.map { argument ->
@@ -925,22 +1263,69 @@ class M3SourceReadingProofsTest {
             return Result(places, hits)
         }
 
-        /** The places of a chain that builds a file with the constructor of the platform. */
-        private fun joinOfFile(
+        /**
+         * The evaluation of a reader of a file of the implementation.
+         *
+         * @param kind the kind of the reader.
+         * @param args the arguments of the call of the reader.
+         * @param context the context of the evaluation.
+         * @param seen the names that are being resolved, to stop the recursion.
+         */
+        private fun evaluateReader(
+            kind: ReaderKind,
             args: List<Fragment>,
             context: Context,
             seen: Set<String>,
+        ): Result {
+            // The arguments are evaluated ONCE: the path of the file is built out of them.
+            val arguments = args.map { argument -> evaluateFragment(argument, context, seen) }
+            val hits = arguments.flatMap { it.hits }.toSet()
+            return when (kind) {
+                ReaderKind.PARENT_AND_CHILD ->
+                    // The constructor of a file: the arguments are the parent and the file.
+                    Result(joinOfFile(args, arguments), emptySet())
+                ReaderKind.COMPONENTS ->
+                    // The constructor of a path: the arguments are the components.
+                    Result(joinOfComponents(args, arguments), emptySet())
+                ReaderKind.STATIC -> {
+                    // A static operation: it reads the file of its first argument.
+                    val read = arguments.firstOrNull()
+                    Result(
+                        emptySet(),
+                        hits + (read?.places?.filter { isImplementation(it) } ?: emptySet()),
+                    )
+                }
+                ReaderKind.STREAM -> {
+                    // A stream: it is over the file of its first argument, and the value of
+                    // the stream is the file itself. The stream is not a read by itself: the
+                    // read of the stream is.
+                    Result(arguments.firstOrNull()?.places ?: emptySet(), hits)
+                }
+            }
+        }
+
+        /**
+         * The places of a chain that builds a file with the constructor of the platform.
+         *
+         * @param args the arguments of the call.
+         * @param arguments the result of the evaluation of every argument.
+         */
+        private fun joinOfFile(
+            args: List<Fragment>,
+            arguments: List<Result>,
         ): Set<Place> {
             // The call may end with a comma: the empty argument that it leaves behind is
             // not an argument, and the path must not be lost because of it.
-            val meaningful = args.filter { it.text.isNotBlank() }
+            val meaningful = args.mapIndexedNotNull { index, fragment ->
+                if (fragment.text.isBlank()) null else index
+            }
             if (meaningful.isEmpty()) return emptySet()
             val parent = if (meaningful.size >= 2) {
-                evaluateFragment(meaningful[0], context, seen).places
+                arguments[meaningful[0]].places
             } else {
                 emptySet()
             }
-            val child = evaluateFragment(meaningful[meaningful.size - 1], context, seen).places
+            val child = arguments[meaningful[meaningful.size - 1]].places
             // The parent is often a path that the test builds at runtime (the root of the
             // repository): when it cannot be resolved, the child alone is the path,
             // relative to the root of the repository.
@@ -950,6 +1335,37 @@ class M3SourceReadingProofsTest {
                 for (c in child) {
                     joined.add(Place(joinPaths(p.path, c.path), c.exact))
                 }
+            }
+            return joined
+        }
+
+        /**
+         * The places of a chain that builds a path out of its arguments.
+         *
+         * The arguments are the components of the path. The first one is often a path that
+         * the test builds at runtime (the root of the repository): when it cannot be
+         * resolved, the last one alone is the path.
+         */
+        private fun joinOfComponents(
+            args: List<Fragment>,
+            arguments: List<Result>,
+        ): Set<Place> {
+            val parts = mutableListOf<Set<Place>>()
+            for (index in args.indices) {
+                if (args[index].text.isBlank()) continue
+                val places = arguments[index].places
+                if (places.isNotEmpty()) parts.add(places)
+            }
+            if (parts.isEmpty()) return emptySet()
+            var joined = parts.first()
+            for (part in parts.drop(1)) {
+                val next = mutableSetOf<Place>()
+                for (parent in joined) {
+                    for (child in part) {
+                        next.add(Place(joinPaths(parent.path, child.path), child.exact))
+                    }
+                }
+                joined = next
             }
             return joined
         }
@@ -1092,7 +1508,7 @@ class M3SourceReadingProofsTest {
             while (position < to) {
                 val c = masked[position]
                 if (isIdentStart(c) && (position == 0 || !isIdentPart(masked[position - 1]))) {
-                    val chain = parseChain(masked, position)
+                    val chain = parseChain(masked, position, readers)
                     if (chain != null) {
                         chains.add(chain)
                         position = maxOf(chain.end, position + 1)
@@ -1118,7 +1534,7 @@ class M3SourceReadingProofsTest {
                 var position = match.range.last + 1
                 while (position < function.bodyEnd && masked[position].isWhitespace()) position++
                 if (position >= function.bodyEnd) continue
-                val chain = parseChain(masked, position) ?: continue
+                val chain = parseChain(masked, position, readers) ?: continue
                 returned.add(Fragment(masked.substring(chain.start, chain.end), chain.start))
             }
             return returned
@@ -1127,21 +1543,30 @@ class M3SourceReadingProofsTest {
         companion object {
 
             /** The scan of one file of the tree of the tests. */
-            fun of(file: File, root: File): FileScan {
-                val original = file.readText()
-                val masked = maskedOf(original)
-                val literals = literalsOf(original)
-                val functions = functionsOf(masked)
-                val fileLocals = fileLocalsOf(masked, functions)
+            fun of(file: File, root: File): FileScan =
+                ofText(file.readText(), file.relativeTo(root).path.replace('\\', '/'))
+
+            /**
+             * The scan of a text that stands for a file of the tree of the tests.
+             *
+             * The text is the SOURCE of a file: it is the instrument of the tests of the
+             * scanner itself, which work on SYNTHETIC sources and never on the tree of the
+             * implementation.
+             */
+            fun ofText(text: String, relativePath: String): FileScan {
+                val masked = maskedOf(text)
+                val literals = literalsOf(text)
+                val readers = readersOf(masked)
+                val functions = functionsOf(masked, readers)
+                val fileLocals = fileLocalsOf(masked, functions, readers)
                 val templateConstants = mutableMapOf<String, String>()
                 for ((name, fragment) in fileLocals) {
-                    val text = fragment.text.trim()
-                    if (text.startsWith("\"")) {
-                        val value = literalValueAt(literals, fragment.position) ?: continue
-                        templateConstants[name] = value
+                    val value = fragment.text.trim()
+                    if (value.startsWith("\"")) {
+                        val literal = literalValueAt(literals, fragment.position) ?: continue
+                        templateConstants[name] = literal
                     }
                 }
-                val relativePath = file.relativeTo(root).path.replace('\\', '/')
                 return FileScan(
                     relativePath,
                     masked,
@@ -1149,6 +1574,7 @@ class M3SourceReadingProofsTest {
                     functions,
                     fileLocals,
                     templateConstants,
+                    readers,
                 )
             }
 
@@ -1156,7 +1582,11 @@ class M3SourceReadingProofsTest {
              * The bindings of the file that are NOT inside a function: the constants of the
              * companion objects and the constants of the file.
              */
-            private fun fileLocalsOf(masked: String, functions: List<Fun>): Map<String, Fragment> {
+            private fun fileLocalsOf(
+                masked: String,
+                functions: List<Fun>,
+                readers: Map<Int, ReaderMatch>,
+            ): Map<String, Fragment> {
                 val locals = mutableMapOf<String, Fragment>()
                 val pattern = Regex("\\b(?:const\\s+)?(?:val|var)\\s+(\\w+)\\s*(?::[^=\\n]*)?=")
                 for (match in pattern.findAll(masked)) {
@@ -1174,7 +1604,7 @@ class M3SourceReadingProofsTest {
                         locals[name] = Fragment(masked.substring(position, end), position)
                         continue
                     }
-                    val chain = parseChain(masked, position) ?: continue
+                    val chain = parseChain(masked, position, readers) ?: continue
                     locals[name] = Fragment(masked.substring(chain.start, chain.end), chain.start)
                 }
                 return locals
