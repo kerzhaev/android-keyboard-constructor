@@ -22,11 +22,11 @@ Live status of the constructor project. Updated at every wave boundary by the or
 ## Compile status
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
-APK (60 815 663 bytes after the wave 35) and compiles the native code for arm64-v8a, armeabi-v7a,
+APK (60 815 643 bytes after the wave 36) and compiles the native code for arm64-v8a, armeabi-v7a,
 x86 and x86_64: all four ABIs are inside the APK. The unit tests of the whole repository run green:
-**903 tests, 0 failures, 0 errors, 0 skipped** in 74 suites. The last full run on the merged tree
-(after the merge of T97) took 6m 50s (`BUILD SUCCESSFUL`, the log `tmp-dl/logs-t97/tests.log`); the APK
-was built on the same tree in a separate run of 25s (`tmp-dl/logs-t97/apk.log`).
+**909 tests, 0 failures, 0 errors, 0 skipped** in 74 suites. The last full run on the merged tree
+(after the merge of T98) took 7m 55s (`BUILD SUCCESSFUL`, the log `tmp-dl/logs-t98/tests.log`); the APK
+was built on the same tree in a separate run of 32s (`tmp-dl/logs-t98/apk.log`).
 
 The tracked sources are now **pristine**: the temporary stubs of `EmojiAction.kt` and
 `xlm/ModelPaths.kt` were replaced by local placeholder resources (`java/res/raw/emoji_i18n.bin` and
@@ -2709,6 +2709,44 @@ content of the witness; and the order of the manual device checks is fixed by a 
   60 815 663 bytes (SHA-256
   `99E6A83BC25A81BDBCB3B5BE7BEF3F936EB670CF8273D35BAF1DA5DB0138B4F8`, 1975 entries - the log
   `tmp-dl/logs-t97/apk.log`).
+
+## Wave 36 (T98: the guard of the closed list recognises a reader of the source in any form)
+
+The repair of the finding RV22-N1 (MAJOR) of the review RV22 (the report `tmp-dl/report-RV22.md`): the
+guard of the closed list did not recognise a reader of the source through a QUALIFIED constructor
+(`java.io.File(...)`) - the base of a chain was read with `isIdentPart`, the dot is not a part of an
+identifier, so `File(...)` became a step of the chain and the qualified constructor was never
+recognised. The promise of the frozen clause ("it fails when such a test appears outside of the eight
+files") was therefore NOT executed.
+
+- T98 (the commit `1f8b97c`, merged `29fedda`): ONE file, and nothing else -
+  `src/test/java/org/futo/inputmethod/constructor/M3SourceReadingProofsTest.kt` (+476 / -46).
+  - The map `READERS` (18 qualified names, in the kinds `PARENT_AND_CHILD`, `COMPONENTS`, `STATIC`,
+    `STREAM`), the pre-pass `readersOf(masked)` that runs ONCE per file, and `readerAt(masked, start)`,
+    which recognises the reader by the WHOLE dotted run: a recognition by a PREFIX is forbidden, so
+    `Files`, `FileSystem` and `FileInputStream` mentioned as a name are NOT readers.
+  - The branch `chain.reader != null` in `evaluate`, with `evaluateReader(...)`.
+  - TWO new `@Test` in the guard, on SYNTHETIC sources: the forms that must be caught and the forms that
+    must not be counted. The tree of the implementation is never read by them.
+  - The KDoc of the class carries the blocks "THE FORMS OF A READER" and "THE FORMS THAT ARE NOT A READ".
+- The exception did NOT grow: the set of the files that read the source is STILL the eight files of the
+  clause, and the number of the proofs is STILL twenty-one (4 + 3 + 2 + 1 + 1 + 7 + 2 + 1), measured
+  before and after the change (`tmp-dl/t98-logs/tree-measurement.txt`).
+- The forms that the guard now catches: the bare constructor, the QUALIFIED constructor (the hole of
+  RV22-N1), the static operations of `Files` (`readAllBytes`, `readString`, `readAllLines`), the
+  constructors of a path (`Path`, `Path.of`, `Paths.get`) and the streams over a file
+  (`FileInputStream`, `Files.newInputStream`). The forms that it does NOT count: a path that is only
+  NAMED, a document or a resource of the product, and a class whose name only STARTS with the name of a
+  reader. The agent lists SEVEN forms that the guard does NOT cover - openly, in the section 5 of its
+  report.
+- The mutations (the journal of the task: `tmp-dl/report-T98.md`, the runs: `tmp-dl/t98-logs/`):
+  M98-1..M98-10, each with its log and its counters; M98-2 is the repair itself (the qualified
+  constructor) and M98-10 is its REVERT - the recognition is removed and the run goes GREEN again.
+- The numbers of the merged tree: 909 tests in 74 suites, 0 failures, 0 errors, 0 skipped (the counters
+  are read from the XML reports of the run of 23.12.2026, 7m 55s - the log `tmp-dl/logs-t98/tests.log`);
+  the inventory holds 159 files; the APK of that tree is 60 815 643 bytes (SHA-256
+  `2545155B37A6C5966B76AF033A75545C4177F4F26DEEFD9F4B9629305600709E`, 1975 entries - the log
+  `tmp-dl/logs-t98/apk.log`).
 
 ## Wave 37 (T99: every refusal of the licence rule is reachable and locked by a test)
 
