@@ -22,11 +22,12 @@ Live status of the constructor project. Updated at every wave boundary by the or
 ## Compile status
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
-APK (60 815 643 bytes after the wave 36) and compiles the native code for arm64-v8a, armeabi-v7a,
-x86 and x86_64: all four ABIs are inside the APK. The unit tests of the whole repository run green:
-**909 tests, 0 failures, 0 errors, 0 skipped** in 74 suites. The last full run on the merged tree
-(after the merge of T98) took 7m 55s (`BUILD SUCCESSFUL`, the log `tmp-dl/logs-t98/tests.log`); the APK
-was built on the same tree in a separate run of 32s (`tmp-dl/logs-t98/apk.log`).
+APK (60 815 635 bytes after the wave 39, SHA-256
+`9E7FBBC2671D1811A628B791A488B5E509DA1AD79EB5793AE9EA2AE95028BE41`) and compiles the native code for
+arm64-v8a, armeabi-v7a, x86 and x86_64: all four ABIs are inside the APK. The unit tests of the whole
+repository run green: **911 tests, 0 failures, 0 errors, 0 skipped** in 74 suites. The last full run
+on the merged tree (after the merge of T101, commit `e319e80`) took 8m 39s (`BUILD SUCCESSFUL`, tests
+and APK in one run, the log `tmp-dl/t101-logs/merged-full-and-apk.log`); the inventory holds 159 files.
 
 The tracked sources are now **pristine**: the temporary stubs of `EmojiAction.kt` and
 `xlm/ModelPaths.kt` were replaced by local placeholder resources (`java/res/raw/emoji_i18n.bin` and
@@ -2817,6 +2818,12 @@ of the installation that NO file of the disk holds.
   the inventory holds 159 files; the APK of that tree is 60 815 659 bytes (SHA-256
   `C72801FB6EA09A2E1D86B7766412F75BC4BA1CEDB6EA27BF17B28783F4F9D7C7`, 1975 entries - the log
   `tmp-dl/logs-t100/apk.log`).
+
+## Wave 39 (T101 — closing RV25-F-01, MAJOR)
+
+| ID | Task | Branch | State |
+|---|---|---|---|
+| T101 | seven-frozen-provider-keys-guard | `agent/T101` | **merged** - `156a3b1`, merged in `e319e80`, +2 tests in `ProviderSettingsKeysTest.kt` + 1 missing key name (`ai_provider_base_url`) added to `docs/user-guide.md`. All 7 mutations (`M101-1..M101-7`) verified on isolated copy (`tmp-dl/report-T101.md`, `tmp-dl/t101-logs/`). Full merged run: 74 suites / 911 tests / 0 failures / 0 errors / 0 skipped; APK 60 815 635 bytes (SHA-256 `9E7FBBC2671D1811A628B791A488B5E509DA1AD79EB5793AE9EA2AE95028BE41`); inventory 159 files. |
 
 ## The count of the debt M-3 (corrected by the review RV20, corrected again by the review RV21)
 
