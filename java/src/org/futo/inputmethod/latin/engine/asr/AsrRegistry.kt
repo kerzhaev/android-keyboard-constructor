@@ -161,9 +161,22 @@ class AsrRegistry(
      * used, the built in model of the device is used instead.
      */
     fun modelLoaderFor(localPackageKey: String?): ModelLoader? {
-        val key = localPackageKey?.takeIf { it.isNotBlank() } ?: return null
-        val pkg = packages?.let { AsrModelPackage.installedPackage(it, key) } ?: return null
+        val pkg = installedLocalPackage(localPackageKey) ?: return null
+        if (SherpaOnnxAsrPackage.isOnnxArchive(pkg.payloadPath)) {
+            return null
+        }
         return AsrModelPackage.modelFileFile(pkg)
+    }
+
+    /**
+     * The installed local ASR package for [localPackageKey], or null when none
+     * is installed.
+     */
+    fun installedLocalPackage(
+        localPackageKey: String?,
+    ): org.futo.inputmethod.latin.engine.models.ModelPackage? {
+        val key = localPackageKey?.takeIf { it.isNotBlank() } ?: return null
+        return packages?.let { AsrModelPackage.installedPackage(it, key) }
     }
 
     /**

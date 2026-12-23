@@ -326,6 +326,7 @@ class ModelCatalogDeviceVerifiedIndexTest {
         Candidate("ggml-tiny.en", license = "MIT", deviceCheckDone = false),
         Candidate("ggml-tiny", license = "MIT", deviceCheckDone = false),
         Candidate("daen-xbu-q6_k", license = "CC-BY-SA-4.0", deviceCheckDone = true),
+        Candidate("giga-am-v4-ru-en", license = "MIT", deviceCheckDone = true),
         Candidate("nl-Q6_K", license = "CC-BY-NC-4.0", deviceCheckDone = false),
         Candidate("pl_keyboard_q4km", license = null, deviceCheckDone = false),
         Candidate("voice-input-english-39.bin", license = null, deviceCheckDone = false),
@@ -510,7 +511,7 @@ class ModelCatalogDeviceVerifiedIndexTest {
             "the rule of the license must accept every candidate whose license is declared " +
                 "and whose conditions the project knows, and the license is compatible with " +
                 "the distribution of the fork",
-            listOf("daen-xbu-q6_k", "ggml-tiny", "ggml-tiny.en", "nl-Q6_K"),
+            listOf("daen-xbu-q6_k", "ggml-tiny", "ggml-tiny.en", "giga-am-v4-ru-en", "nl-Q6_K"),
             compatible.map { it.name }.sorted(),
         )
 

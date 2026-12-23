@@ -118,6 +118,7 @@ Prebuilt binary libraries in libs/ (binary artifacts, not source in this reposit
     tensorflow-lite.aar              TensorFlow Lite             github.com/tensorflow/tensorflow
     tensorflow-lite-support.aar      TensorFlow Lite Support     github.com/tensorflow/tensorflow
     tensorflow-lite-support-api.aar  TensorFlow Lite Support API github.com/tensorflow/tensorflow
+    sherpa-onnx-static-link-onnxruntime-2.0.4.aar sherpa-onnx (Apache-2.0) github.com/k2-fsa/sherpa-onnx
 
 The libs directory is the git submodule of https://gitlab.futo.org/keyboard/android-libs.git. The
 Gradle build resolves these artifacts from it: `flatDir { dirs 'libs' }` in settings.gradle and the

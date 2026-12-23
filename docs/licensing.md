@@ -96,7 +96,7 @@ The full text of the Apache-2.0 license is in `NOTICE`, after the notice of the 
 
 ### The files that carry the header
 
-The constructor project added 159 files to the tree and EVERY one of them carries the SPDX header:
+The constructor project added 161 files to the tree and EVERY one of them carries the SPDX header:
 
 * the engine layer, 35 files:
   `java/src/org/futo/inputmethod/latin/engine/AutocorrectThresholdMigration.kt`,
@@ -114,6 +114,8 @@ The constructor project added 159 files to the tree and EVERY one of them carrie
   `java/src/org/futo/inputmethod/latin/engine/SuggestRequest.kt`,
   `java/src/org/futo/inputmethod/latin/engine/SuggestionCandidate.kt`,
   `java/src/org/futo/inputmethod/latin/engine/asr/AsrModelPackage.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/asr/SherpaOnnxAsrPackage.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/asr/SherpaOnnxAsrTranscriber.kt`,
   `java/src/org/futo/inputmethod/latin/engine/asr/AsrProvider.kt`,
   `java/src/org/futo/inputmethod/latin/engine/asr/AsrRegistry.kt`,
   `java/src/org/futo/inputmethod/latin/engine/asr/AsrServerClient.kt`,
@@ -325,7 +327,7 @@ fork one by one, and the files of the upstream that live in the same directories
 by it. In particular `java/src/org/futo/inputmethod/latin/network/HttpUrlConnectionBuilder.java`
 belongs to the upstream project and keeps the license of the upstream: the NOTICE names it in
 none of its paths. A file of the fork that carries the header and is outside of the paths of the NOTICE would be a defect: the
-inventory above names all 159 of them. The one file of the fork that cannot carry the header is a data
+inventory above names all 161 of them. The one file of the fork that cannot carry the header is a data
 file of the product, `java/assets/model-catalog.json`: it is named in the section above.
 
 The last line of `NOTICE` is a separate attribution: "Includes Dictionaries © Lexiteria LLC.

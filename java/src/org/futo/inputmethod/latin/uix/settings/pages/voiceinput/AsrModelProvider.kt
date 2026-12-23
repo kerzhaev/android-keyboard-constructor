@@ -16,6 +16,8 @@ import org.futo.inputmethod.latin.engine.asr.AsrMode
 import org.futo.inputmethod.latin.engine.asr.AsrRegistry
 import org.futo.inputmethod.latin.engine.asr.AsrSelection
 import org.futo.inputmethod.latin.engine.asr.AsrServerConfig
+import org.futo.inputmethod.latin.engine.asr.SherpaOnnxAsrPackage
+import org.futo.inputmethod.latin.engine.asr.SherpaOnnxAsrTranscriber
 import org.futo.inputmethod.latin.engine.models.ModelPackageDownloader
 import org.futo.inputmethod.latin.engine.models.ModelPackageLogger
 import org.futo.inputmethod.latin.uix.getSetting
@@ -109,6 +111,17 @@ object AsrModelProvider {
         val mode = AsrProviderViewModel.modeOf(snapshot.mode)
         val model = modelFor(snapshot, registry, deviceModel)
         if (mode != AsrMode.SERVER) {
+            val installedPkg = registry.installedLocalPackage(snapshot.localPackageKey)
+            if (installedPkg != null && SherpaOnnxAsrPackage.isOnnxArchive(installedPkg.payloadPath)) {
+                // Local sherpa-onnx ASR package (e.g., GigaAM v4): runs completely offline
+                // on the device through the AudioRecognizer transcriber seam.
+                return AsrVoiceInputPlan(
+                    mode = mode,
+                    model = null,
+                    remoteTranscriber = SherpaOnnxAsrTranscriber(File(installedPkg.payloadPath)),
+                    serverConfig = null,
+                )
+            }
             // The mode "local": the speech is recognized on the device, the server of
             // the user is never asked.
             return AsrVoiceInputPlan(

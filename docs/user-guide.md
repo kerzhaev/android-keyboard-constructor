@@ -189,12 +189,14 @@ sha256 must be the sha256 of a file, the author and the license must be named an
 be defined and not contradictory. A broken element is not dropped silently: the index as a whole
 is refused and the screen says that the catalog could not be read.
 
-**The built-in index holds one package.** The file `java/assets/model-catalog.json` holds one
-element: the package `daen-xbu-q6_k`, the model of the suggestions.
+**The built-in index holds two packages.** The file `java/assets/model-catalog.json` holds the
+package `daen-xbu-q6_k` (the model of the suggestions) and the package `giga-am-v4-ru-en` (the
+Russian and English offline voice recognition model with punctuation).
 
 | The package of the built-in index | The author | The license of the artifact | The languages | The size of the file |
 |---|---|---|---|---|
 | `daen-xbu-q6_k` | MrBob1337 | CC-BY-SA-4.0 | da, en | 54 763 904 bytes |
+| `giga-am-v4-ru-en` | Salute | MIT | ru, en | 166 999 918 bytes |
 
 The license of the artifact is the one that the publisher declared. The fork does not carry the
 file of the model and does not mirror it: the index names the address of the publisher, pinned to
