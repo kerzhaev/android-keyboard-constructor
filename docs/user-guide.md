@@ -68,7 +68,8 @@ configured.
 
 ### The endpoint
 
-The field "Endpoint (URL)" holds the base URL of the server. The rule of the endpoint has one
+The field "Endpoint (URL)" holds the base URL of the server. It is written into the setting
+`ai_provider_base_url`. The rule of the endpoint has one
 implementation, `ProviderEndpoint` in
 `java/src/org/futo/inputmethod/latin/engine/provider/ProviderEndpoint.kt`, and the screen asks it
 through `ProviderViewModel.isEndpointAllowed`:
