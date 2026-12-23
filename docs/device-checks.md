@@ -48,11 +48,15 @@ that journal holds the observation.
 | The version code | 248 |
 | The size of the APK | 60815651 bytes |
 | The sha256 of the APK | `EA25D04BE3FD30A8637AC6016FACD8848EB9E4182B50CB3F9E7CC9D978F187C4` |
-| The moment of the installation on the device | 2026-12-21 22:08 |
 
 The size and the sha256 of the APK were measured on the file of the installation,
 `tmp-dl/live-out/installed-base.apk`: 60815651 bytes, sha256
 `EA25D04BE3FD30A8637AC6016FACD8848EB9E4182B50CB3F9E7CC9D978F187C4`.
+
+The moment of the installation of the build on the device is NOT written here: no journal of
+the device holds that moment, therefore this witness names no moment of the installation. The
+build is named by its version name, its version code and the sha256 of the apk, and the moments
+that the journals DO hold are named with the checks that hold them.
 
 ## The confirmed models
 
@@ -122,18 +126,29 @@ The journal: `tmp-dl/live-out/w32-after.logcat.txt`.
 
 Observed on 2026-12-21 22:26-22:30 on the build `constructor-main-93e6f34-unstable`.
 
-What was observed: the package was removed with the button Delete of the application, and the
-library of the device showed that the package was gone: the models of the suggestions that the
-device holds were only the built in `ml4_q6_k` (`Kind: Built into the keyboard`, `State:
-Installed`), while the package `daen-xbu-q6_k` was back in the catalogue of the installable
-models with the button `Install`. The keyboard kept working: the journal after the removal holds
-five updates of the strip of the suggestions. The journal reported HONESTLY that the model was
-not found for the language: `E/ModelPaths: Option for language en set to daen-xbu-q6_k, but
-could not find /data/user/0/org.futo.inputmethod.latin.unstable/files/transformer-models/daen-xbu-q6_k.gguf`.
+What was observed: the package was removed with the button Delete of the application. The
+screen of the library before the removal held that button on the card of the package (`Kind:
+Model package`, `State: In use`), and the screen of the library after the removal showed that
+the package was gone: the models of the suggestions that the device holds were only the built
+in `ml4_q6_k` (`Kind: Built into the keyboard`, `State: Installed`), while the package
+`daen-xbu-q6_k` was back in the catalogue of the installable models with the button `Install`.
+The keyboard kept working: the journal after the removal holds five updates of the strip of the
+suggestions. The journal reported HONESTLY that the model was not found for the language:
+`E/ModelPaths: Option for language en set to daen-xbu-q6_k, but could not find
+/data/user/0/org.futo.inputmethod.latin.unstable/files/transformer-models/daen-xbu-q6_k.gguf`.
 
-The journals: `tmp-dl/live-out/w32-deleted.logcat.txt`,
-`tmp-dl/live-out/w32-after-delete.logcat.txt`,
-`tmp-dl/live-out/w32-deleted-type-catalog-1.xml`.
+The journals: `tmp-dl/live-out/w32-delete-2.xml` (the screen of the library before the removal,
+with the button `Delete` on the card of the package), `tmp-dl/live-out/w32-dialog.xml` (the
+screen of the library after the removal: only the built in `ml4_q6_k` on the device, and the
+catalogue of the installable models with the button `Install` for `daen-xbu-q6_k`),
+`tmp-dl/live-out/w32-deleted-type-catalog-1.xml` (the dump of the catalogue of the installable
+models, the same file byte for byte as `w32-dialog.xml`) and
+`tmp-dl/live-out/w32-after-delete.logcat.txt` (the five updates of the strip of the suggestions
+and the honest error of `ModelPaths`).
+
+The logcat of that moment, `tmp-dl/live-out/w32-deleted.logcat.txt`, holds 1912 lines of the
+SYSTEM logcat of the device (12-21 22:26:06 - 22:26:47) and NOT ONE line of the application: it
+holds no observation of the removal, therefore it is NOT named as a journal of it.
 
 ## Model `ggml-tiny.en` - the model of the speech recognition
 
