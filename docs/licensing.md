@@ -64,11 +64,15 @@ The files it changed are:
 `java/src/org/futo/inputmethod/latin/uix/settings/pages/AdvancedParameters.kt`,
 `java/src/org/futo/inputmethod/latin/uix/settings/pages/VoiceInput.kt`,
 `java/src/org/futo/inputmethod/latin/uix/settings/SettingsNavigator.kt`,
+`java/src/org/futo/inputmethod/latin/uix/ImportResourceActivity.kt`,
 `java/src/org/futo/inputmethod/latin/uix/SettingsExporter.kt`,
 `java/src/org/futo/inputmethod/latin/xlm/LanguageModel.kt`,
 `java/src/org/futo/inputmethod/latin/xlm/LanguageModelFacilitator.kt`,
 `java/src/org/futo/inputmethod/latin/xlm/ModelPaths.kt`,
 `java/src/org/futo/inputmethod/updates/UpdateChecking.kt`,
+`native/jni/org_futo_inputmethod_latin_xlm_AdapterTrainer.cpp`,
+`native/jni/src/ggml/LanguageModel.cpp`,
+`native/jni/src/ggml/ModelMeta.cpp`,
 `native/jni/src/suggest/core/policy/weighting.cpp`,
 `native/jni/src/suggest/core/suggest_options.h`,
 `NOTICE`,
@@ -96,9 +100,9 @@ The full text of the Apache-2.0 license is in `NOTICE`, after the notice of the 
 
 ### The files that carry the header
 
-The constructor project added 161 files to the tree and EVERY one of them carries the SPDX header:
+The constructor project added 163 files to the tree and EVERY one of them carries the SPDX header:
 
-* the engine layer, 35 files:
+* the engine layer, 38 files:
   `java/src/org/futo/inputmethod/latin/engine/AutocorrectThresholdMigration.kt`,
 
   `java/src/org/futo/inputmethod/latin/engine/BuiltInCatalogIndex.kt`,
@@ -124,6 +128,7 @@ The constructor project added 161 files to the tree and EVERY one of them carrie
   `java/src/org/futo/inputmethod/latin/engine/fusion/SuggestionFusion.kt`,
   `java/src/org/futo/inputmethod/latin/engine/impl/LocalDictionaryEngine.kt`,
   `java/src/org/futo/inputmethod/latin/engine/impl/LocalLmEngine.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/models/GgufMetadataGuard.kt`,
   `java/src/org/futo/inputmethod/latin/engine/models/ModelPackage.kt`,
   `java/src/org/futo/inputmethod/latin/engine/models/ModelPackageDownloader.kt`,
   `java/src/org/futo/inputmethod/latin/engine/models/ModelPackageValidator.kt`,
@@ -184,7 +189,7 @@ The constructor project added 161 files to the tree and EVERY one of them carrie
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/RemoteTranscriber.kt`,
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/TranscriptionPolicy.kt`,
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/VoiceDeliveryPolicy.kt`,
-* the unit tests, 75 files under `src/test/java/org/futo/inputmethod/`:
+* the unit tests, 76 files under `src/test/java/org/futo/inputmethod/`:
   `src/test/java/org/futo/inputmethod/constructor/AcceptanceSuiteTest.kt`,
   `src/test/java/org/futo/inputmethod/constructor/AutocorrectThresholdMigrationTest.kt`,
 
@@ -219,6 +224,7 @@ The constructor project added 161 files to the tree and EVERY one of them carrie
   `src/test/java/org/futo/inputmethod/latin/engine/fusion/FusionPolicyTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/impl/LocalDictionaryEngineTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/impl/LocalLmEngineTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/models/GgufMetadataGuardTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/models/ModelPackageDownloaderTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/models/ModelPackagePurposeTest.kt`,
 
@@ -327,7 +333,7 @@ fork one by one, and the files of the upstream that live in the same directories
 by it. In particular `java/src/org/futo/inputmethod/latin/network/HttpUrlConnectionBuilder.java`
 belongs to the upstream project and keeps the license of the upstream: the NOTICE names it in
 none of its paths. A file of the fork that carries the header and is outside of the paths of the NOTICE would be a defect: the
-inventory above names all 161 of them. The one file of the fork that cannot carry the header is a data
+inventory above names all 163 of them. The one file of the fork that cannot carry the header is a data
 file of the product, `java/assets/model-catalog.json`: it is named in the section above.
 
 The last line of `NOTICE` is a separate attribution: "Includes Dictionaries © Lexiteria LLC.

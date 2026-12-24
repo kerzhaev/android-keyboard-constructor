@@ -52,9 +52,18 @@ namespace latinime {
         bool Initialize() {
             metadata = loadModelMetadata(baseModelPath.c_str());
 
-            // TODO: Gracefully handle errors
-            ASSERT(!metadata.error);
-            ASSERT(metadata.ext_tokenizer_type == ExternalTokenizerType::SentencePiece);
+            // A metadata that could not be read opens no trainer. An assert would abort the
+            // process in a debug build, and a release build would go on with no tokenizer.
+            if(metadata.error) {
+                AKLOGE("AdapterTrainer: The metadata of %s could not be read, the trainer is not opened", baseModelPath.c_str());
+                return false;
+            }
+
+            // Only a SentencePiece tokenizer can be trained: the serialized model is loaded below.
+            if(metadata.ext_tokenizer_type != ExternalTokenizerType::SentencePiece) {
+                AKLOGE("AdapterTrainer: The model %s has no SentencePiece tokenizer, the trainer is not opened", baseModelPath.c_str());
+                return false;
+            }
 
 
             params = get_default_train_params();

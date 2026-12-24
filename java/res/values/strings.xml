@@ -620,4 +620,6 @@ mobile devices. [CHAR LIMIT=25] -->
     <string name="catalog_error_the_package_could_not_be_deleted">The package %1$s could not be deleted.</string>
     <!-- The screen of the manager of the models. The failure of the activation of a model. -->
     <string name="catalog_error_the_model_could_not_be_activated">The model could not be activated: %1$s</string>
+    <!-- The importer of resources. The refusal of a file of a transformer model whose header the keyboard cannot read. The reason names the key and the type that are wrong. -->
+    <string name="constructor_model_import_refused">The model file was not imported: %1$s</string>
 </resources>

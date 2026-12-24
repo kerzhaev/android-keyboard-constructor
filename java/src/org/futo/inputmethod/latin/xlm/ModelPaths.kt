@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.futo.inputmethod.annotations.ExternallyReferenced
 import org.futo.inputmethod.latin.R
+import org.futo.inputmethod.latin.engine.models.GgufMetadataGuard
 import org.futo.inputmethod.latin.engine.models.ModelPackageDownloader
 import org.futo.inputmethod.latin.engine.models.ModelPackageLogger
 import org.futo.inputmethod.latin.uix.SettingsKey
@@ -57,7 +58,22 @@ class ModelInfoLoader(
     val path: File,
     val name: String,
 ) {
+    /**
+     * Why the native reader must not open the file, or null when it may.
+     *
+     * The header of the file is checked on the JVM before any native code sees it. The native
+     * reader used to abort the whole process (SIGABRT) on a metadata key of a type it did not
+     * expect, which is what a model converted by a third-party tool often carries. The text
+     * is the reason of `GgufMetadataGuard`: it names the key and the type that are wrong.
+     */
+    fun metadataRefusalReason(): String? = GgufMetadataGuard.refusalReasonOf(path)
+
     fun loadDetails(): ModelInfo? {
+        metadataRefusalReason()?.let { reason ->
+            Log.e("ModelInfoLoader", "The metadata of ${path.name} is not read: $reason")
+            return null
+        }
+
         JniUtils.loadNativeLibrary()
         return loadNative(path.absolutePath)
     }
@@ -141,11 +157,18 @@ object ModelPaths {
             }
         }
 
-        // Attempt to load metadata here and check if it can even load
-        val details = ModelInfoLoader(
+        // Attempt to load metadata here and check if it can even load. The header is checked
+        // before the native reader sees the file, and the refusal says what is wrong with it.
+        val loader = ModelInfoLoader(
             name = file.nameWithoutExtension,
             path = file
-        ).loadDetails()
+        )
+        loader.metadataRefusalReason()?.let { reason ->
+            file.delete()
+            throw IllegalArgumentException("File \"${file.name}\" was not imported: $reason")
+        }
+
+        val details = loader.loadDetails()
 
         if(details == null) {
             file.delete()
@@ -218,7 +241,20 @@ object ModelPaths {
             updateModelOption(context, language, File(modelDirectory, modelName))
         }
 
-        return resolved.mapValues { (_, model) -> ModelInfoLoader(model.file, model.name) }
+        // A file whose header the guard refuses never reaches the native reader: the reader
+        // used to abort the whole process (SIGABRT) on a metadata of a wrong type, and the
+        // keyboard disappeared on every keystroke of that language. The language goes on
+        // without its model, on the dictionary alone, and the reason goes to the log.
+        val accepted = GgufMetadataGuard.keepingTheFilesTheReaderAccepts(
+            models = resolved,
+            fileOf = { model -> model.file },
+            nameOf = { model -> model.name },
+            onRefused = { modelName, reason ->
+                Log.e("ModelPaths", "The model $modelName is not used, the keyboard stays on the dictionary: $reason")
+            },
+        )
+
+        return accepted.mapValues { (_, model) -> ModelInfoLoader(model.file, model.name) }
     }
 
     fun getModelDirectory(context: Context): File {
