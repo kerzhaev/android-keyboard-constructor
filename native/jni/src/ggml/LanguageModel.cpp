@@ -54,6 +54,15 @@ LanguageModel *LlamaAdapter::createLanguageModel(const std::string &modelPath) {
     auto adapter = new LlamaAdapter();
     adapter->metadata = loadModelMetadata(modelPath);
 
+    // A metadata that could not be read (a truncated file, a key of a type the reader refuses)
+    // means the model is not loaded at all: the caller gets a failure instead of a model whose
+    // tokenizer or features are missing.
+    if(adapter->metadata.error) {
+        AKLOGE("The metadata of %s could not be read, the model is not loaded", modelPath.c_str());
+        delete adapter;
+        return nullptr;
+    }
+
     llama_context_params ctx_params = llama_context_default_params();
     ctx_params.n_ctx = LLAMA_CONTEXT_SIZE;
     ctx_params.n_threads = 1;

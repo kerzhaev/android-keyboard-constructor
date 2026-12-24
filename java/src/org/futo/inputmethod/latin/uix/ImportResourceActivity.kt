@@ -71,6 +71,7 @@ import org.futo.inputmethod.latin.uix.theme.orDefault
 import org.futo.inputmethod.latin.utils.Dictionaries
 import org.futo.inputmethod.latin.utils.SubtypeLocaleUtils
 import org.futo.inputmethod.latin.utils.ZipFileHelper
+import org.futo.inputmethod.latin.xlm.ModelInfoLoader
 import org.futo.inputmethod.latin.xlm.ModelPaths
 import org.futo.inputmethod.updates.openURI
 import org.futo.voiceinput.shared.BUILTIN_ENGLISH_MODEL
@@ -179,6 +180,12 @@ fun ImportScreen(fileKind: FileKindAndInfo, onApply: (FileKindAndInfo, InputMeth
                 Tip(stringResource(R.string.resource_importer_error_wordlist_2))
             } else {
                 Text(stringResource(R.string.resource_importer_error_invalid_fiile))
+            }
+
+            // The reason a model file was refused: the diagnostic of the check of its header,
+            // it names the key and the type that are wrong.
+            fileKind.invalidReason?.let { reason ->
+                Tip(stringResource(R.string.constructor_model_import_refused, reason))
             }
 
             NavigationItem(
@@ -294,7 +301,9 @@ data class FileKindAndInfo(
     val name: String?,
     val locale: String?,
     val forceLocale: String? = null,
-    val invalidKindHint: InvalidFileHint? = null
+    val invalidKindHint: InvalidFileHint? = null,
+    // Why the file was refused, for a kind of Invalid that was detected after the copy.
+    val invalidReason: String? = null
 )
 
 private fun parseDictionaryMetadataKV(inputStream: InputStream): Map<String, String>? {
@@ -714,6 +723,9 @@ class ImportResourceActivity : ComponentActivity() {
         val sanitizedLocaleForFilename = locale.replace("#", "H")
         val outputFileName = "${fileKind.kind.name.lowercase()}_$sanitizedLocaleForFilename${fileKind.kind.extension()}"
 
+        // Why a transformer model file was not imported; null when it was.
+        var refusal: String? = null
+
         lifecycleScope.launch {
             withContext(Dispatchers.IO) {
                 // This is a special case for now
@@ -732,9 +744,21 @@ class ImportResourceActivity : ComponentActivity() {
                         }
                     }
 
-                    // 2. Update reference
-                    val language = locale.split("_").first()
-                    ModelPaths.updateModelOption(applicationContext, language, outputFile)
+                    // 2. Check the header before the file becomes the model of the language.
+                    //    The native reader used to abort the whole process on a metadata of a
+                    //    wrong type. A refused file is deleted and is never referenced.
+                    refusal = ModelInfoLoader(
+                        outputFile,
+                        outputFile.nameWithoutExtension
+                    ).metadataRefusalReason()
+
+                    if(refusal == null) {
+                        // 3. Update reference
+                        val language = locale.split("_").first()
+                        ModelPaths.updateModelOption(applicationContext, language, outputFile)
+                    } else {
+                        outputFile.delete()
+                    }
                 } else {
                     // 1. Copy file
                     val contentResolver = applicationContext.contentResolver
@@ -761,6 +785,17 @@ class ImportResourceActivity : ComponentActivity() {
                     }
                 }
             }
+
+            val why = refusal
+            if(why != null) {
+                // The screen of the import stays open and shows the reason: the file is deleted
+                // and is never referenced by a language.
+                itemBeingImported.value = ItemBeingImported.LanguageResource(
+                    FileKindAndInfo(FileKind.Invalid, null, null, invalidReason = why)
+                )
+                return@launch
+            }
+
             GlobalIMEMessage.tryEmit(IMEMessage.ReloadResources)
             finish()
         }

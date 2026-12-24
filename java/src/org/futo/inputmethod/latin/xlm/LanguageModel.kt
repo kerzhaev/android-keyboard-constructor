@@ -65,6 +65,15 @@ class LanguageModel(
         withContext(Dispatchers.Main) { JniUtils.loadNativeLibrary() }
 
         val modelPath = modelInfoLoader.path.absolutePath
+
+        // The last check before the file reaches the native code. The reader used to abort
+        // the whole process on a metadata of a wrong type; a refused file is a model that
+        // could not be loaded, which the caller already knows how to handle.
+        modelInfoLoader.metadataRefusalReason()?.let { reason ->
+            Log.e("LanguageModel", "The model $modelPath is not opened: $reason")
+            throw ModelLoadingException("Failed to load model $modelPath: $reason")
+        }
+
         mNativeState = openNative(modelPath)
 
         // TODO: Not sure how to handle finetuned model being corrupt. Maybe have finetunedA.gguf and finetunedB.gguf and swap between them
