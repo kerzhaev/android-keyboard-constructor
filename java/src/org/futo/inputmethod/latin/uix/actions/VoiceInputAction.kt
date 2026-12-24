@@ -86,7 +86,7 @@ fun NoModelInstalled(locale: Locale) {
             enabled = true,
             onClickLabel = null,
             onClick = {
-                context.openURI("https://keyboard.futo.tech/voice-input-models", true)
+                context.openURI("https://github.com/kerzhaev/android-keyboard-constructor/releases", true)
             },
             role = null,
             indication = null,

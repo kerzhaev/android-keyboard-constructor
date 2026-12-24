@@ -257,10 +257,10 @@ enum class FileKind {
 
     fun getAddonUrlForLocale(locale: Locale?): String {
         return when(this) {
-            VoiceInput -> "https://keyboard.futo.tech/voice-input-models?locale=${locale?.toLanguageTag() ?: ""}"
-            Transformer -> "https://keyboard.futo.tech/models?locale=${locale?.toLanguageTag() ?: ""}"
-            Dictionary -> "https://keyboard.futo.tech/dictionaries?locale=${locale?.toLanguageTag() ?: ""}"
-            Invalid -> "https://keyboard.futo.tech/"
+            VoiceInput -> "https://github.com/kerzhaev/android-keyboard-constructor/blob/main/java/assets/model-catalog.json"
+            Transformer -> "https://github.com/kerzhaev/android-keyboard-constructor/blob/main/java/assets/model-catalog.json"
+            Dictionary -> "https://github.com/kerzhaev/android-keyboard-constructor/releases"
+            Invalid -> "https://github.com/kerzhaev/android-keyboard-constructor"
         }
     }
 }

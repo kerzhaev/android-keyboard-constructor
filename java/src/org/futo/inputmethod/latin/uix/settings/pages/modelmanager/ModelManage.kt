@@ -54,7 +54,7 @@ fun DamagedModelScreen(model: ModelInfoLoader, navController: NavHostController 
             title = "Visit FAQ",
             style = NavigationItemStyle.Misc,
             navigate = {
-                context.openURI("https://gitlab.futo.org/alex/futo-keyboard-lm-docs/-/blob/main/README.md")
+                context.openURI("https://github.com/kerzhaev/android-keyboard-constructor/blob/main/docs/user-guide.md")
             }
         )
         NavigationItem(
