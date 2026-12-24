@@ -730,34 +730,47 @@ class ImportResourceActivity : ComponentActivity() {
             withContext(Dispatchers.IO) {
                 // This is a special case for now
                 if (fileKind.kind == FileKind.Transformer) {
-                    // 1. Copy file
+                    // 1. Copy into a staging file first so an existing working model is preserved
+                    //    if the new file fails header validation or I/O.
                     val contentResolver = applicationContext.contentResolver
                     val outDirectory = ModelPaths.getModelDirectory(applicationContext)
                     val outputFile = File(outDirectory, outputFileName)
-                    if (outputFile.exists()) {
-                        outputFile.delete()
+                    val tempFile = File(outDirectory, "$outputFileName.import.tmp")
+                    if (tempFile.exists()) {
+                        tempFile.delete()
                     }
 
-                    contentResolver.openInputStream(uri!!)!!.use { inputStream ->
-                        outputFile.outputStream().use { outputStream ->
-                            inputStream.copyTo(outputStream, 1024)
+                    try {
+                        contentResolver.openInputStream(uri!!)!!.use { inputStream ->
+                            tempFile.outputStream().use { outputStream ->
+                                inputStream.copyTo(outputStream, 1024)
+                            }
                         }
-                    }
 
-                    // 2. Check the header before the file becomes the model of the language.
-                    //    The native reader used to abort the whole process on a metadata of a
-                    //    wrong type. A refused file is deleted and is never referenced.
-                    refusal = ModelInfoLoader(
-                        outputFile,
-                        outputFile.nameWithoutExtension
-                    ).metadataRefusalReason()
+                        // 2. Check the header BEFORE touching any previously installed model.
+                        //    A refused staging file is deleted and the previous model stays intact.
+                        refusal = ModelInfoLoader(
+                            tempFile,
+                            outputFile.nameWithoutExtension
+                        ).metadataRefusalReason()
 
-                    if(refusal == null) {
-                        // 3. Update reference
-                        val language = locale.split("_").first()
-                        ModelPaths.updateModelOption(applicationContext, language, outputFile)
-                    } else {
-                        outputFile.delete()
+                        if (refusal == null) {
+                            if (outputFile.exists()) {
+                                outputFile.delete()
+                            }
+                            if (!tempFile.renameTo(outputFile)) {
+                                tempFile.copyTo(outputFile, overwrite = true)
+                                tempFile.delete()
+                            }
+                            // 3. Update reference
+                            val language = locale.split("_").first()
+                            ModelPaths.updateModelOption(applicationContext, language, outputFile)
+                        } else {
+                            tempFile.delete()
+                        }
+                    } catch (e: Throwable) {
+                        tempFile.delete()
+                        throw e
                     }
                 } else {
                     // 1. Copy file
