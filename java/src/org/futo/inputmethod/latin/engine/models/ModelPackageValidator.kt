@@ -71,6 +71,7 @@ object ModelPackageValidator {
         "char_embed_mixing_v1",
         "experiment_linear_208_209_210",
         "asr_v1",
+        "voice_postprocess_v1",
     )
 
     /** Every key the manifest format knows about. */

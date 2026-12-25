@@ -64,6 +64,14 @@ License split
                                                            the policy of the recognition of the speech
     voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/VoiceDeliveryPolicy.kt
                                                            the policy of the delivery of the voice
+    native/jni/src/ggml/LocalInstructModel.cpp
+                                                           the engine of the instruct model of the device
+    native/jni/src/ggml/LocalInstructModel.h
+                                                           the interface of that engine
+    native/jni/org_futo_inputmethod_latin_engine_voicepostprocess_LocalInstructNative.cpp
+                                                           the bridge from the keyboard to that engine
+    native/jni/org_futo_inputmethod_latin_engine_voicepostprocess_LocalInstructNative.h
+                                                           the registration of the bridge
     src/test/**                                             the tests of the modules above
     tools/agent/**                                          worktree harness for parallel task agents
     docs/**                                                 architecture, licensing and user documentation
@@ -83,7 +91,9 @@ Vendored under native/jni/src/ggml: llama.cpp and ggml, MIT upstream and modifie
 model metadata; the upstream project does not ship a separate LICENSE file inside this tree. The
 modifications of FUTO that this fork inherits are the ones that carry the model metadata: llama.h
 includes ModelMeta.h for save_llama_model_file, and ModelMeta.h and ModelMeta.cpp hold the metadata
-of the model. The upstream license is the MIT license of llama.cpp and ggml, published at
+of the model. The two files LocalInstructModel.cpp and LocalInstructModel.h of that directory are NOT a
+part of llama.cpp: they are files of this fork, under the Apache License 2.0, like the other modules
+of the list above. The upstream license is the MIT license of llama.cpp and ggml, published at
 https://github.com/ggerganov/llama.cpp/blob/master/LICENSE, reproduced below:
 
    MIT License

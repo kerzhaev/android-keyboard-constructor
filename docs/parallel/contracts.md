@@ -89,6 +89,10 @@ object EngineRegistry {
 | `transform_kind` | string | fix |
 | `transform_target_language` | string | empty |
 | `transform_instruction` | string | empty |
+| `voice_postprocess_mode` | string | `off` |
+| `voice_postprocess_prompt` | string | empty |
+| `voice_postprocess_local_package_key` | string | empty |
+| `voice_postprocess_timeout_ms` | int | 8000 |
 
 ## Model package manifest (JSON)
 
@@ -916,3 +920,73 @@ It does not touch the other sections of this file.
   working copy). The branch `main` of that repository IS the product; the branch `constructor/main` of the same
   repository holds the same commit. The upstream (`origin`) is NEVER pushed to, and no change and no pull request
   is sent to it.
+
+## The post-processing of the dictated text (T103)
+
+This section is frozen. The task T103 implements it; it does not redesign it.
+
+### The invariant
+
+- The post-processing NEVER loses the dictated text and NEVER crashes the keyboard. On a timeout,
+  a network error, the offline mode, a missing model, a failure of the memory, an empty answer or
+  an answer that cannot be the corrected text, the recognized text is typed as it was recognized,
+  or as the quick filter cleaned it.
+- The mode by default is `off`: nothing runs and nothing delays the dictation.
+
+### The keys
+
+- `voice_postprocess_mode`: one of `off`, `rules`, `local_llm`, `remote`, `auto`.
+- `voice_postprocess_prompt`: the instruction of the user; empty means the built-in instruction.
+- `voice_postprocess_local_package_key`: the model of the device: the key of an installed package
+  (`<name>@<version>`) or the path of a file the user imported.
+- `voice_postprocess_timeout_ms`: the deadline of the WHOLE post-processing of one dictation, in
+  milliseconds (8000 by default); the product holds it inside 1000..30000.
+
+### The modes and the cascade
+
+- `off`: the recognized text is typed as it is, with no delay.
+- `rules`: the quick filter of the fillers, on the device, deterministic, without a model.
+- `local_llm`: an instruct model of the device, run by the llama.cpp the keyboard carries.
+- `remote`: the network provider of the user, through the ONE engine of the rewriting
+  (`RemoteTransformEngine`, the kind `CUSTOM`); the offline mode, a provider that is off or not
+  enabled, an incomplete configuration and the rule of the endpoint refuse the request before
+  anything leaves the device. There is no second HTTP client.
+- `auto`: the provider, then the model of the device, then the quick filter, then the raw text.
+  Every stage gets the time that is left.
+
+### The seam of the cleaning
+
+```kotlin
+interface VoiceTextCleaner {
+    suspend fun clean(rawText: String, instruction: String, timeoutMs: Int): VoiceCleanOutcome
+}
+
+sealed class VoiceCleanOutcome {
+    data class Success(val text: String, val engine: String) : VoiceCleanOutcome()
+    data class Fallback(val reason: String) : VoiceCleanOutcome()
+}
+```
+
+- The names of the engines are `remote`, `local_llm` and `rules`; the untouched text has `off`.
+- The sanity guard is applied ONCE, in the processor, to the answer of every engine: an empty
+  answer, an answer that grew too much, an answer that lost most of a long text or one of its
+  paragraphs is refused, and the text falls back to the next stage, or to the raw text.
+
+### The models of the post-processing
+
+- A package of the post-processing declares the feature `voice_postprocess_v1` (a supported
+  feature of `ModelPackageValidator`). It is chosen by the voice post-processing ONLY.
+- The catalog knows two purposes today (`base_v1` and `asr_v1`) and its index refuses a package
+  of an undefined purpose. A package that declares `voice_postprocess_v1` alone therefore goes
+  into the built-in index only together with the task that teaches the catalog the third purpose.
+  Until then the user imports the GGUF file on the screen of the post-processing.
+- The model is never packed into the APK.
+- The engine runs the instruct models of the Llama architecture (`general.architecture` equal to
+  `llama`) with the tokenizer `llama` or `gpt2` and the pre-tokenizer `default`. The file is
+  checked on the JVM by `VoicePostProcessModelGuard` BEFORE the native code opens it: the engine
+  stops the whole process on a value it does not expect (an unknown rope scaling, an empty or a
+  doubled token, a `general.file_type` of another type, a byte pair vocabulary without the token
+  of the line feed), and the guard refuses every one of these files with the reason.
+- The native module (`native/jni/src/ggml/LocalInstructModel.cpp`) is registered apart from
+  `LanguageModel.cpp`, and its registration failing is not fatal: the voice post-processing
+  falls back to the raw text.

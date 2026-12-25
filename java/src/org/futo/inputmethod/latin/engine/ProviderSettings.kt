@@ -29,6 +29,33 @@ enum class ProviderType(val id: String) {
 }
 
 /**
+ * CONTRACT-FROZEN. The mode of the post-processing of the dictated text.
+ *
+ * The post-processing is OFF by default: the text of the recognition goes into
+ * the editor exactly as it was recognized, without a millisecond of delay.
+ */
+enum class VoicePostProcessMode(val id: String) {
+    /** No post-processing: the raw text of the recognition, without a delay. */
+    OFF("off"),
+
+    /** The fast deterministic filter of the filler words: offline, no model, no delay. */
+    RULES("rules"),
+
+    /** An instruct model on the device, through llama.cpp: offline, 2 to 4 seconds. */
+    LOCAL_LLM("local_llm"),
+
+    /** The network provider of the user: the text leaves the device. */
+    REMOTE("remote"),
+
+    /** The hybrid: the provider, then the model of the device, then the filter. */
+    AUTO("auto");
+
+    companion object {
+        fun from(id: String): VoicePostProcessMode = entries.firstOrNull { it.id == id } ?: OFF
+    }
+}
+
+/**
  * CONTRACT-FROZEN. All settings keys of the constructor live here so that parallel
  * tasks never introduce competing keys.
  */
@@ -132,4 +159,38 @@ object ProviderSettings {
 
     /** The instruction of the user that the rewriting follows. */
     val TransformInstruction = SettingsKey(stringPreferencesKey("transform_instruction"), "")
+
+    // ------------------------------------------- the post-processing of the voice
+
+    /**
+     * The mode of the post-processing of the dictated text: "off", "rules",
+     * "local_llm", "remote" or "auto" (see [VoicePostProcessMode]).
+     *
+     * It is "off" by default: the text of the recognition goes into the editor
+     * exactly as it was recognized.
+     */
+    val VoicePostProcessMode = SettingsKey(stringPreferencesKey("voice_postprocess_mode"), "off")
+
+    /**
+     * The instruction the post-processing follows. Empty means the built-in
+     * instruction (the filler words, the repetitions, the endings and the
+     * punctuation are corrected, the meaning and the language are kept).
+     */
+    val VoicePostProcessPrompt = SettingsKey(stringPreferencesKey("voice_postprocess_prompt"), "")
+
+    /**
+     * The instruct model of the device that the post-processing uses: the key of
+     * an installed model package (`<name>@<version>`) or the path of an imported
+     * GGUF file. Empty means that no model is chosen.
+     */
+    val VoicePostProcessLocalPackageKey =
+        SettingsKey(stringPreferencesKey("voice_postprocess_local_package_key"), "")
+
+    /**
+     * The deadline of the post-processing of one dictation, in milliseconds.
+     *
+     * The generation on the CPU of a phone is slower than the suggestions of the
+     * words: the value is held between 1000 and 30000 when it is read.
+     */
+    val VoicePostProcessTimeoutMs = SettingsKey(intPreferencesKey("voice_postprocess_timeout_ms"), 8000)
 }

@@ -27,6 +27,7 @@
 #include "org_futo_inputmethod_latin_xlm_AdapterTrainer.h"
 #include "org_futo_voiceinput_WhisperGGML.h"
 #include "org_futo_inputmethod_latin_xlm_ModelInfoLoader.h"
+#include "org_futo_inputmethod_latin_engine_voicepostprocess_LocalInstructNative.h"
 
 /*
  * Returns the JNI version on success, -1 on failure.
@@ -74,6 +75,12 @@ jint JNI_OnLoad(JavaVM *vm, void *reserved) {
     if (!voiceinput::register_WhisperGGML(env)) {
         AKLOGE("ERROR: WhisperGGML native registration failed");
         return -1;
+    }
+    // The instruct model of the voice post-processing is an optional module: when its
+    // registration fails, the rest of the keyboard is not affected, the post-processing
+    // falls back to the raw dictated text.
+    if (!latinime::register_LocalInstructNative(env)) {
+        AKLOGE("ERROR: LocalInstructNative native registration failed (voice post-processing stays unavailable)");
     }
     /* success -- return valid version number */
     return JNI_VERSION_1_6;
