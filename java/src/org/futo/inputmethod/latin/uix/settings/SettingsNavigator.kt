@@ -72,6 +72,7 @@ import org.futo.inputmethod.latin.uix.settings.pages.themes.CustomThemeScreen
 import org.futo.inputmethod.latin.uix.settings.pages.themes.DeleteCustomThemeDialog
 import org.futo.inputmethod.latin.uix.settings.pages.themes.ThemeScreen
 import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.AsrProviderSettingsScreen
+import org.futo.inputmethod.latin.uix.settings.pages.voiceinput.VoicePostProcessScreenRoute
 
 // Utility function for quick error messages
 fun NavHostController.navigateToError(title: String, body: String) {
@@ -200,6 +201,7 @@ fun SettingsNavigator(
             composable("search") { SearchScreen(navController) }
             composable("languages") { LanguagesScreen(navController) }
             composable(AsrProviderScreenRoute.route) { AsrProviderScreenRoute.screen() }
+            composable(VoicePostProcessScreenRoute.route) { VoicePostProcessScreenRoute.screen() }
             composable("addLanguage") { SelectLanguageScreen(navController) }
             composable("pdict") {
                 PersonalDictionaryLanguageList()

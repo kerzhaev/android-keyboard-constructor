@@ -100,9 +100,9 @@ The full text of the Apache-2.0 license is in `NOTICE`, after the notice of the 
 
 ### The files that carry the header
 
-The constructor project added 163 files to the tree and EVERY one of them carries the SPDX header:
+The constructor project added 190 files to the tree and EVERY one of them carries the SPDX header:
 
-* the engine layer, 38 files:
+* the engine layer, 47 files:
   `java/src/org/futo/inputmethod/latin/engine/AutocorrectThresholdMigration.kt`,
 
   `java/src/org/futo/inputmethod/latin/engine/BuiltInCatalogIndex.kt`,
@@ -144,6 +144,15 @@ The constructor project added 163 files to the tree and EVERY one of them carrie
   `java/src/org/futo/inputmethod/latin/engine/transform/TextTransformEngine.kt`,
   `java/src/org/futo/inputmethod/latin/engine/transform/TextTransformRequest.kt`,
   `java/src/org/futo/inputmethod/latin/engine/transform/TextTransformResult.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/voicepostprocess/LocalInstructNative.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/voicepostprocess/LocalLlmVoiceCleaner.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/voicepostprocess/RemoteVoiceCleaner.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/voicepostprocess/RuleBasedFillerCleaner.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/voicepostprocess/VoicePostProcessModelGuard.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/voicepostprocess/VoicePostProcessPolicy.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/voicepostprocess/VoicePostProcessProduct.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/voicepostprocess/VoicePostProcessSanitizer.kt`,
+  `java/src/org/futo/inputmethod/latin/engine/voicepostprocess/VoicePostProcessor.kt`,
 * the layer of the synthesis of the speech, 5 files:
   `java/src/org/futo/inputmethod/latin/tts/AndroidTtsEngine.kt`,
   `java/src/org/futo/inputmethod/latin/tts/RemoteTtsEngine.kt`,
@@ -154,7 +163,7 @@ The constructor project added 163 files to the tree and EVERY one of them carrie
   `java/src/org/futo/inputmethod/latin/network/HttpTransportRules.kt`,
   `java/src/org/futo/inputmethod/latin/network/NetworkPolicy.kt`,
   `java/src/org/futo/inputmethod/latin/network/OfflineGuard.kt`,
-* the screens, 24 files:
+* the screens, 28 files:
   `java/src/org/futo/inputmethod/latin/uix/settings/pages/constructor/ConstructorMenu.kt`,
   `java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogList.kt`,
   `java/src/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogUiState.kt`,
@@ -179,6 +188,10 @@ The constructor project added 163 files to the tree and EVERY one of them carrie
   `java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrProviderUiState.kt`,
   `java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/AsrProviderViewModel.kt`,
   `java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/ServerAsrTranscriber.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/VoicePostProcessSettings.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/VoicePostProcessSettingsScreen.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/VoicePostProcessUiState.kt`,
+  `java/src/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/VoicePostProcessViewModel.kt`,
 * the resources of the constructor, 2 files:
   `java/res/drawable/ic_constructor.xml`,
   `java/res/xml/network_security_config.xml`,
@@ -189,7 +202,12 @@ The constructor project added 163 files to the tree and EVERY one of them carrie
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/RemoteTranscriber.kt`,
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/TranscriptionPolicy.kt`,
   `voiceinput-shared/src/main/java/org/futo/voiceinput/shared/types/VoiceDeliveryPolicy.kt`,
-* the unit tests, 76 files under `src/test/java/org/futo/inputmethod/`:
+* the native module of the post-processing of the voice, 4 files:
+  `native/jni/src/ggml/LocalInstructModel.cpp`,
+  `native/jni/src/ggml/LocalInstructModel.h`,
+  `native/jni/org_futo_inputmethod_latin_engine_voicepostprocess_LocalInstructNative.cpp`,
+  `native/jni/org_futo_inputmethod_latin_engine_voicepostprocess_LocalInstructNative.h`,
+* the unit tests, 86 files under `src/test/java/org/futo/inputmethod/`:
   `src/test/java/org/futo/inputmethod/constructor/AcceptanceSuiteTest.kt`,
   `src/test/java/org/futo/inputmethod/constructor/AutocorrectThresholdMigrationTest.kt`,
 
@@ -240,6 +258,15 @@ The constructor project added 163 files to the tree and EVERY one of them carrie
   `src/test/java/org/futo/inputmethod/latin/engine/quality/SuggestionQualityRecorderTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/quality/SuggestionQualityStoreTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/engine/transform/RemoteTransformEngineTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/voicepostprocess/GgufTestFiles.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/voicepostprocess/LocalLlmVoiceCleanerTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/voicepostprocess/PackageOrImportedModelSourceTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/voicepostprocess/RemoteVoiceCleanerTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/voicepostprocess/RuleBasedFillerCleanerTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/voicepostprocess/VoicePostProcessModelGuardTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/voicepostprocess/VoicePostProcessPolicyTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/voicepostprocess/VoicePostProcessSanitizerTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/voicepostprocess/VoicePostProcessorTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/network/HttpTransportRulesTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/network/HttpUrlConnectionBuilderOfflineTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/network/OfflineGuardTest.kt`,
@@ -272,6 +299,7 @@ The constructor project added 163 files to the tree and EVERY one of them carrie
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/ServerAsrTranscriberTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/TranscriptionPolicyTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/VoiceDeliveryPolicyTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/voiceinput/VoicePostProcessViewModelTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/xlm/InstalledModelResolverTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/xlm/LanguageModelPolicyTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/xlm/ModelOptionsResolverTest.kt`,

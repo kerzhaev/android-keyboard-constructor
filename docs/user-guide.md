@@ -503,6 +503,64 @@ The screen tells the truth about the server:
 When the server cannot be used, the speech is recognized on the device, if a local model exists.
 When there is no local model at all, the voice input reports the failure: it never stays silent.
 
+## The post-processing of the dictated text
+
+The voice input can change the text after it recognized it: the filler words can go, the stumbles
+of the speech can be repaired, the punctuation can come back. The screen "Voice post-processing"
+(the menu of the voice input opens it) holds the choice, under "What cleans the dictated text".
+Nothing happens by default: the recognized text is typed as it is.
+
+The choices:
+
+* "Off (default)": the recognized text is typed as it is, without a delay;
+* "Quick filter": the filler words and the stutters go on the device at once, without a model,
+  and the double spaces and the lost capitals are repaired;
+* "Model on the phone": a small instruct model on the phone corrects the text; it works offline,
+  and the first dictation after a pause waits for the model to load;
+* "External LLM provider": the text you dictated is sent to the provider you configured and comes
+  back corrected;
+* "Auto": the provider when it is configured and the keyboard is online, otherwise the model on
+  the phone, otherwise the quick filter, otherwise the recognized text as it is.
+
+The dictated text is never lost: when the model or the provider does not answer in time, answers
+nothing, or answers something that cannot be the corrected text (an empty text, a text that grew
+too much, a text that lost most of its words or one of its paragraphs), the recognized text is
+typed as it was recognized, or as the quick filter cleaned it. The post-processing never crashes
+the keyboard.
+
+The settings of the screen:
+
+* the mode is the key `voice_postprocess_mode`, the instruction is `voice_postprocess_prompt`, the
+  model of the device is `voice_postprocess_local_package_key` and the deadline is
+  `voice_postprocess_timeout_ms`: the four keys are declared in the frozen contract, like every
+  key of the constructor;
+* the instruction is followed by the model on the phone and by the external provider; the quick
+  filter needs none. When the field holds nothing, the standard instruction is used, and the
+  button "Reset to the standard instruction" empties the field;
+* the deadline is the budget of the WHOLE post-processing of one dictation, the load of the model
+  included: 8 seconds by default, from 1 to 30 seconds. When the time is over, the recognized text
+  is typed as it is.
+
+The model on the phone:
+
+* the keyboard carries the llama.cpp engine; it runs an instruct model of the Llama architecture
+  (TinyLlama, Mistral, Zephyr) with a sentence piece or a GPT-2 tokenizer. The other families
+  (Qwen, Gemma, Phi, Llama 3) are refused at the import, with the reason;
+* a model takes about 400 MB of storage, and every dictation waits 2 to 4 seconds for it; the
+  model stays in memory for three minutes after the last dictation, then it is released;
+* you import a GGUF file on the screen: the file is copied into the storage of the application and
+  checked BEFORE it becomes a model. The header of the format, the architecture, the tokenizer and
+  the sizes are read on the Java side, and a file the engine could not run, or on which it would
+  stop the keyboard, is refused with its reason;
+* a model is never packed into the application;
+* an installed model package that declares the feature `voice_postprocess_v1` appears in the list
+  of the models as well.
+
+The external provider is asked through the one engine of the rewriting, with the instruction as
+the operation "Custom instruction": the dictated text leaves the device, and the master switch of
+the network (the offline mode) refuses the request before anything leaves, exactly as for the
+suggestions.
+
 ## The permission of the network
 
 The application of the fork declares the permission of the network
@@ -515,7 +573,9 @@ The fork does have network features, and every one of them needs it:
 - the network provider of the suggestions (the user gives the address and the key of the server);
 - the recognition of the speech on the server of the user (the user gives the address, the key
   and the model);
-- the download of the packages of the models.
+- the download of the packages of the models;
+- the post-processing of the dictated text on the provider of the user (see "The post-processing
+  of the dictated text").
 
 The permission allows the connection and nothing else. The application never contacts a server
 that the user did not name, the key of the user travels only in the header `Authorization`,

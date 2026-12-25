@@ -19,13 +19,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import org.futo.inputmethod.latin.ATLCompat
 import org.futo.inputmethod.latin.R
+import org.futo.inputmethod.latin.engine.voicepostprocess.VoicePostProcessPlan
+import org.futo.inputmethod.latin.engine.voicepostprocess.VoicePostProcessPolicy
+import org.futo.inputmethod.latin.engine.voicepostprocess.VoicePostProcessProduct
+import org.futo.inputmethod.latin.engine.voicepostprocess.VoicePostProcessRequest
 import org.futo.inputmethod.latin.uix.ANIMATE_BUBBLE
 import org.futo.inputmethod.latin.uix.AUDIO_FOCUS
 import org.futo.inputmethod.latin.uix.Action
@@ -100,6 +108,15 @@ fun NoModelInstalled(locale: Locale) {
                 .padding(8.dp), textAlign = TextAlign.Center)
     }
 }
+
+/**
+ * The moment of grace after the deadline of the post-processing, in milliseconds.
+ *
+ * The cascade of the engines holds the deadline of the setting on its own; the voice
+ * input waits the same deadline and this moment more, so that a stuck engine never
+ * holds a dictated text.
+ */
+private const val POST_PROCESS_GRACE_MS = 500L
 
 class VoiceInputPersistentState(val manager: KeyboardManagerForAction) : PersistentActionState {
     val modelManager = ModelManager(manager.getContext())
@@ -176,9 +193,28 @@ private class VoiceInputActionWindow(
     private var recognizerView: MutableState<RecognizerView?> = mutableStateOf(null)
     private var modelException: MutableState<ModelDoesNotExistException?> = mutableStateOf(null)
 
+    // The plan of the post-processing of the dictated text (the mode, the instruction, the
+    // deadline and the engines), read in the background while the window opens. It is
+    // null until it is read; a plan that is not there yet is the plan that does nothing.
+    @Volatile
+    private var postProcessPlan: VoicePostProcessPlan? = null
+
+    // True while a dictated text is being cleaned: the window shows it, so that the
+    // seconds a model takes do not look like a freeze.
+    private var postProcessing: MutableState<Boolean> = mutableStateOf(false)
+
     private val initJob = manager.getLifecycleScope().launch(Dispatchers.Default) {
         yield()
         val settings = loadSettings()
+
+        // The plan of the post-processing is read while the window opens and not at the
+        // end of a dictation: the mode "off" keeps its zero delay, and the other modes
+        // start working on the text the moment the speech is over.
+        postProcessPlan = try {
+            VoicePostProcessProduct.plan(context)
+        } catch (t: Throwable) {
+            VoicePostProcessPlan.OFF
+        }
 
         yield()
         val recognizerView = try {
@@ -235,6 +271,17 @@ private class VoiceInputActionWindow(
                     recognizerView.value != null -> recognizerView.value!!.Content()
                 }
             }
+            if (postProcessing.value) {
+                // The dictation is over and its text is being cleaned by the engines the
+                // user chose: the status says so instead of a silent wait.
+                Text(
+                    stringResource(R.string.voice_postprocess_status),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(16.dp),
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 
@@ -276,11 +323,69 @@ private class VoiceInputActionWindow(
         wasFinished = true
 
         manager.getLifecycleScope().launch(Dispatchers.Main) {
-            val sanitized = ModelOutputSanitizer.sanitize(result, inputTransaction.textContext)
-            inputTransaction.commit(sanitized)
-            manager.announce(result)
-            manager.closeActionWindow()
+            val text = try {
+                postProcess(result)
+            } catch (e: CancellationException) {
+                // The scope is being torn down while the text was dictated: the text of
+                // the recognition is committed at once, and nothing of it is lost.
+                withContext(NonCancellable) { commit(result) }
+                throw e
+            }
+            commit(text)
         }
+    }
+
+    /**
+     * The text to type for a dictation: the recognized text, cleaned by the post-processing
+     * when the user switched it on.
+     *
+     * With the mode "off" (the default) and with a blank text the recognized text is
+     * returned at once: nothing is called and nothing is delayed. With another mode the
+     * cascade of the engines runs in the background inside the deadline of the setting;
+     * the cascade never loses the text, and whatever it could not do ends with the
+     * recognized text. The cancellation of the scope is the one thing that propagates.
+     */
+    private suspend fun postProcess(result: String): String {
+        val plan = postProcessPlan ?: VoicePostProcessPlan.OFF
+        val processor = plan.processor
+        if (plan.isOff || processor == null || result.isBlank()) return result
+
+        postProcessing.value = true
+        try {
+            // The cascade holds its own deadline; the bound here is the same deadline
+            // with a moment of grace, so that a stuck engine never holds the text.
+            val boundMs = VoicePostProcessPolicy.effectiveTimeoutMs(plan.timeoutMs).toLong() +
+                POST_PROCESS_GRACE_MS
+            val outcome = withTimeoutOrNull(boundMs) {
+                withContext(Dispatchers.Default) {
+                    processor.process(
+                        VoicePostProcessRequest(
+                            rawText = result,
+                            mode = plan.mode,
+                            instruction = plan.instruction,
+                            timeoutMs = plan.timeoutMs,
+                            remoteAllowed = plan.remoteAllowed,
+                            localModelAvailable = plan.localModelAvailable,
+                        ),
+                    )
+                }
+            }
+            return outcome?.text ?: result
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            return result
+        } finally {
+            postProcessing.value = false
+        }
+    }
+
+    /** Types the text into the editor, the way the voice input always did, and closes the window. */
+    private fun commit(text: String) {
+        val sanitized = ModelOutputSanitizer.sanitize(text, inputTransaction.textContext)
+        inputTransaction.commit(sanitized)
+        manager.announce(text)
+        manager.closeActionWindow()
     }
 
     override fun partialResult(result: String) {

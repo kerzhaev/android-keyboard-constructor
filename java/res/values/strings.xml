@@ -416,6 +416,112 @@ mobile devices. [CHAR LIMIT=25] -->
     <string name="asr_warning_server_endpoint_refused">The endpoint of the server is refused: the model on the device is used instead.</string>
     <!-- The screen of the choice of the ASR model of the voice input. The warning of the model package that is not installed. -->
     <string name="asr_warning_local_package_missing">The chosen model package is not installed: the built in model is used instead.</string>
+    <!-- The screen of the post-processing of the voice. The title of the screen and of the item of the menu of the voice input. -->
+    <string name="voice_postprocess_settings_title">Voice post-processing</string>
+    <!-- The screen of the post-processing of the voice. The subtitle of the item of the menu of the voice input. -->
+    <string name="voice_postprocess_settings_subtitle">Clean up the dictated text: filler words, stutters, endings and punctuation</string>
+    <!-- The screen of the post-processing of the voice. The text that explains what the post-processing is. -->
+    <string name="voice_postprocess_menu_tip">This decides what happens to the text after you dictate it. Nothing happens by default: the recognized text is typed as it is.</string>
+    <!-- The screen of the post-processing of the voice. The promise that the dictated text is never lost. -->
+    <string name="voice_postprocess_safety_tip">The dictated text is never lost: when a model or the provider does not answer in time, answers nothing or answers something that cannot be the corrected text, the recognized text is typed as it is.</string>
+    <!-- The screen of the post-processing of the voice. The title of the group of the modes. -->
+    <string name="voice_postprocess_mode_title">What cleans the dictated text</string>
+    <!-- The screen of the post-processing of the voice. The name of the mode that does nothing. -->
+    <string name="voice_postprocess_mode_off">Off (default)</string>
+    <!-- The screen of the post-processing of the voice. The explanation of the mode that does nothing. -->
+    <string name="voice_postprocess_mode_off_detail">The recognized text is typed as it is, without a delay.</string>
+    <!-- The screen of the post-processing of the voice. The name of the mode of the quick filter. -->
+    <string name="voice_postprocess_mode_rules">Quick filter (offline, 0 MB)</string>
+    <!-- The screen of the post-processing of the voice. The explanation of the mode of the quick filter. -->
+    <string name="voice_postprocess_mode_rules_detail">Filler words and stutters are removed on the device at once, without a model.</string>
+    <!-- The screen of the post-processing of the voice. The name of the mode of the model on the phone. -->
+    <string name="voice_postprocess_mode_local_llm">Model on the phone (about 300–500 MB, 2–4 s)</string>
+    <!-- The screen of the post-processing of the voice. The explanation of the mode of the model on the phone. -->
+    <string name="voice_postprocess_mode_local_llm_detail">A small instruct model on the phone corrects the text. It works offline. The first dictation after a pause waits for the model to load.</string>
+    <!-- The screen of the post-processing of the voice. The name of the mode of the external provider. -->
+    <string name="voice_postprocess_mode_remote">External LLM provider</string>
+    <!-- The screen of the post-processing of the voice. The explanation of the mode of the external provider. -->
+    <string name="voice_postprocess_mode_remote_detail">The text you dictated is sent to the provider you configured and comes back corrected.</string>
+    <!-- The screen of the post-processing of the voice. The name of the automatic mode. -->
+    <string name="voice_postprocess_mode_auto">Auto (provider, then model on the phone, then filter)</string>
+    <!-- The screen of the post-processing of the voice. The explanation of the automatic mode. -->
+    <string name="voice_postprocess_mode_auto_detail">The provider when it is configured and the keyboard is online, otherwise the model on the phone, otherwise the quick filter.</string>
+    <!-- The screen of the post-processing of the voice. The title of the group of the model on the phone. -->
+    <string name="voice_postprocess_local_title">The model on the phone</string>
+    <!-- The screen of the post-processing of the voice. The explicit warning about the size of the model and the wait after a dictation. -->
+    <string name="voice_postprocess_local_warning">An instruct model takes about 400 MB of storage and every dictation waits 2 to 4 seconds for it. The model stays in memory for three minutes after the last dictation, then it is released.</string>
+    <!-- The screen of the post-processing of the voice. The state of the model when none is chosen. -->
+    <string name="voice_postprocess_local_status_none">No model is chosen: the dictated text is typed as it is.</string>
+    <!-- The screen of the post-processing of the voice. The state of the chosen model when it is there. -->
+    <string name="voice_postprocess_local_status_installed">Installed: %1$s</string>
+    <!-- The screen of the post-processing of the voice. The state of the chosen model when it is not there any more. -->
+    <string name="voice_postprocess_local_status_missing">The chosen model is not available any more: %1$s</string>
+    <!-- The screen of the post-processing of the voice. The choice that asks for no model. -->
+    <string name="voice_postprocess_local_none_choice">No model</string>
+    <!-- The screen of the post-processing of the voice. The name of a model package that can be chosen. -->
+    <string name="voice_postprocess_local_package_label">%1$s %2$d (package)</string>
+    <!-- The screen of the post-processing of the voice. The name of a file the user imported. -->
+    <string name="voice_postprocess_local_imported_label">%1$s (imported file)</string>
+    <!-- The screen of the post-processing of the voice. The name of a model whose item is not known. -->
+    <string name="voice_postprocess_model_unknown">the chosen model</string>
+    <!-- The screen of the post-processing of the voice. The size of a model. -->
+    <string name="voice_postprocess_model_size">%1$s MB</string>
+    <!-- The screen of the post-processing of the voice. The action that opens the picker of a file. -->
+    <string name="voice_postprocess_local_import">Import a .gguf file</string>
+    <!-- The screen of the post-processing of the voice. The text shown while a file is imported. -->
+    <string name="voice_postprocess_local_import_busy">Importing the model…</string>
+    <!-- The screen of the post-processing of the voice. The text of a failed import; the argument says why. -->
+    <string name="voice_postprocess_local_import_failed">The file was not imported: %1$s</string>
+    <!-- The screen of the post-processing of the voice. The reason of an import whose file is not in the GGUF format. -->
+    <string name="voice_postprocess_import_not_gguf">the file does not start with the magic GGUF</string>
+    <!-- The screen of the post-processing of the voice. The reason of an import whose header the guard refused. -->
+    <string name="voice_postprocess_import_refused">the file is not a model the keyboard can run (%1$s)</string>
+    <!-- The screen of the post-processing of the voice. The reason of an import whose file could not be read. -->
+    <string name="voice_postprocess_import_read_failed">the file could not be read</string>
+    <!-- The screen of the post-processing of the voice. The reason of an import whose file could not be written. -->
+    <string name="voice_postprocess_import_write_failed">the file could not be written into the storage of the application</string>
+    <!-- The screen of the post-processing of the voice. The reason of an import of a file that is imported already. -->
+    <string name="voice_postprocess_import_exists">a model with this name is imported already</string>
+    <!-- The screen of the post-processing of the voice. The reason of an import of a file without a usable name. -->
+    <string name="voice_postprocess_import_name_invalid">the file has no name a model can take</string>
+    <!-- The screen of the post-processing of the voice. The action that removes an imported model. -->
+    <string name="voice_postprocess_local_delete">Remove</string>
+    <!-- The screen of the post-processing of the voice. Where a compatible model comes from. -->
+    <string name="voice_postprocess_local_catalog_tip">The engine of this keyboard runs only an instruct model of the Llama architecture (TinyLlama, Mistral, Zephyr) in a K-quant or Q4_0, Q8_0 format. Qwen, Gemma, Phi and Llama 3 are not supported. A file of another kind is refused at the import, with the reason. An installed model package that declares the feature voice_postprocess_v1 appears in this list as well.</string>
+    <!-- The screen of the post-processing of the voice. The title of the group of the provider. -->
+    <string name="voice_postprocess_remote_title">The external provider</string>
+    <!-- The screen of the post-processing of the voice. The state of the provider that may be asked. -->
+    <string name="voice_postprocess_remote_allowed">The text you dictate leaves the device: the provider corrects it.</string>
+    <!-- The screen of the post-processing of the voice. The state of the provider that is off. -->
+    <string name="voice_postprocess_remote_off">The provider is off: the dictated text is typed as it is.</string>
+    <!-- The screen of the post-processing of the voice. The state of the provider that is not enabled. -->
+    <string name="voice_postprocess_remote_disabled">The provider is not enabled: the dictated text is typed as it is.</string>
+    <!-- The screen of the post-processing of the voice. The state of the provider while the keyboard works offline. -->
+    <string name="voice_postprocess_remote_offline">The keyboard works offline: the provider is not asked.</string>
+    <!-- The screen of the post-processing of the voice. The state of the provider that is not configured completely. -->
+    <string name="voice_postprocess_remote_incomplete">The provider is not configured completely: the address and the model are needed.</string>
+    <!-- The screen of the post-processing of the voice. The state of the provider whose address the rule of the endpoint refuses. -->
+    <string name="voice_postprocess_remote_endpoint">The rule of the endpoint refuses the address of the provider.</string>
+    <!-- The screen of the post-processing of the voice. The action that opens the settings of the provider. -->
+    <string name="voice_postprocess_remote_open">The settings of the provider</string>
+    <!-- The screen of the post-processing of the voice. The title of the group of the instruction. -->
+    <string name="voice_postprocess_instruction_title">Instruction</string>
+    <!-- The screen of the post-processing of the voice. The explanation of the instruction. -->
+    <string name="voice_postprocess_instruction_tip">The instruction is followed by the model on the phone and by the external provider; the quick filter needs none. Leave the field empty to use the standard instruction.</string>
+    <!-- The screen of the post-processing of the voice. The label of the field of the instruction. -->
+    <string name="voice_postprocess_instruction_label">Instruction for the model</string>
+    <!-- The screen of the post-processing of the voice. The built-in instruction, shown while the field is empty. -->
+    <string name="voice_postprocess_instruction_default">Standard instruction: %1$s</string>
+    <!-- The screen of the post-processing of the voice. The action that empties the field of the instruction. -->
+    <string name="voice_postprocess_instruction_reset">Reset to the standard instruction</string>
+    <!-- The screen of the post-processing of the voice. The title of the group of the deadline. -->
+    <string name="voice_postprocess_timeout_title">Deadline</string>
+    <!-- The screen of the post-processing of the voice. The label of the field of the deadline. -->
+    <string name="voice_postprocess_timeout_label">Deadline in milliseconds (%1$d to %2$d)</string>
+    <!-- The screen of the post-processing of the voice. The warning about a deadline outside the bounds. -->
+    <string name="voice_postprocess_timeout_warning">The deadline is held between %1$d and %2$d milliseconds: the value of the settings is used within these bounds.</string>
+    <!-- The window of the voice input. The status shown while the dictated text is cleaned. -->
+    <string name="voice_postprocess_status">Processing the text…</string>
     <!-- The screen of the journal of the requests to the provider. The name of the switch that keeps only the beginning of the content. -->
     <string name="provider_log_prefix_only_title">Keep only the beginning of the content</string>
     <!-- The screen of the journal of the requests to the provider. The description of the switch that keeps only the beginning of the content. -->
