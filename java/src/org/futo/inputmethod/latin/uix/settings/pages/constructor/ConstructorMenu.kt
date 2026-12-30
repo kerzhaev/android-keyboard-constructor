@@ -110,12 +110,12 @@ val ConstructorScreens = listOf(
     ConstructorScreen(
         R.string.constructor_transform_title,
         ConstructorRoutes.TRANSFORM,
-        R.drawable.file_text,
+        R.drawable.edit_text,
     ) { nav -> TransformSettingsScreen(nav) },
     ConstructorScreen(
         R.string.tts_menu_title,
         ConstructorRoutes.TTS,
-        R.drawable.text_prediction,
+        R.drawable.book,
     ) { nav -> TtsSettingsScreen(nav) },
 )
 

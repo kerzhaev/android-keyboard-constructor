@@ -3044,7 +3044,9 @@ public final class InputLogic {
                 keyboard,
                 new SettingsValuesForSuggestion(
                     settingsValues.mBlockPotentiallyOffensive,
-                    settingsValues.mTransformerPredictionEnabled
+                    settingsValues.mTransformerPredictionEnabled,
+                    settingsValues.mInputAttributes.mIsPasswordField
+                        || settingsValues.mInputAttributes.mNoLearning
                 ),
                 settingsValues.mAutoCorrectionEnabledPerUserSettings,
                 inputStyle, sequenceNumber, callback);

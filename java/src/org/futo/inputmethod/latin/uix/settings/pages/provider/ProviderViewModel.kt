@@ -12,8 +12,11 @@ package org.futo.inputmethod.latin.uix.settings.pages.provider
 import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,6 +25,11 @@ import org.futo.inputmethod.latin.engine.OfflineSwitchPublisher
 import org.futo.inputmethod.latin.engine.ProviderSettings
 import org.futo.inputmethod.latin.engine.ProviderType
 import org.futo.inputmethod.latin.engine.provider.ProviderEndpoint
+import org.futo.inputmethod.latin.engine.provider.ProviderHttpClient
+import org.futo.inputmethod.latin.engine.provider.ProviderHttpRequest
+import org.futo.inputmethod.latin.engine.provider.ProviderHttpTransport
+import org.futo.inputmethod.latin.network.OfflineGuard
+import org.futo.inputmethod.latin.network.OfflineOnlyNetworkPolicy
 import org.futo.inputmethod.latin.uix.SettingsKey
 import org.futo.inputmethod.latin.uix.getSetting
 import org.futo.inputmethod.latin.uix.setSetting
@@ -295,6 +303,74 @@ class ProviderViewModel(
     suspend fun onOfflineOnlyChanged(offlineOnly: Boolean) =
         update { it.copy(offlineOnly = offlineOnly) }
 
+    /**
+     * Tests connectivity to the configured endpoint with a lightweight GET `/models` request.
+     *
+     * Respects `offline_only` and [ProviderEndpoint.isAllowed]; the API key is only sent in
+     * the `Authorization` header and never appears in the returned status detail.
+     */
+    suspend fun testConnection(
+        transport: ProviderHttpTransport = ProviderHttpClient.defaultTransport,
+    ) {
+        val current = _state.value
+        if (current.offlineOnly || !OfflineGuard.isAllowed(OfflineOnlyNetworkPolicy { current.offlineOnly })) {
+            _state.update {
+                it.copy(
+                    connectionTestResult = ProviderConnectionTestResult.Failed(
+                        ProviderConnectionFailureKind.OFFLINE,
+                    ),
+                )
+            }
+            return
+        }
+        val baseUrl = current.baseUrl.trim()
+        if (baseUrl.isBlank() || !isEndpointAllowed(baseUrl)) {
+            _state.update {
+                it.copy(
+                    connectionTestResult = ProviderConnectionTestResult.Failed(
+                        ProviderConnectionFailureKind.INVALID_ENDPOINT,
+                    ),
+                )
+            }
+            return
+        }
+        val timeout = current.timeoutMs.coerceIn(500, MAX_TIMEOUT_MS)
+        val url = ProviderEndpoint.v1Url(baseUrl) + "/models"
+        val headers = buildMap {
+            put("Accept", "application/json")
+            if (current.apiKey.isNotBlank()) {
+                put("Authorization", "Bearer ${current.apiKey}")
+            }
+        }
+        _state.update { it.copy(connectionTestResult = ProviderConnectionTestResult.Testing) }
+        val outcome = try {
+            val response = withContext(Dispatchers.IO) {
+                runInterruptible {
+                    transport.execute(
+                        ProviderHttpRequest(
+                            url = url,
+                            method = "GET",
+                            headers = headers,
+                            body = "",
+                            timeoutMs = timeout,
+                        ),
+                    )
+                }
+            }
+            if (response.isSuccessful) {
+                ProviderConnectionTestResult.Ok
+            } else {
+                ProviderConnectionTestResult.Failed(
+                    ProviderConnectionFailureKind.HTTP_ERROR,
+                    httpStatus = response.statusCode,
+                )
+            }
+        } catch (e: Exception) {
+            ProviderConnectionTestResult.Failed(ProviderConnectionFailureKind.TRANSPORT_ERROR)
+        }
+        _state.update { it.copy(connectionTestResult = outcome) }
+    }
+
     private suspend fun update(transform: (ProviderUiState) -> ProviderUiState) {
         val next = transform(_state.value)
         publish(next)
@@ -365,7 +441,7 @@ class ProviderViewModel(
             if (state.maxContextTokens <= 0) {
                 warnings.add(ProviderWarning.INVALID_CONTEXT_LIMIT)
             }
-            if (state.timeoutMs <= 0) {
+            if (state.timeoutMs <= 0 || state.timeoutMs > MAX_TIMEOUT_MS) {
                 warnings.add(ProviderWarning.INVALID_TIMEOUT)
             }
             return warnings
@@ -385,9 +461,12 @@ class ProviderViewModel(
             if (!isEndpointAllowed(state.baseUrl)) return false
             if (state.model.isBlank()) return false
             if (state.maxContextTokens <= 0) return false
-            if (state.timeoutMs <= 0) return false
+            if (state.timeoutMs <= 0 || state.timeoutMs > MAX_TIMEOUT_MS) return false
             return true
         }
+
+        /** Upper bound on suggestion-request timeout so a dead server cannot stall typing. */
+        const val MAX_TIMEOUT_MS: Int = 5_000
 
         /** The values of the screen, as they are stored in the settings. */
         fun snapshotOf(state: ProviderUiState): ProviderSettingsSnapshot =

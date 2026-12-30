@@ -22,12 +22,12 @@ Live status of the constructor project. Updated at every wave boundary by the or
 ## Compile status
 
 The build is green on the integration branch `constructor/main`: `assembleUnstableDebug` produces the
-APK (60 815 635 bytes after the wave 39, SHA-256
-`9E7FBBC2671D1811A628B791A488B5E509DA1AD79EB5793AE9EA2AE95028BE41`) and compiles the native code for
+APK (110 227 821 bytes after wave 42 / T104, SHA-256
+`10133D92A7B34CD0D50B40EB659C886F93D1A866302992FB87E8D4CA5D46159C`) and compiles the native code for
 arm64-v8a, armeabi-v7a, x86 and x86_64: all four ABIs are inside the APK. The unit tests of the whole
-repository run green: **911 tests, 0 failures, 0 errors, 0 skipped** in 74 suites. The last full run
-on the merged tree (after the merge of T101, commit `e319e80`) took 8m 39s (`BUILD SUCCESSFUL`, tests
-and APK in one run, the log `tmp-dl/t101-logs/merged-full-and-apk.log`); the inventory holds 159 files.
+repository run green: **1143 tests, 0 failures, 0 errors, 0 skipped** in 85 suites. The last full run
+on the merged tree took 6m 37s (`BUILD SUCCESSFUL`, tests and APK in one run, the log
+`tmp-dl/t104-logs/build-and-test-4.log`); the inventory holds 193 files.
 
 The tracked sources are now **pristine**: the temporary stubs of `EmojiAction.kt` and
 `xlm/ModelPaths.kt` were replaced by local placeholder resources (`java/res/raw/emoji_i18n.bin` and
@@ -2824,6 +2824,16 @@ of the installation that NO file of the disk holds.
 | ID | Task | Branch | State |
 |---|---|---|---|
 | T101 | seven-frozen-provider-keys-guard | `agent/T101` | **merged** - `156a3b1`, merged in `e319e80`, +2 tests in `ProviderSettingsKeysTest.kt` + 1 missing key name (`ai_provider_base_url`) added to `docs/user-guide.md`. All 7 mutations (`M101-1..M101-7`) verified on isolated copy (`tmp-dl/report-T101.md`, `tmp-dl/t101-logs/`). Full merged run: 74 suites / 911 tests / 0 failures / 0 errors / 0 skipped; APK 60 815 635 bytes (SHA-256 `9E7FBBC2671D1811A628B791A488B5E509DA1AD79EB5793AE9EA2AE95028BE41`); inventory 159 files. |
+
+## Wave 40–42 (GigaAM v4, T102, T103, T104)
+
+| ID | Task | State |
+|---|---|---|
+| GigaAM v4 | `sherpa-onnx` local ASR runtime (`giga-am-v4-ru-en` MIT in catalog) | **merged** (`6f4481e`), verified live on device |
+| T102 | Native `ModelMeta.cpp` crash guard + `GgufMetadataGuard` + staging import | **merged** (`a2b5101`, `4dd7d57`), +42 tests |
+| Fork links | Redirect update and model links to `kerzhaev/android-keyboard-constructor` | **merged** (`28c6708`) |
+| T103 | Optional voice post-processing (`off`, `rules`, `local_llm`, `remote`, `auto`) | **merged** (`3d09968`), +186 tests |
+| T104 | `tools/fetch-libs.ps1` AAR manifest, circuit breaker + timeout cap (5000 ms) + password/incognito guard, `values-ru/strings-constructor.xml`, unique constructor icons, provider "Test connection" button | **merged**, 85 suites / 1143 tests / 0 failures; APK 110 227 821 B; inventory 193 files |
 
 ## The count of the debt M-3 (corrected by the review RV20, corrected again by the review RV21)
 

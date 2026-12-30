@@ -581,6 +581,8 @@ object EngineWiring {
         localSuggestions: List<SuggestedWordInfo>,
         context: RequestContext,
     ): List<SuggestedWordInfo> {
+        // Password, PIN, code and incognito (no-learning) fields must never leave the device.
+        if (context.settingsValuesForSuggestion.mIsSensitiveField) return emptyList()
         val candidates = remoteCandidates(requestOf(context))
         if (candidates.isEmpty()) return emptyList()
         return mergeRemote(localSuggestions, candidates, SuggestedWords.MAX_SUGGESTIONS)
@@ -639,10 +641,12 @@ object EngineWiring {
      * not given means that the timeout of the provider is the bound.
      */
     private fun effectiveBoundMs(deadlineMs: Long, timeoutMs: Int): Long {
-        val configured = timeoutMs.toLong().coerceAtLeast(1L)
+        val configured = timeoutMs.toLong().coerceIn(1L, MAX_REMOTE_SUGGEST_TIMEOUT_MS)
         if (deadlineMs <= 0L) return configured
         return minOf(deadlineMs, configured).coerceAtLeast(1L)
     }
+
+    private const val MAX_REMOTE_SUGGEST_TIMEOUT_MS: Long = 5_000L
 
     /**
      * Runs the network engine and waits for its result with a bounded wait.

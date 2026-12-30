@@ -600,6 +600,11 @@ mobile devices. [CHAR LIMIT=25] -->
     <string name="provider_settings_leaves_device_context">The last %1$d words of the context and the name of the model are sent to the endpoint you configured.</string>
     <!-- The screen of the settings of the network provider. What leaves the device: the key of the user never leaves in the text. -->
     <string name="provider_settings_leaves_device_key">The API key is never sent as a part of the text: it only travels in the Authorization header of the request. Nothing else leaves the device.</string>
+    <string name="provider_settings_test_connection_button">Test connection</string>
+    <string name="provider_settings_test_connection_testing">Testing connection…</string>
+    <string name="provider_settings_test_connection_ok">Connection OK</string>
+    <string name="provider_settings_test_connection_failed">Connection failed: HTTP %1$d</string>
+    <string name="provider_settings_test_connection_network_error">Connection failed: network error</string>
     <!-- The screen of the settings of the network provider. The warning of the provider in the offline mode. -->
     <string name="provider_warning_offline_mode">The provider does not work in the offline mode: the keyboard sends nothing to the network.</string>
     <!-- The screen of the settings of the network provider. The warning of a provider that is switched off. -->

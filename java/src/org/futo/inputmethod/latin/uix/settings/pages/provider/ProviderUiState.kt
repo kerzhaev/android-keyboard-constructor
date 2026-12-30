@@ -97,6 +97,8 @@ data class ProviderUiState(
     val usable: Boolean = false,
     /** True when the field of the API key must be masked. */
     val apiKeyMasked: Boolean = true,
+    /** Outcome of the latest manual connection test, or null if not run yet. */
+    val connectionTestResult: ProviderConnectionTestResult? = null,
 ) {
 
     /**
@@ -117,6 +119,33 @@ data class ProviderUiState(
         "busy=$busy, " +
         "warnings=$warnings, " +
         "usable=$usable, " +
-        "apiKeyMasked=$apiKeyMasked" +
+        "apiKeyMasked=$apiKeyMasked, " +
+        "connectionTestResult=$connectionTestResult" +
         ")"
+}
+
+/** Reason a manual connection check failed, mapped to localized string resources. */
+enum class ProviderConnectionFailureKind {
+    OFFLINE,
+    INVALID_ENDPOINT,
+    HTTP_ERROR,
+    TRANSPORT_ERROR,
+    ;
+
+    fun resource(): Int = when (this) {
+        OFFLINE -> R.string.provider_warning_offline_mode
+        INVALID_ENDPOINT -> R.string.provider_warning_insecure_endpoint
+        HTTP_ERROR -> R.string.provider_settings_test_connection_failed
+        TRANSPORT_ERROR -> R.string.provider_settings_test_connection_network_error
+    }
+}
+
+/** Result of a manual connection check initiated from the provider screen. */
+sealed class ProviderConnectionTestResult {
+    data object Testing : ProviderConnectionTestResult()
+    data object Ok : ProviderConnectionTestResult()
+    data class Failed(
+        val kind: ProviderConnectionFailureKind,
+        val httpStatus: Int? = null,
+    ) : ProviderConnectionTestResult()
 }

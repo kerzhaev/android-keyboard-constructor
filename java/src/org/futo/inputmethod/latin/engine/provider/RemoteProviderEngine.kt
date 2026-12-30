@@ -60,7 +60,45 @@ class RemoteProviderEngine(
      * never decides that a request is forbidden, it asks the policy.
      */
     private val networkPolicy: NetworkPolicy? = null,
+    private val circuitFailureThreshold: Int = DEFAULT_CIRCUIT_FAILURE_THRESHOLD,
+    private val circuitCooldownMs: Long = DEFAULT_CIRCUIT_COOLDOWN_MS,
+    private val clockMs: () -> Long = System::currentTimeMillis,
 ) : SuggestEngine {
+
+    private val circuitLock = Any()
+    private var circuitEndpointKey: String = ""
+    private var consecutiveFailures: Int = 0
+    private var circuitOpenUntilMs: Long = 0L
+
+    private fun isCircuitOpen(endpointKey: String): Boolean = synchronized(circuitLock) {
+        if (circuitFailureThreshold <= 0 || circuitCooldownMs <= 0L) return false
+        if (endpointKey != circuitEndpointKey) {
+            circuitEndpointKey = endpointKey
+            consecutiveFailures = 0
+            circuitOpenUntilMs = 0L
+            return false
+        }
+        clockMs() < circuitOpenUntilMs
+    }
+
+    private fun recordCircuitSuccess(endpointKey: String) = synchronized(circuitLock) {
+        circuitEndpointKey = endpointKey
+        consecutiveFailures = 0
+        circuitOpenUntilMs = 0L
+    }
+
+    private fun recordCircuitFailure(endpointKey: String) = synchronized(circuitLock) {
+        if (circuitFailureThreshold <= 0 || circuitCooldownMs <= 0L) return
+        if (endpointKey != circuitEndpointKey) {
+            circuitEndpointKey = endpointKey
+            consecutiveFailures = 0
+            circuitOpenUntilMs = 0L
+        }
+        consecutiveFailures++
+        if (consecutiveFailures >= circuitFailureThreshold) {
+            circuitOpenUntilMs = clockMs() + circuitCooldownMs
+        }
+    }
 
     override val id: String = ID
 
@@ -186,6 +224,12 @@ class RemoteProviderEngine(
         } else {
             null
         }
+        val endpointKey = "${config.baseUrl.trim()}|${config.model.trim()}"
+        if (isCircuitOpen(endpointKey)) {
+            logger.log("remote provider: circuit breaker open, skipping request")
+            state.reason = ProviderRequestLog.REASON_ERROR
+            return emptyList()
+        }
         val httpRequest = ProviderHttpRequest(
             url = url,
             method = "POST",
@@ -201,21 +245,26 @@ class RemoteProviderEngine(
                 runInterruptible { transport.execute(httpRequest) }
             }
         } catch (e: TimeoutCancellationException) {
+            recordCircuitFailure(endpointKey)
             throw ProviderTimeoutException(timeoutMs)
         } catch (e: CancellationException) {
             // The caller went away: this is not a provider failure, keep the cancellation.
             throw e
         } catch (e: ProviderException) {
+            recordCircuitFailure(endpointKey)
             throw e
         } catch (e: IOException) {
+            recordCircuitFailure(endpointKey)
             throw ProviderTransportException(e)
         } catch (e: Exception) {
+            recordCircuitFailure(endpointKey)
             if (elapsedMs(startedAt) >= timeoutMs) {
                 throw ProviderTimeoutException(timeoutMs)
             }
             throw ProviderTransportException(e)
         }
         if (elapsedMs(startedAt) >= timeoutMs) {
+            recordCircuitFailure(endpointKey)
             // Second line of defence: the transport ignored the deadline.
             throw ProviderTimeoutException(timeoutMs)
         }
@@ -228,11 +277,16 @@ class RemoteProviderEngine(
             null
         }
         if (!response.isSuccessful) {
+            recordCircuitFailure(endpointKey)
             state.reason = ProviderRequestLog.REASON_HTTP
             throw ProviderHttpException(response.statusCode)
         }
         val content = ProviderJson.parseChatCompletionContent(response.body)
-            ?: throw ProviderResponseException()
+            ?: run {
+                recordCircuitFailure(endpointKey)
+                throw ProviderResponseException()
+            }
+        recordCircuitSuccess(endpointKey)
         // The answer of the model is kept instead of the raw body when it could be read.
         state.responseContent = if (config.logWriteContent) {
             ProviderRequestLog.redact(content, config.apiKey)
@@ -358,6 +412,8 @@ class RemoteProviderEngine(
         private const val CHAT_COMPLETIONS_PATH = "/chat/completions"
         private const val CONFIDENCE_STEP = 0.05f
         private const val TRIM_CHARS = ".,;:!?\"'()[]{}*`…"
+        private const val DEFAULT_CIRCUIT_FAILURE_THRESHOLD = 3
+        private const val DEFAULT_CIRCUIT_COOLDOWN_MS = 30_000L
     }
 }
 

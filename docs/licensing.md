@@ -100,7 +100,7 @@ The full text of the Apache-2.0 license is in `NOTICE`, after the notice of the 
 
 ### The files that carry the header
 
-The constructor project added 190 files to the tree and EVERY one of them carries the SPDX header:
+The constructor project added 193 files to the tree and EVERY one of them carries the SPDX header:
 
 * the engine layer, 47 files:
   `java/src/org/futo/inputmethod/latin/engine/AutocorrectThresholdMigration.kt`,
@@ -195,6 +195,8 @@ The constructor project added 190 files to the tree and EVERY one of them carrie
 * the resources of the constructor, 2 files:
   `java/res/drawable/ic_constructor.xml`,
   `java/res/xml/network_security_config.xml`,
+  `java/res/values-ru/strings-constructor.xml`,
+  `tools/fetch-libs.ps1`,
 * the resolver of the model options, 2 files:
   `java/src/org/futo/inputmethod/latin/uix/actions/TransformAction.kt`,
   `java/src/org/futo/inputmethod/latin/xlm/InstalledModelResolver.kt`,
@@ -285,6 +287,7 @@ The constructor project added 190 files to the tree and EVERY one of them carrie
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/modelmanager/CatalogViewModelTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderLogContentTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderViewModelTest.kt`,
+  `src/test/java/org/futo/inputmethod/latin/engine/provider/ProviderResilienceTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/provider/ProviderWriteScopeTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/quality/QualityScreenTest.kt`,
   `src/test/java/org/futo/inputmethod/latin/uix/settings/pages/transform/TransformViewModelTest.kt`,

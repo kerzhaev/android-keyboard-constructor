@@ -19,9 +19,18 @@ package org.futo.inputmethod.latin.settings;
 public class SettingsValuesForSuggestion {
     public final boolean mBlockPotentiallyOffensive;
     public final boolean mUseTransformerLM;
+    public final boolean mIsSensitiveField;
 
     public SettingsValuesForSuggestion(final boolean blockPotentiallyOffensive, final boolean useTransformerLM) {
+        this(blockPotentiallyOffensive, useTransformerLM, false);
+    }
+
+    public SettingsValuesForSuggestion(
+            final boolean blockPotentiallyOffensive,
+            final boolean useTransformerLM,
+            final boolean isSensitiveField) {
         mBlockPotentiallyOffensive = blockPotentiallyOffensive;
         mUseTransformerLM = useTransformerLM;
+        mIsSensitiveField = isSensitiveField;
     }
 }

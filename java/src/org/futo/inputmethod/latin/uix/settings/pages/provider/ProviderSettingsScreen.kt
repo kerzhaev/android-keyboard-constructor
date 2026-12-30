@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
@@ -122,6 +123,39 @@ fun ProviderSettingsScreen(navController: NavHostController = rememberNavControl
 
         state.warnings.forEach { warning ->
             WarningTip(stringResource(warning.resource()))
+        }
+
+        Button(
+            onClick = { ProviderSettingsWrites.launch { viewModel.testConnection() } },
+            enabled = state.connectionTestResult !is ProviderConnectionTestResult.Testing,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp, 8.dp),
+        ) {
+            Text(stringResource(R.string.provider_settings_test_connection_button))
+        }
+        when (val result = state.connectionTestResult) {
+            is ProviderConnectionTestResult.Testing -> Text(
+                stringResource(R.string.provider_settings_test_connection_testing),
+                style = Typography.Body.RegularMl,
+                modifier = Modifier.padding(16.dp, 4.dp),
+            )
+            is ProviderConnectionTestResult.Ok -> Text(
+                stringResource(R.string.provider_settings_test_connection_ok),
+                style = Typography.Body.RegularMl,
+                modifier = Modifier.padding(16.dp, 4.dp),
+            )
+            is ProviderConnectionTestResult.Failed -> {
+                val message = when (result.kind) {
+                    ProviderConnectionFailureKind.HTTP_ERROR -> stringResource(
+                        result.kind.resource(),
+                        result.httpStatus ?: 0,
+                    )
+                    else -> stringResource(result.kind.resource())
+                }
+                WarningTip(message)
+            }
+            null -> Unit
         }
 
         ScreenTitle(stringResource(R.string.provider_settings_leaves_device_title))

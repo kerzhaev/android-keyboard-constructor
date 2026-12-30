@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+SPDX-License-Identifier: Apache-2.0
+
+Keyboard Constructor project - Russian localization for constructor UI strings.
+-->
+<resources>
+    <!-- Constructor menu -->
+    <string name="constructor_menu_title">Конструктор</string>
+    <string name="constructor_provider_title">Сетевой провайдер</string>
+    <string name="constructor_catalog_title">Пакеты моделей</string>
+    <string name="constructor_provider_log_title">Журнал запросов</string>
+    <string name="constructor_quality_title">Качество подсказок</string>
+    <string name="constructor_transform_title">Преобразование текста</string>
+    <string name="tts_menu_title">Синтез речи</string>
+
+    <!-- Network provider settings -->
+    <string name="provider_settings_type_title">Тип провайдера</string>
+    <string name="provider_settings_endpoint_title">Подключение</string>
+    <string name="provider_settings_endpoint_label">Адрес (URL)</string>
+    <string name="provider_settings_api_key_label">API-ключ</string>
+    <string name="provider_settings_model_label">Модель</string>
+    <string name="provider_settings_max_context_label">Лимит контекста (слов)</string>
+    <string name="provider_settings_timeout_label">Таймаут (мс, до 5000)</string>
+    <string name="provider_settings_switches_title">Переключатели</string>
+    <string name="provider_settings_enabled_title">Включить провайдер</string>
+    <string name="provider_settings_enabled_subtitle">Когда выключено, сетевые запросы не отправляются</string>
+    <string name="provider_settings_offline_only_title">Только офлайн</string>
+    <string name="provider_settings_offline_only_subtitle">Блокирует любую сетевую активность приложения</string>
+    <string name="provider_settings_leaves_device_title">Что покидает устройство</string>
+    <string name="provider_settings_leaves_device_context">На указанный сервер отправляются последние %1$d слов контекста и имя модели.</string>
+    <string name="provider_settings_leaves_device_key">API-ключ передаётся только в заголовке Authorization и никогда не попадает в текст или журнал.</string>
+    <string name="provider_settings_test_connection_button">Проверить соединение</string>
+    <string name="provider_settings_test_connection_testing">Проверка соединения…</string>
+    <string name="provider_settings_test_connection_ok">Соединение установлено</string>
+    <string name="provider_settings_test_connection_failed">Ошибка соединения: HTTP %1$d</string>
+    <string name="provider_settings_test_connection_network_error">Ошибка соединения: сеть недоступна</string>
+
+    <!-- Provider warnings -->
+    <string name="provider_warning_offline_mode">Провайдер не работает в режиме «Только офлайн»</string>
+    <string name="provider_warning_provider_disabled">Провайдер выключен</string>
+    <string name="provider_warning_type_is_off">Тип провайдера установлен в «Выключен»</string>
+    <string name="provider_warning_missing_endpoint">Не указан адрес сервера (URL)</string>
+    <string name="provider_warning_missing_model">Не указана модель</string>
+    <string name="provider_warning_insecure_endpoint">Адрес отклонён: используйте https:// или локальный http:// (localhost / 127.0.0.1 / ::1)</string>
+    <string name="provider_warning_invalid_context_limit">Лимит контекста должен быть больше нуля</string>
+    <string name="provider_warning_invalid_timeout">Таймаут должен быть от 1 до 5000 мс</string>
+
+    <!-- Voice post-processing -->
+    <string name="voice_postprocess_settings_title">Постобработка диктовки</string>
+    <string name="voice_postprocess_settings_subtitle">Очистка надиктованного текста: слова-паразиты, повторы, окончания и пунктуация</string>
+    <string name="voice_postprocess_status">Обработка текста…</string>
+    <string name="voice_postprocess_mode_title">Чем очищать надиктованный текст</string>
+    <string name="voice_postprocess_mode_off">Выключено (по умолчанию)</string>
+    <string name="voice_postprocess_mode_rules">Быстрый фильтр (офлайн, 0 МБ)</string>
+    <string name="voice_postprocess_mode_local_llm">Локальная модель на телефоне (~300–500 МБ, 2–4 с)</string>
+    <string name="voice_postprocess_mode_remote">Внешний LLM-провайдер</string>
+    <string name="voice_postprocess_mode_auto">Авто (провайдер → локальная модель → фильтр)</string>
+</resources>
